@@ -8,7 +8,7 @@ Last updated: 3 Dec 2026 23:45
 ## Live
 - Site: https://shiphead.vercel.app (also https://seven-lower-than.vercel.app). Every push to `main` deploys to production.
 - Server: Supabase project fmgyzabdkityfyakmqhg (London, eu-west-2), edge function `shed` v11 (server/build/handler-146b333dcf46.mjs, pinned at commit 3f573f1 on branch `protection`, PR waiting for Matt). Adds rate limits, open-table caps, `delete_me`, `block`/`unblock`/`report`. Deployed and live-tested 24 Nov. Backwards compatible with the live site (new ops only; limits sit well above normal play).
-- SQL applied: server/sql/2026-11-21-reactions-only.sql, server/sql/2026-11-21-rematch.sql, server/sql/2026-11-24-protection.sql (shed_hits + shed_hit(), profile writes server-only, cascading deletes, reports with target/code/name_seen, pg_cron `shed-cleanup` hourly at :17).
+- SQL applied: server/sql/2026-11-21-reactions-only.sql, server/sql/2026-11-21-rematch.sql, server/sql/2026-11-24-protection.sql (shed_hits + shed_hit(), profile writes server-only, cascading deletes, reports with target/code/name_seen, pg_cron `shed-cleanup` hourly at :17), server/sql/2026-12-03-lockdown.sql (browsers lose every write grant and the reads they never use; blocks written only by the server).
 - Vercel project prj_1CPlStcWsf3u0Hh8lLjv0CbWZW4Z, team team_L010Khha3QfqKwmIRHO0vNCb.
 - Old live-test rows deleted 24 Nov (Matt said yes): 51 Test users, 20 tables. live-test.js now deletes its own users at the end with `delete_me`.
 
@@ -20,6 +20,7 @@ Last updated: 3 Dec 2026 23:45
 
 ## In flight (not in main)
 - `protection` (PR open, waiting for Matt): abuse and cost protection, Delete my data in the profile, press and hold a name online to block or report, /privacy /terms /support pages, Turnstile hook (off until the site key is set in src/online-config.js), CSP allows Turnstile and Realtime wss. Server side is already live (v11 + SQL).
+  Security sweep 3 Dec: npm audit 0 vulnerabilities; no secrets in the repo (only the publishable key); site headers strict (CSP, HSTS preload, frame-ancestors none); RLS on every table; `node tools/attack-test.js` plays a hostile signed-in browser against the live database (18 attacks: rename, take over a table, read hands, fake results, call internal functions, server ops on others' tables) and all are refused. Still open for launch: Turnstile on new accounts (needs Matt's site key), App Attest in the iOS app, Supabase and Vercel spend caps (Matt). The per-network limit trusts the first x-forwarded-for address, which a caller can fake; the per-user limits still hold.
 - Table polish (#12) is in main: matching cards lift, tap to play multiples, invisible on skip, fireball burn, one STINGER. Its engine change is in every server build from here on.
 
 ## Decisions (22 Nov)

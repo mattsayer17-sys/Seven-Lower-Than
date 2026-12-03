@@ -2,6 +2,10 @@
 
 Newest first. One line per change. Every session adds its lines here in the same commit as the work.
 
+## 2026-12-03
+- Database locked down: browsers can no longer write to any table directly or read the tables they never need; everything goes through the server.
+- New attack test runs 18 hostile requests against the live database and checks every one is refused.
+
 ## 2026-11-25
 - Picking a card with matching cards in hand lifts the matching ones with a bold gold frame, and the fan opens round them so every one can be seen and tapped in a big hand.
 - Multiple cards play without the button: tap a picked card again, tap the pile, or pick every matching card and they go straight on. The Play button stays.
