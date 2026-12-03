@@ -3,7 +3,7 @@
 The single source of truth for what is live, what is in flight and what is next. Every session reads this first and
 updates it before finishing (see CLAUDE.md). History is in CHANGELOG.md.
 
-Last updated: 24 Nov 2026 21:00
+Last updated: 3 Dec 2026 23:45
 
 ## Live
 - Site: https://shiphead.vercel.app (also https://seven-lower-than.vercel.app). Every push to `main` deploys to production.
@@ -20,6 +20,7 @@ Last updated: 24 Nov 2026 21:00
 
 ## In flight (not in main)
 - `protection` (PR open, waiting for Matt): abuse and cost protection, Delete my data in the profile, press and hold a name online to block or report, /privacy /terms /support pages, Turnstile hook (off until the site key is set in src/online-config.js), CSP allows Turnstile and Realtime wss. Server side is already live (v11 + SQL).
+- Table polish (#12) is in main: matching cards lift, tap to play multiples, invisible on skip, fireball burn, one STINGER. Its engine change is in every server build from here on.
 
 ## Decisions (22 Nov)
 - No light mode. Appearance choices stay per player and on their own device (felt, card back, colour-blind deck). More table themes later as cosmetics.
@@ -46,9 +47,10 @@ Contact address on the policy pages is hello@playshiphead.com (tools/legal-pages
 - Brand: Shiphead. Logo: double-ended court card, SHIP court red #d4231b upright, HEAD royal blue upside down (live: #1b3d8f; branch visuals: #152f78). Wordmark Big Shoulders Display Black. Design system artifact: https://claude.ai/artifact/YZWDb14MRo5yqHdeEVfY13
 - Look: dark + gold game UI on green baize, PokerStars-class finish without looking like a poker site. Crisp 2.5 px gold edges, no glows or endless pulses (exception: the final flip verdict). Buttons 10 px radius, 40 px high. Copy in sentence case, no full stops in headings, no emoji in sentences. unslop / frontend-design in polish mode only.
 - First launch: no sign-in, no form, cards already dealt; the coach card shows the house rules as switches. Name only asked when going online.
-- Rules: max 5 players. 2 resets, 10 burns, ace high always. Lower than on by default, on 7, card can be changed. Stinger plays on anything, only same rank or invisible follows, stingers burn on pickup. Transparent (invisible) plays on anything except a skip card. Face-down follow-up: tap to try the next face-down card after one goes on; a match goes on, a miss goes in your hand, or Done (Matt, 22 Nov; replaced the auto-turn seen only by the owner). Votes online: simple majority, host breaks ties.
+- Rules: max 5 players. 2 resets, 10 burns, ace high always. Lower than on by default, on 7, card can be changed. Stinger plays on anything, only same rank or invisible follows, stingers burn on pickup. Invisible card plays on anything, a skip card included (Matt, 25 Nov; replaced the skip exception), and the card underneath still counts. Face-down follow-up: tap to try the next face-down card after one goes on; a match goes on, a miss goes in your hand, or Done (Matt, 22 Nov; replaced the auto-turn seen only by the owner). Votes online: simple majority, host breaks ties.
 - Final face-down flip: only when two players are left and the mover's only card is face-down. Heartbeat on both phones; about 3.3 s from tap to result, one move: turns over while it grows to the centre.
-- Pairs: tap one card, matching cards get a gold edge and a prompt. No badges or extra buttons.
+- Pairs: tap one card, matching cards lift with a bold gold frame (dark hairline inside) and the fan opens round them. Tap a picked card again or tap the pile to play; picking every match plays them at once. No badges or extra buttons (25 Nov).
+- Burn: fireball onto the pile, pile chars, crumbles to ash on its way to the burn pile (25 Nov, replaced cold water). Stinger: one STINGER in flame lettering over the pile for everyone, on play and on a sting (25 Nov).
 - Online: reactions only (no free text); one-tap rematch; head to head shown on the game-over sheet, counted on the server so both phones agree.
 - Loser is "Rock Bottom". Business model: free, ads, cosmetic packs, subscription after 5 online games.
 - Haptics: named patterns in src/ui/audio.js. iPhone web has none (Safari has no vibration API); real haptics come with the app wrap. No paid haptics SDK needed.
