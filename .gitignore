@@ -3,3 +3,4 @@ dist/
 *.png
 !public/*.png
 !brand/*.png
+store/screenshots/raw/

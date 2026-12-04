@@ -8,7 +8,7 @@ Last updated: 4 Dec 2026 00:30
 ## Live
 - Site: https://playshiphead.com (bought 4 Dec on Vercel, $12.03/yr, auto-renew; www redirects to it). Also https://shiphead.vercel.app and https://seven-lower-than.vercel.app. Invite links and the iPhone app's universal links use playshiphead.com.
 - Email: hello@, support@ and apple@playshiphead.com forward to Matt's Gmail through Forward Email's free DNS-only plan (MX mx1/mx2.forwardemail.net, TXT forward-email=..., SPF include:spf.forwardemail.net). Receive only; sending as hello@ needs a paid mailbox later. The TXT record shows the Gmail address publicly; Forward Email can encrypt it if that matters. Every push to `main` deploys to production.
-- Server: Supabase project fmgyzabdkityfyakmqhg (London, eu-west-2), edge function `shed` v15 (server/build/handler-85c4e7b42a2a.mjs, deployed 3 Dec from branch `realtime`, merged to main 4 Dec). It is the whole stack: main (#12 table polish) + v11 protection (rate limits, open-table caps, `delete_me`, `block`/`unblock`/`report`) + v12 push (`push_token`, APNs on deal and rematch, inactive until the APNS_* secrets are set) + v13 computer players (`add_bot`/`remove_bot`, `nudge`, `leave_game`). Backwards compatible with the live site.
+- Server: Supabase project fmgyzabdkityfyakmqhg (London, eu-west-2), edge function `shed` v16 (server/build/handler-8f2b9debfb13.mjs, deployed 4 Dec at the #13 merge commit 9c1c77c). It is the whole stack: main (#12 table polish, #13 playtest polish) + v11 protection (rate limits, open-table caps, `delete_me`, `block`/`unblock`/`report`) + v12 push (`push_token`, APNs on deal and rematch, inactive until the APNS_* secrets are set) + v13 computer players (`add_bot`/`remove_bot`, `nudge`, `leave_game`). Backwards compatible with the live site.
 - SQL applied: server/sql/2026-11-21-reactions-only.sql, server/sql/2026-11-21-rematch.sql, server/sql/2026-11-24-protection.sql (shed_hits + shed_hit(), profile writes server-only, cascading deletes, reports with target/code/name_seen, pg_cron `shed-cleanup` hourly at :17), server/sql/2026-11-24-push.sql (shed_push device tokens), server/sql/2026-11-24-bots.sql (shed_profiles.bot; the computer players are 4 non-anonymous accounts Ace, Jack, Queenie, Kingsley the server made on first use), server/sql/2026-12-03-lockdown.sql (browsers lose every write grant and the reads they never use; blocks written only by the server).
 - Vercel project prj_1CPlStcWsf3u0Hh8lLjv0CbWZW4Z, team team_L010Khha3QfqKwmIRHO0vNCb.
 - Old live-test rows deleted 24 Nov (Matt said yes): 51 Test users, 20 tables. live-test.js now deletes its own users at the end with `delete_me`.
@@ -24,6 +24,8 @@ Last updated: 4 Dec 2026 00:30
 
 ## Launch push (from 4 Dec, Matt: "online within a week", full permission)
 - 4 Dec: protection, iOS app project, live updates and computer players merged to main together (PR #11, which carries #9 and #10). Order of work: domain playshiphead.com, hello@ mailbox, Ltd company, Apple Developer, TestFlight, App Store.
+
+- App Store listing ready to paste: docs/APP_STORE.md (text, keywords, age rating, privacy label, review notes) and store/screenshots/6.9/ (six framed 1320x2868 shots from tools/store-shots.js).
 
 ## Shipped 4 Dec (were in flight)
 - `protection`: abuse and cost protection, Delete my data in the profile, press and hold a name online to block or report, /privacy /terms /support pages, Turnstile hook (off until the site key is set in src/online-config.js), CSP allows Turnstile and Realtime wss. Server side is already live (v11 + SQL).
