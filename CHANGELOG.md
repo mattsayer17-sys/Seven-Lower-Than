@@ -3,6 +3,7 @@
 Newest first. One line per change. Every session adds its lines here in the same commit as the work.
 
 ## 2026-12-04
+- PR #13 merged (Play one / Play both, slow-motion final flip, face-down after your last face-up card, House defaults, ?show). Server v16 deployed, live-tested and attack-tested.
 - Protection, the iPhone app project, live online moves and computer players go live on the site together.
 
 ## 2026-12-03
