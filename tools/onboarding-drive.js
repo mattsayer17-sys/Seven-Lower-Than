@@ -54,7 +54,8 @@ let steps0 = [];
   assert.equal(await ev(() => !!document.querySelector('#coach')), false);
   ok('Rules: written walkthrough lists this table\'s special cards, the card goes away');
   await click('#pmDone');
-  assert.equal(await modalOpen(), false);
+  // the sheet closes on the next frame; under load that can be a beat after the click returns
+  await until(() => document.querySelector('#modal').classList.contains('hidden'), 'walkthrough closed');
 
   // 3. once only
   await page.goto(url);

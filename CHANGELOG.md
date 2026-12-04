@@ -2,7 +2,13 @@
 
 Newest first. One line per change. Every session adds its lines here in the same commit as the work.
 
+## 2026-12-04
+- Protection, the iPhone app project, live online moves and computer players go live on the site together.
+
 ## 2026-12-03
+- Database locked down: browsers can no longer write to any table directly or read the tables they never need; everything goes through the server.
+- New attack test runs 18 hostile requests against the live database and checks every one is refused.
+- Live server (v15) already runs the whole stack: protection, push, computer players, live updates and table polish; live-tested again after the lockdown.
 - PR #12 merged. Server v15 deployed and live-tested: the v11 to v13 server plus invisible card on a skip card.
 - The play-direction arrow only shows with three or more players still in.
 - The stinger lock reads "Stinger · 3s only".
