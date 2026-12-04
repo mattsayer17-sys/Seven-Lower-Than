@@ -567,3 +567,24 @@ test('follow-up: a computer player with the go open either tries a card or stops
   assert.equal(r.ok, true);
   assert.equal(r.event.type, 'follow');
 });
+
+test('follow-up: after your last face-up card goes on, a face-down card of the same rank can follow it', () => {
+  const g = setup({ rules: BF, hands: [[]], ups: [['9C']], downs: [['9S', '9H', 'KC']], pile: ['5D'] });
+  const r = S.play(g, 0, ids(g, 0, 'up', ['9C']));
+  assert.equal(r.event.open, true);
+  assert.equal(g.turn, 0);
+  let f = S.playBlind(g, 0, ids(g, 0, 'down', ['9S'])[0]);
+  assert.equal(f.event.matched, true);
+  f = S.playBlind(g, 0, ids(g, 0, 'down', ['9H'])[0]);
+  assert.equal(f.event.matched, true);
+  assert.equal(g.pile.length, 4, 'four 9s... the 5 and three 9s');
+  f = S.playBlind(g, 0, ids(g, 0, 'down', ['KC'])[0]);
+  assert.equal(f.event.matched, false);
+  assert.equal(g.turn, 1);
+});
+test('follow-up: face-up cards still left, or a burn, close the go as normal', () => {
+  const g = setup({ rules: BF, hands: [[]], ups: [['9C', '6D']], downs: [['9S']], pile: ['5D'] });
+  const r = S.play(g, 0, ids(g, 0, 'up', ['9C']));
+  assert.ok(!r.event.open);
+  assert.equal(g.turn, 1);
+});

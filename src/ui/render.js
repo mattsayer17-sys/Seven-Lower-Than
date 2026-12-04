@@ -339,8 +339,9 @@ function render() {
   dr.style.left = L.pileX + store.cw * L.gap + 'px';
   dr.style.top = L.centerCy + store.ch * .5 - 2 + 'px';
   dr.textContent = g.dir === 1 ? '↻' : '↺';
-  // which way play goes only matters with three or more still in
-  dr.style.display = g.players.filter(q => !q.out).length > 2 ? '' : 'none';
+  // which way play goes only matters when a card can reverse it and three or more are still in
+  const canReverse = Shed.RANK_LIST.some(r => Shed.effect(g.rules, { rank: r }) === 'reverse');
+  dr.style.display = canReverse && g.players.filter(q => !q.out).length > 2 ? '' : 'none';
   dr.title = g.dir === 1 ? 'Clockwise' : 'Counter-clockwise';
   const ring = $('#ring');
   ring.style.left = L.pileX - store.cw * .62 + 'px';
@@ -364,7 +365,11 @@ function render() {
   lk.style.left = L.pileX + 'px';
   lk.style.top = L.centerCy - store.ch * .5 - 10 + 'px';
   lk.classList.toggle('on', isSt && !store.ui.hold);
-  if (isSt) $('#lockT').textContent = 'Stinger · ' + topc.rank + 's only';
+  if (isSt) {
+    // what may follow: the same card, plus the invisible card when that rule is on
+    const inv = Shed.RANK_LIST.find(r => r !== topc.rank && Shed.effect(g.rules, { rank: r }) === 'transparent');
+    $('#lockT').textContent = topc.rank + (inv ? ' or ' + inv : '') + ' only';
+  }
   if (g.turn !== store.ui.turnOf || g.phase !== 'play') { store.ui.turnOf = g.phase === 'play' ? g.turn : null; store.ui.turnSince = Date.now(); }
   const stT = statusText();
   if (st.textContent !== stT) st.textContent = stT;

@@ -327,12 +327,18 @@
     const ev = { type: 'play', pi, cards, burned, from: z };
     g.lastEvent = ev;
     const out = checkOut(g, pi);
+    // last face-up card gone: the go stays open so a face-down card of the same rank can follow it (Matt, 4 Dec)
+    if (z === 'up' && g.rules.blindFollow && !p.up.length && !p.hand.length && p.down.length && !burned && !out && g.phase === 'play') {
+      g.follow = { pi, rank: cards[0].rank, count: cards.length, last: cards[cards.length - 1] };
+      ev.open = true;
+      return { ok: true, burned, event: ev, out, over: false };
+    }
     afterPlay(g, pi, cards[cards.length - 1], burned, ev, cards.length);
     checkStalemate(g);
     return { ok: true, burned, event: ev, out, over: g.phase === 'over' };
   }
 
-  // Face-down follow-up (house rule blindFollow). After a face-down card goes on, the go stays open: the player may tap
+  // Face-down follow-up (house rule blindFollow). After a face-down card, or your last face-up card, goes on, the go stays open: the player may tap
   // another face-down card. Everyone sees it turn. Same rank and allowed on the pile: it goes on and they may try again.
   // Anything else goes into their hand and the go ends. Or they tap Done. g.follow holds the open go:
   // { pi, rank, count, last } where count is how many cards went on this go and last is the last one (for its effect).

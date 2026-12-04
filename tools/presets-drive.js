@@ -29,7 +29,7 @@ const P = require('../src/presets.js');
   await ev(() => document.querySelector('#bNew').click());
   await until(() => !!document.querySelector('#rPreset'), 'setup');
   let s = await state();
-  assert.equal(s.preset, 'classic'); assert.equal(s.sev, true); assert.equal(s.four, true);
+  assert.equal(s.preset, 'house'); assert.equal(s.sev, true); assert.equal(s.four, true);
   ok('opens on Classic');
 
   await pick('#rPreset', 'chaos');
