@@ -23,7 +23,7 @@ import qrcode from 'qrcode-generator';
 import { askForPush } from './native.js';
 
 // ---------- invites: a link that opens straight into the table, sent by WhatsApp, the share sheet, a copy or a QR code ----------
-const SITE = 'https://shiphead.vercel.app/';
+const SITE = 'https://playshiphead.com/'; // invite links: the real domain, also the iPhone app's universal-link domain
 function inviteLink(code) {
   const web = /^https?:$/.test(location.protocol) && !/localhost|127\.0\.0\.1/.test(location.hostname);
   return (web ? location.origin + location.pathname : SITE) + '?join=' + encodeURIComponent(code);
