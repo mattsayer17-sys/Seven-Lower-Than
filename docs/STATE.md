@@ -3,14 +3,14 @@
 The single source of truth for what is live, what is in flight and what is next. Every session reads this first and
 updates it before finishing (see CLAUDE.md). History is in CHANGELOG.md.
 
-Last updated: 25 Nov 2026 08:40
+Last updated: 4 Dec 2026 00:30
 
 ## Live
 - Site: https://shiphead.vercel.app (also https://seven-lower-than.vercel.app). Every push to `main` deploys to production.
-- Server: Supabase project fmgyzabdkityfyakmqhg, edge function `shed` v10 (server/build/handler-a31f41f0ed4f.mjs, pinned at the PR #8 merge commit on main: Lower than card, Invisible card wording, plus v9's `h2h`). Deployed and live-tested 23 Nov. Backwards compatible with the live site.
-- SQL applied: server/sql/2026-11-21-reactions-only.sql, server/sql/2026-11-21-rematch.sql.
+- Server: Supabase project fmgyzabdkityfyakmqhg (London, eu-west-2), edge function `shed` v15 (server/build/handler-85c4e7b42a2a.mjs, deployed 3 Dec from branch `realtime`, merged to main 4 Dec). It is the whole stack: main (#12 table polish) + v11 protection (rate limits, open-table caps, `delete_me`, `block`/`unblock`/`report`) + v12 push (`push_token`, APNs on deal and rematch, inactive until the APNS_* secrets are set) + v13 computer players (`add_bot`/`remove_bot`, `nudge`, `leave_game`). Backwards compatible with the live site.
+- SQL applied: server/sql/2026-11-21-reactions-only.sql, server/sql/2026-11-21-rematch.sql, server/sql/2026-11-24-protection.sql (shed_hits + shed_hit(), profile writes server-only, cascading deletes, reports with target/code/name_seen, pg_cron `shed-cleanup` hourly at :17), server/sql/2026-11-24-push.sql (shed_push device tokens), server/sql/2026-11-24-bots.sql (shed_profiles.bot; the computer players are 4 non-anonymous accounts Ace, Jack, Queenie, Kingsley the server made on first use), server/sql/2026-12-03-lockdown.sql (browsers lose every write grant and the reads they never use; blocks written only by the server).
 - Vercel project prj_1CPlStcWsf3u0Hh8lLjv0CbWZW4Z, team team_L010Khha3QfqKwmIRHO0vNCb.
-- Test rows from live tests are still in the database (tables QBF75, PF9H6, W4JPS, NX57H, TF5XY, BS99B, H3HC4, B4RX6 and their anonymous Test users). Deleting needs Matt to confirm in Supabase.
+- Old live-test rows deleted 24 Nov (Matt said yes): 51 Test users, 20 tables. live-test.js now deletes its own users at the end with `delete_me`.
 
 - Look (live 22 Nov, PR #2): royal blue #152f78; card-brand identity: S over a spade and H over a heart on a double-ended card with a double gold frame and the Shiphead suit (a spade with a heart set in it) in the centre (brand/mark.svg, brand/emblem.svg); Bodoni Moda Black for indices and wordmark, outlined. Header: white spade-and-heart + Bodoni wordmark. Favicon: the emblem. Card back: casino house back, royal blue, fine lattice, double gold frame, gold medallion with "SH" (src/ui/state.js SHIP_BACK, brand/back.svg); default 'shiphead', a saved 'red' default migrated once (settings.backV). Card faces: original court plates, crisp white stock, fine edge, bolder tabular indices, flat gold plate. Labels in sentence case, avatar in a disc, pot outline a soft inset ring. compare.js squashes case.
 - Face-down follow-up (live 22 Nov, PR #4): after a face-down card goes on, the go stays open; tap another face-down card (everyone sees it turn): same rank and allowed, it goes on and you may try again; otherwise it goes into your hand and the go ends; or tap Done. Engine g.follow {pi, rank, count, last}, followDone; play and pickUp refused while open; effects apply when the go closes. CPU tries 35% of the time. Server action `done`, follow in the view, online replay of 'follow' events.
@@ -19,27 +19,38 @@ Last updated: 25 Nov 2026 08:40
 - Pacing (live 23 Nov, PR #8, Matt's playtest 22 Nov): effects run 1.4x longer on Normal (Fast 0.7x); the table waits for a burn (2.2 s), pick-ups (1.3 s, 2.6 s for 10+ with the OUCH) and forced pick-ups; a CPU's face-down follow-up try is quick (0.65 s on a match); achievement toast sits at the top, clear of cards; invisible card lands showing itself, goes see-through to show the card beneath, then back; last-card reveal is one move, turning over slowly while it grows to the centre (about 3.3 s). "Invisible card" is the name everywhere (was "Transparent card" in the Rules tab and votes).
 
 ## In flight (not in main)
-- Branch `table-polish` (25 Nov, Matt's playtest screenshots): matching cards lift with a bold gold frame and the hand fans open round them; tap a picked card again, tap the pile, or pick every match to play (Play button kept); invisible card plays on a skip card; fireball burn replaces cold water; one STINGER over the pile replaces the two STUNGs. verify passes. Engine rule changed, so on merge deploy server handler-ca58ac741567 (steps below) and run `node tools/live-test.js 2`.
-- Other sessions' branches not in main at the start of this session: `ios`, `protection`, `realtime` (24 Nov). Not touched.
+- Nothing.
+
+## Launch push (from 4 Dec, Matt: "online within a week", full permission)
+- 4 Dec: protection, iOS app project, live updates and computer players merged to main together (PR #11, which carries #9 and #10). Order of work: domain playshiphead.com, hello@ mailbox, Ltd company, Apple Developer, TestFlight, App Store.
+
+## Shipped 4 Dec (were in flight)
+- `protection`: abuse and cost protection, Delete my data in the profile, press and hold a name online to block or report, /privacy /terms /support pages, Turnstile hook (off until the site key is set in src/online-config.js), CSP allows Turnstile and Realtime wss. Server side is already live (v11 + SQL).
+  Security sweep 3 Dec: npm audit 0 vulnerabilities; no secrets in the repo (only the publishable key); site headers strict (CSP, HSTS preload, frame-ancestors none); RLS on every table; `node tools/attack-test.js` plays a hostile signed-in browser against the live database (18 attacks: rename, take over a table, read hands, fake results, call internal functions, server ops on others' tables) and all are refused. Still open for launch: Turnstile on new accounts (needs Matt's site key), App Attest in the iOS app, Supabase and Vercel spend caps (Matt). The per-network limit trusts the first x-forwarded-for address, which a caller can fake; the per-user limits still hold.
+- Table polish (#12) is in main: matching cards lift, tap to play multiples, invisible on skip, fireball burn, one STINGER. Its engine change is in every server build from here on.
+- `ios` (merged 4 Dec): Capacitor 8 iOS project in ios/ (Swift Package Manager, no CocoaPods; iPhone only, portrait, iOS 16+), brand icon and splash, PrivacyInfo.xcprivacy, entitlements (push, associated domains, App Attest), src/ui/native.js (status bar, splash, invite links into the lobby, push opt-in after the first online game, notification taps open the table), APNs sender in server/entry.mjs, codemagic.yaml (tag `ios-*` builds and uploads to TestFlight), public/.well-known/apple-app-site-association (TEAMID placeholder). `npm run ios` builds and copies the web app into the iOS project.
+- `realtime` (merged 4 Dec): Supabase Realtime channel on my own view rows (Net.watch, plain WebSocket) nudges the poll, polling drops to 4 s as a safety net; host can add computer players in the waiting room (they don't vote, they come to rematches); the computer moves one step per `nudge`, after the last move has played out on screen (1.1 to 3 s by effect); a person idle 90 s on their go has it played for them, after 3 the computer takes the seat; New mid-game offers Leave for good (computer takes the seat, you finish last). Live-tested 24 Nov.
 
 ## Decisions (22 Nov)
 - No light mode. Appearance choices stay per player and on their own device (felt, card back, colour-blind deck). More table themes later as cosmetics.
 
 ## Next, in order
-0. Before the iOS build: abuse and cost protection. Today anyone can sign in anonymously and call the `shed` function without limit. Add: Supabase spend cap on, Vercel spend management on; captcha (Cloudflare Turnstile) on anonymous sign-in; per-user and per-IP rate limits in the handler (create table, actions per minute); cap open tables per user; a cleanup job for stale tables and anonymous users; App Check style attestation (Apple App Attest) once in the iOS wrapper. Only the publishable key is in the app; the service role key stays in the edge function.
+0. Abuse and cost protection: done in `protection` except the parts that need Matt: Supabase spend cap + Pro plan, Vercel spend management, Turnstile site key (then set `turnstile` in src/online-config.js and switch captcha on in Supabase Auth with the secret). App Attest comes with the iOS wrap.
+   Limits (server/handler.js LIMITS): 120 requests/min per user, 600/min per network, 20 new tables/hour, 60 joins/hour, 10 reports/hour; max 3 hosted open tables, 8 unfinished seats.
+   Reports land in public.shed_reports (reporter, target, name_seen, reason, code). Someone must read them: the policy pages promise a person does. Next: a daily email of new reports to Matt.
 1. Matt buys domains; connect playshiphead.com to the Vercel project, switch the invite SITE constant and og URLs.
 2. Head-to-head tally on the server: live 23 Nov (PR #6). Server request `h2h` {with:[uids]} gives {n,w,l,meRb,theyRb} per opponent from shed_results; the phone syncs on the game-over sheet and profile.
-3. Computer players filling empty seats and replacing leavers, plus forfeits.
-4. Live updates: Supabase Realtime instead of polling (CSP connect-src needs wss://fmgyzabdkityfyakmqhg.supabase.co).
-5. Report/block UI (long-press a seat name; tables shed_blocks, shed_reports exist).
+3. Computer players, leavers, forfeits: done in `realtime`.
+4. Live updates: done in `realtime` (lobby still polls at 1.5 s; could move to Realtime too).
+5. Report/block UI: done in `protection` (press and hold an opponent's name at an online table).
 7. Accounts: anonymous first, Apple/Google offered at a moment of value (after the first online game).
 8. Progression (XP, seasonal goals), share card, fairness signals.
 9. Ads between games, cosmetics.
-10. iOS wrap (Capacitor) + push + Core Haptics. Needs Matt's Apple Developer enrolment (about £79/yr UK) and a Mac or cloud build.
+10. iOS wrap: built in `ios`. To ship: Matt's Apple Developer account; then (Claude) put the Team ID into apple-app-site-association, create the APNs key secrets (APNS_KEY, APNS_KEY_ID, APNS_TEAM_ID, APNS_TOPIC=com.playshiphead.app) in Supabase, connect Codemagic, push tag ios-0.1.0 for the first TestFlight build. Haptics already call Capacitor Haptics (src/ui/audio.js). App Attest needs a small native plugin (next). Push for "your go" when someone is away is next after Realtime.
 11. 4-player and tablet layout.
 
 ## Matt's own steps
-Buy domains (playshiphead.com primary; shiphead.app, shiphead.co.uk as redirects). Trademark attorney: classes 9 and 41 in UK, EU, US (US SHIPHEAD marks exist for beer and clothing; check visual distance from Heads Up!). Apple Developer and Google Play enrolment. Real-device VoiceOver/TalkBack pass.
+Contact address on the policy pages is hello@playshiphead.com (tools/legal-pages.js), so it needs the domain and a mailbox or forward. Buy domains (playshiphead.com primary; shiphead.app, shiphead.co.uk as redirects). Trademark attorney: classes 9 and 41 in UK, EU, US (US SHIPHEAD marks exist for beer and clothing; check visual distance from Heads Up!). Apple Developer and Google Play enrolment. Real-device VoiceOver/TalkBack pass.
 
 ## Product decisions and rulings
 - Brand: Shiphead. Logo: double-ended court card, SHIP court red #d4231b upright, HEAD royal blue upside down (live: #1b3d8f; branch visuals: #152f78). Wordmark Big Shoulders Display Black. Design system artifact: https://claude.ai/artifact/YZWDb14MRo5yqHdeEVfY13
