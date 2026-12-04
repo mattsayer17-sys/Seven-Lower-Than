@@ -25,6 +25,8 @@ Last updated: 4 Dec 2026 00:30
 ## Launch push (from 4 Dec, Matt: "online within a week", full permission)
 - 4 Dec: protection, iOS app project, live updates and computer players merged to main together (PR #11, which carries #9 and #10). Order of work: domain playshiphead.com, hello@ mailbox, Ltd company, Apple Developer, TestFlight, App Store.
 
+- Recorded sound effects (4 Dec): public/sfx/*.mp3 (play, deal, burn, stung, pick, boom, heart, win, lose, rise), made once with ElevenLabs (about 370 credits on Matt's existing plan, no ongoing cost), trimmed and loudness-matched with ffmpeg, 148 KB in all. src/ui/audio.js loads them on the first sound and falls back to the synthesised tones until they load or if they can't (file:// test pages, offline first visit). skip, lock, again, ach, chat, bad, turn and verdict stay synthesised. ElevenLabs flow lWXC7TfUImLThqWorbeZ holds every take.
+
 - App Store listing ready to paste: docs/APP_STORE.md (text, keywords, age rating, privacy label, review notes) and store/screenshots/6.9/ (six framed 1320x2868 shots from tools/store-shots.js).
 
 ## Shipped 4 Dec (were in flight)

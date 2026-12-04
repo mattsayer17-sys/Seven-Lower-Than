@@ -3,6 +3,7 @@
 Newest first. One line per change. Every session adds its lines here in the same commit as the work.
 
 ## 2026-12-04
+- Real recorded sound effects for card plays, dealing, burns, stingers, pick-ups, the bomb, the heartbeat, the final flip, winning and losing (the old tones stay as a fallback).
 - App Store listing written (text, keywords, age rating and privacy answers) with six framed screenshots made from the real game.
 - The game now lives at playshiphead.com; invite links use it, and hello@playshiphead.com reaches Matt.
 - Protection, the iPhone app project, live online moves and computer players go live on the site together.
