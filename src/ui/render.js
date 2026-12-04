@@ -339,6 +339,9 @@ function render() {
   dr.style.left = L.pileX + store.cw * L.gap + 'px';
   dr.style.top = L.centerCy + store.ch * .5 - 2 + 'px';
   dr.textContent = g.dir === 1 ? '↻' : '↺';
+  // which way play goes only matters when a card can reverse it and three or more are still in
+  const canReverse = Shed.RANK_LIST.some(r => Shed.effect(g.rules, { rank: r }) === 'reverse');
+  dr.style.display = canReverse && g.players.filter(q => !q.out).length > 2 ? '' : 'none';
   dr.title = g.dir === 1 ? 'Clockwise' : 'Counter-clockwise';
   const ring = $('#ring');
   ring.style.left = L.pileX - store.cw * .62 + 'px';
@@ -362,17 +365,31 @@ function render() {
   lk.style.left = L.pileX + 'px';
   lk.style.top = L.centerCy - store.ch * .5 - 10 + 'px';
   lk.classList.toggle('on', isSt && !store.ui.hold);
-  if (isSt) $('#lockT').textContent = 'only ' + topc.rank;
+  if (isSt) {
+    // what may follow: the same card, plus the invisible card when that rule is on
+    const inv = Shed.RANK_LIST.find(r => r !== topc.rank && Shed.effect(g.rules, { rank: r }) === 'transparent');
+    $('#lockT').textContent = topc.rank + (inv ? ' or ' + inv : '') + ' only';
+  }
   if (g.turn !== store.ui.turnOf || g.phase !== 'play') { store.ui.turnOf = g.phase === 'play' ? g.turn : null; store.ui.turnSince = Date.now(); }
   const stT = statusText();
   if (st.textContent !== stT) st.textContent = stT;
   $('#bReady').classList.toggle('hidden', !(g.phase === 'swap' && !store.ui.busy && !store.ui.intro));
   $('#bPlay').classList.toggle('hidden', !(myTurn && store.ui.sel.length));
   $('#ring').classList.toggle('target', !!(myTurn && store.ui.sel.length));
+  // with matching cards still to add, two plain choices side by side: play what's picked, or play them all
+  let all = 0;
   if (store.ui.sel.length) {
-    const c = findCard(store.ui.sel[0]);
-    $('#bPlay').textContent = 'Play ' + (store.ui.sel.length > 1 ? store.ui.sel.length + ' × ' : '') + c.rank;
+    const c = findCard(store.ui.sel[0]),
+      n = store.ui.sel.length,
+      pool = z === 'up' ? me.up : me.hand;
+    all = pool.filter(o => o.rank === c.rank).length;
+    if (all <= n) all = 0;
+    const many = k => k + ' ' + c.rank + 's';
+    $('#bPlay').textContent = all ? (n === 1 ? 'Play one ' + c.rank : 'Play ' + many(n)) : 'Play ' + (n > 1 ? many(n) : c.rank);
+    $('#bPlay').classList.toggle('primary', !all);
+    if (all) $('#bAll').textContent = all === 2 ? 'Play both' : 'Play all ' + all;
   }
+  $('#bAll').classList.toggle('hidden', !(myTurn && all));
   const mustPick = myTurn && z !== 'down' && !Shed.canAnyPlay(g, 0);
   $('#bPick').classList.toggle('hidden', !mustPick);
   $('#bDone').classList.toggle('hidden', !(myTurn && g.follow && g.follow.pi === 0));

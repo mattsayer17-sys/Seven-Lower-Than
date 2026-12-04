@@ -17,6 +17,7 @@ import { initDialogs } from './sheets.js';
 import { tableForTest } from './vote.js';
 import Online from '../online.js';
 import { initNative, onPushOpen } from './native.js';
+import { initShowcase } from './showcase.js';
 
 
 
@@ -59,6 +60,7 @@ window.__ms = {
 updateStats();
 applyFelt();
 newGame();
+initShowcase();
 // Every visit starts on the setup sheet with the last choices ticked. First-timers get the welcome instead.
 // An invite link (?join=CODE) goes straight to that table instead.
 {

@@ -33,14 +33,13 @@ let steps0 = [];
   // the house rules are on the card: the usual extras as switches, a card picker where it applies
   const q = await ev(() => ({ rows: [...document.querySelectorAll('#coach .qrow b')].map(b => b.textContent), on: [...document.querySelectorAll('#coach .qs')].map(x => x.checked), fixed: document.querySelector('#coach .qfixed').textContent }));
   assert.deepEqual(q.rows, ['Lower than', 'Skip a go', 'Invisible card', 'Stinger', 'Four of a kind burns', 'Face-down follow-up']);
-  assert.deepEqual(q.on, [true, false, false, false, true, false]);
+  assert.deepEqual(q.on, [true, true, true, true, true, true]);
   assert.match(q.fixed, /2 resets, 10 burns, ace high/);
-  await ev(() => document.querySelector('.qs[data-i="1"]').click());
+  // all on out of the box (Matt's house rules): move Skip a go to 9; the stinger stays on its own card
   await ev(() => { const s = document.querySelector('.qr[data-i="1"]'); s.value = '9'; s.dispatchEvent(new Event('change')); });
-  await ev(() => document.querySelector('.qs[data-i="3"]').click());
   const r = await ev(() => { const k = window.__ms.game().rules.ranks; return { nine: k['9'].effect, st: Object.keys(k).filter(x => k[x].effect === 'stinger') }; });
   assert.equal(r.nine, 'skip'); assert.equal(r.st.length, 1); assert.notEqual(r.st[0], '9');
-  ok('the card lists the house rules as switches; ticking Skip a go on 9 and Stinger changes the dealt game, and the stinger avoids the 9');
+  ok('the card lists the house rules as switches, all on; moving Skip a go to 9 changes the dealt game, and the stinger avoids the 9');
   assert.equal(w.cards, 52);
   const nm = await ev(() => window.__ms.prof().name);
   assert.match(nm, /^[A-Z][a-z]+ [A-Z][a-z]+ \d\d$/, 'a name was suggested quietly: ' + nm);

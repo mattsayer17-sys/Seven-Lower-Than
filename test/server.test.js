@@ -49,7 +49,7 @@ function checkHidden(code, db) {
     const found = cardsIn(v, 'view', []);
     for (const c of found) {
       const okHand = c.path.startsWith('view.players[' + me + '].hand');
-      assert.ok(okHand || /^view\.players\[\d+\]\.up/.test(c.path) || c.path.startsWith('view.pile') || c.path.startsWith('view.lastEvent'), 'card leaked at ' + c.path);
+      assert.ok(okHand || /^view\.players\[\d+\]\.up/.test(c.path) || c.path.startsWith('view.pile') || c.path.startsWith('view.lastEvent') || (c.path === 'view.follow.last' && v.pile.some(q => q && q.id === c.id)), 'card leaked at ' + c.path);
     }
     v.players.forEach((p, i) => { if (i !== me) { assert.ok(p.hand.every(c => c === null)); assert.equal(p.myDown, undefined); } assert.ok(p.down.every(c => c === null)); });
     assert.equal(v.draw, undefined);
@@ -169,7 +169,7 @@ test('whole games, 2 to 4 players, every preset, played from nothing but each se
       games++;
     }
   }
-  assert.equal(games, 20);
+  assert.equal(games, Presets.PRESETS.length * 4);
 });
 
 test('a game with your own rules, stingers included, plays out', async () => {
