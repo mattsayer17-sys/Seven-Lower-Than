@@ -2,6 +2,9 @@
 
 Newest first. One line per change. Every session adds its lines here in the same commit as the work.
 
+## 2026-12-04
+- Protection, the iPhone app project, live online moves and computer players go live on the site together.
+
 ## 2026-12-03
 - Database locked down: browsers can no longer write to any table directly or read the tables they never need; everything goes through the server.
 - New attack test runs 18 hostile requests against the live database and checks every one is refused.
