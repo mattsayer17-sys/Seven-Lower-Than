@@ -1,13 +1,55 @@
 import { FAST, store } from './state.js';
 
-// ---------- sound and haptics (synthesised, no files) ----------
+// ---------- sound and haptics ----------
+// Recorded effects (public/sfx, made once with ElevenLabs) play when they have loaded; until then, or if a
+// file can't load (offline first visit, file:// test pages), the synthesised tones below stand in.
 let AC = null;
+const SAMPLES = ['play', 'deal', 'burn', 'stung', 'pick', 'boom', 'heart', 'win', 'lose', 'rise'];
+const BUF = {};
+let loading = false;
+
+function ctx() {
+  AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+  if (AC.state === 'suspended') AC.resume();
+  if (!loading) loadSamples();
+  return AC;
+}
+
+function loadSamples() {
+  loading = true;
+  if (typeof fetch !== 'function' || !/^https?:|^capacitor:/.test(location.protocol)) return;
+  for (const name of SAMPLES) {
+    fetch('sfx/' + name + '.mp3')
+      .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+      .then(a => new Promise((ok, no) => AC.decodeAudioData(a, ok, no)))
+      .then(b => { BUF[name] = b; })
+      .catch(() => {});
+  }
+}
+
+// Plays a recorded effect. Returns false when it isn't available, so the caller falls back to synth.
+function sample(name, vol, delay) {
+  if (!store.settings.sound || FAST) return true;
+  try {
+    ctx();
+    const b = BUF[name];
+    if (!b) return false;
+    const src = AC.createBufferSource(), g = AC.createGain();
+    src.buffer = b;
+    g.gain.value = vol == null ? 1 : vol;
+    src.connect(g);
+    g.connect(AC.destination);
+    src.start(AC.currentTime + (delay || 0));
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
 
 function tone(f, d, type, vol, slide, delay) {
   if (!store.settings.sound || FAST) return;
   try {
-    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
-    if (AC.state === 'suspended') AC.resume();
+    ctx();
     const t0 = AC.currentTime + (delay || 0),
       o = AC.createOscillator(),
       g = AC.createGain();
@@ -66,8 +108,7 @@ function buzz(name) {
 function noise(d, vol, delay, lp) {
   if (!store.settings.sound || FAST) return;
   try {
-    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
-    if (AC.state === 'suspended') AC.resume();
+    ctx();
     const t0 = AC.currentTime + (delay || 0),
       n = Math.floor(AC.sampleRate * d),
       b = AC.createBuffer(1, n, AC.sampleRate),
@@ -90,28 +131,34 @@ function noise(d, vol, delay, lp) {
 // Haptics only confirm your own decisions. Sound carries everything else.
 const SFX = {
   play(me) {
-    tone(180, .09, 'triangle', .16, 90);
+    if (!sample('play')) tone(180, .09, 'triangle', .16, 90);
     if (me) buzz('play');
   },
   deal() {
-    tone(1400, .05, 'triangle', .05, 500);
+    if (!sample('deal', .8)) tone(1400, .05, 'triangle', .05, 500);
   },
   burn(ev) {
     // fireball: a low whoosh as it falls, a thump as it lands, then the crackle of the pile going up
-    noise(.32, .16, 0, 900);
-    tone(110, .22, 'sine', .1, 40, .3);
-    noise(.5, .05, .32, 6000);
+    if (!sample('burn')) {
+      noise(.32, .16, 0, 900);
+      tone(110, .22, 'sine', .1, 40, .3);
+      noise(.5, .05, .32, 6000);
+    }
     if (ev && ev.pi === 0) buzz('burn');
   },
   stung(me) {
     // a flare of flame
-    noise(.45, .12, 0, 1800);
-    tone(330, .35, 'sawtooth', .05, 120, .02);
+    if (!sample('stung')) {
+      noise(.45, .12, 0, 1800);
+      tone(330, .35, 'sawtooth', .05, 120, .02);
+    }
     if (me) buzz('stung');
   },
   pick(me) {
-    tone(260, .18, 'triangle', .12, 150);
-    tone(200, .18, 'triangle', .1, 110, .1);
+    if (!sample('pick')) {
+      tone(260, .18, 'triangle', .12, 150);
+      tone(200, .18, 'triangle', .1, 110, .1);
+    }
     if (me) buzz('pick');
   },
   skip() {
@@ -133,9 +180,11 @@ const SFX = {
     tone(900, .05, 'sine', .05);
   },
   boom(me) {
-    noise(.8, .2, 0, 900);
-    tone(80, .7, 'sine', .22, 28);
-    tone(160, .4, 'sawtooth', .06, 50, .02);
+    if (!sample('boom')) {
+      noise(.8, .2, 0, 900);
+      tone(80, .7, 'sine', .22, 28);
+      tone(160, .4, 'sawtooth', .06, 50, .02);
+    }
     if (me) buzz('boom');
   },
   bad() {
@@ -143,11 +192,11 @@ const SFX = {
     buzz('bad');
   },
   win() {
-    [523, 659, 784, 1047].forEach((f, i) => tone(f, .28, 'triangle', .12, 0, i * .11));
+    if (!sample('win')) [523, 659, 784, 1047].forEach((f, i) => tone(f, .28, 'triangle', .12, 0, i * .11));
     buzz('win');
   },
   lose() {
-    [392, 330, 262].forEach((f, i) => tone(f, .35, 'sine', .12, 0, i * .18));
+    if (!sample('lose')) [392, 330, 262].forEach((f, i) => tone(f, .35, 'sine', .12, 0, i * .18));
     buzz('lose');
   },
   turn() {
@@ -155,6 +204,7 @@ const SFX = {
   },
   // the final flip: a long rising breath while it hovers, then the verdict
   rise() {
+    if (sample('rise')) return;
     tone(180, 1.45, 'sine', .05, 620);
     tone(90, 1.45, 'triangle', .04, 310);
   },
@@ -164,6 +214,7 @@ const SFX = {
   },
   // lub-dub: two low thumps you feel more than hear
   heart() {
+    if (sample('heart')) return;
     tone(58, .14, 'sine', .32, 44);
     tone(52, .16, 'sine', .26, 40, .2);
   }
