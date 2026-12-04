@@ -20,6 +20,7 @@ import { chatFrom, chatOn, reactHint } from './chat.js';
 import { finalFlip, isFinalFlip } from './reveal.js';
 import { fillChange, proposeHTML, readChange, voteCard } from './vote.js';
 import qrcode from 'qrcode-generator';
+import { askForPush } from './native.js';
 
 // ---------- invites: a link that opens straight into the table, sent by WhatsApp, the share sheet, a copy or a QR code ----------
 const SITE = 'https://shiphead.vercel.app/';
@@ -56,14 +57,48 @@ function wireInvite(code) {
 
 
 const POLL = FAST ? 40 : 1300;
+const IDLE_MS = 91 * 1000; // matches the server's 90s, plus a second for clocks
+// After a move lands, how long before the computer makes the next one: long enough for that move's effect to play out
+// (burns and big pick-ups run longest, see docs/STATE.md Pacing).
+const botPause = ev => {
+  if (!ev) return 1100;
+  const n = ev.type === 'pickup' ? ev.count : ev.picked || 0;
+  if (n >= 10) return 3000;
+  if (ev.burned) return 2500;
+  if (n > 1 || ev.stung) return 1700;
+  return 1100;
+};
 let transport = null;
+
+// An invisible Cloudflare Turnstile check, only when a new online account is made. Loaded on first use, never for solo play.
+function turnstileToken() {
+  return new Promise((resolve, reject) => {
+    const go = () => {
+      const box = document.createElement('div');
+      box.style.cssText = 'position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:99';
+      document.body.appendChild(box);
+      window.turnstile.render(box, {
+        sitekey: CFG.turnstile, appearance: 'interaction-only',
+        callback: t => { box.remove(); resolve(t); },
+        'error-callback': () => { box.remove(); reject(new Error('Could not sign in')); },
+      });
+    };
+    if (window.turnstile) return go();
+    const s = document.createElement('script');
+    s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
+    s.async = true;
+    s.onload = go;
+    s.onerror = () => reject(new Error('Could not sign in'));
+    document.head.appendChild(s);
+  });
+}
 
 function getTransport() {
   if (window.__MS_TRANSPORT) return window.__MS_TRANSPORT;
   if (!transport) {
     let kv;
     try { kv = window.localStorage; kv.getItem('x'); } catch (e) { kv = null; }
-    transport = Net.supabaseTransport(CFG, kv);
+    transport = Net.supabaseTransport(CFG.turnstile ? Object.assign({}, CFG, { captcha: turnstileToken }) : CFG, kv);
   }
   return transport;
 }
@@ -75,6 +110,16 @@ async function fetchRivals(uids) {
   uids = (uids || []).filter(Boolean);
   if (!t.uid || !uids.length) return null;
   try { const r = await t.call({ op: 'h2h', with: uids }); return r.status === 200 && r.body.h2h ? r.body.h2h : null; } catch (e) { return null; }
+}
+
+// Delete this player's online account and everything the server holds for them. With no session on this device there is
+// nothing online to delete. Returns true when the server is clear (or there was nothing there).
+async function deleteOnline() {
+  const t = getTransport();
+  if (!t.uid) return true;
+  try { const r = await t.call({ op: 'delete_me', confirm: 'DELETE' }); if (r.status !== 200) return false; } catch (e) { return false; }
+  if (t.forget) t.forget();
+  return true;
 }
 
 const friendly = e => (/fetch|network|Failed|reach|sign in/i.test(e.message || '') ? "Can't reach the online service from here. Check your connection, or open the web version" : e.message || 'Something went wrong');
@@ -161,6 +206,8 @@ function makeRemote(client, code) {
     let res;
     try { res = await client.t.view(code); } catch (e) { return; }
     if (store.remote !== r || r.busy || r.inflight || !res) return;
+    if (!r.raw || res.version !== r.raw.version) r.changedAt = Date.now();
+    r.raw = res;
     const game = g();
     if (res.version <= (game.version || 0)) return;
     // someone else turned over their last face-down card: show everyone the card turning before anything moves
@@ -226,22 +273,52 @@ function makeRemote(client, code) {
       }
     } catch (e) { /* try again next time */ }
   }
+  // ---- computer players and idle people ----
+  // When the seat that must move is the computer's (or someone who left), or a person has been idle for 90s, ask the
+  // server to make that move. One move per nudge, so each one animates like anyone else's.
+  r.changedAt = Date.now();
+  const actorOf = v => (v.phase === 'swap' ? v.players.findIndex(p => !p.ready) : v.phase === 'play' ? (v.follow ? v.follow.pi : v.turn) : -1);
+  r.botTurn = () => { const v = r.raw && r.raw.view; if (!v) return false; const a = actorOf(v); return a >= 0 && a !== v.me && ((v.bots || []).includes(a) || (v.left || []).includes(a)); };
+  async function maybeNudge() {
+    const res = r.raw;
+    if (!res || r.nudging || r.busy || r.inflight || store.ui.intro || store.ui.drag || store.remote !== r) return;
+    const game = g();
+    if (!game || (game.version || 0) < res.version) return; // still catching up on screen
+    const v = res.view, a = actorOf(v);
+    if (a < 0 || a === v.me) return;
+    // the computer waits for the last move to play out on screen; a person gets 90 seconds
+    if (Date.now() - r.changedAt < (r.botTurn() ? (FAST ? 20 : botPause(v.lastEvent)) : IDLE_MS)) return;
+    r.nudging = true;
+    try {
+      const x = await client.t.call({ op: 'nudge', code, version: res.version });
+      if (x.body && x.body.moved) r.pollNow();
+    } catch (e) { /* next loop tries again */ } finally { r.nudging = false; }
+  }
   // Poll fast while waiting for someone else, slowly while it's my go (nothing changes until I move).
   const waiting = () => { const gm = g(); return !gm || gm.phase !== 'play' || gm.turn !== 0 || gm.players[0].out; };
   const loop = async () => {
     if (store.remote !== r || r.stopped) return;
     r.polling = true;
     try { await poll(); } finally { r.polling = false; }
+    await maybeNudge();
     refreshStatus();
     if (store.remote !== r || r.stopped) return;
     const soon = r.soon;
     r.soon = false;
-    r.timer = setTimeout(loop, FAST ? POLL : soon ? 60 : waiting() ? 450 : 1500);
+    // with the live channel up, polling is only the safety net
+    r.timer = setTimeout(loop, FAST ? POLL : soon ? 60 : r.botTurn() ? 350 : r.live ? 4000 : waiting() ? 450 : 1500);
   };
-  r.over = () => { r.stopped = true; clearTimeout(r.timer); };
+  r.over = () => { r.stopped = true; clearTimeout(r.timer); if (r.unwatch) r.unwatch(); };
   // one loop only: if a poll is on its way, the next one just comes sooner
   r.pollNow = () => { if (r.stopped) return; if (r.polling) { r.soon = true; return; } clearTimeout(r.timer); r.timer = setTimeout(loop, FAST ? 5 : 60); };
   r.timer = setTimeout(loop, POLL);
+  // Live updates (Supabase Realtime): a change to my view of this table pulls it straight away
+  if (client.t.watch) {
+    r.unwatch = client.t.watch((c, v) => {
+      if (store.remote !== r) { if (r.unwatch) r.unwatch(); return; }
+      if (c === code && !(v <= (g() && g().version || 0))) r.pollNow();
+    }, up => { r.live = up; });
+  }
   r.chatTimer = setInterval(chatPoll, FAST ? 60 : 1600);
   r.resync = resync;
   return r;
@@ -253,10 +330,63 @@ function startGame(client, code, res) {
   game.players[0].name = 'You';
   const r = makeRemote(client, code);
   store.remote = r;
+  wireHold();
   hideModal();
   hideWelcome(); // the getting-started card is for solo play; online it would cover the other player's cards
   newGame({ remote: { game } });
   later(() => reactHint(), FAST ? 10 : 6000);
+}
+
+// ---------- block and report (App Store 1.2) ----------
+// Press and hold another player's name at an online table. A sheet offers block, or report with an optional block.
+// The game keeps running underneath; the sheet never takes a turn.
+const REASONS = [['name', 'Offensive name'], ['behaviour', 'Abusive reactions'], ['cheating', 'Cheating or stalling'], ['other', 'Something else']];
+function playerSheet(pi) {
+  const g = store.game, r = store.remote;
+  if (!g || !g.online || !r || !g.seats || !g.seats[pi]) return;
+  const uid = g.seats[pi], name = g.players[pi].name;
+  const t = r.client.t;
+  const done = msg => {
+    showModal('<h2>' + esc(msg) + '</h2><div class="btns"><button class="btn primary" id="psOk">Back to the game</button></div>');
+    $('#psOk').onclick = hideModal;
+  };
+  const call = async body => {
+    try { const x = await t.call(body); return x.status === 200 ? null : (x.body.error || 'Could not send'); } catch (e) { return friendly(e); }
+  };
+  showModal('<h2>' + esc(name) + '</h2><p>Blocking hides their reactions from you and stops them joining tables you host. Reports are read by a person.</p>' +
+    '<div class="btns col"><button class="btn" id="psBlock">Block ' + esc(name) + '</button></div>' +
+    '<h3>Report</h3><div class="chips" id="psWhy">' + REASONS.map(([k, l]) => '<button class="chip" data-k="' + k + '">' + l + '</button>').join('') + '</div>' +
+    '<label class="tick"><input type="checkbox" id="psAlso" checked> Block them too</label><div class="note err" id="psNote" role="status"></div>' +
+    '<div class="btns"><button class="btn" id="psCancel">Cancel</button><button class="btn primary" id="psSend" disabled>Send report</button></div>');
+  let why = null;
+  document.querySelectorAll('#psWhy .chip').forEach(c => c.onclick = () => {
+    why = c.dataset.k;
+    document.querySelectorAll('#psWhy .chip').forEach(x => x.classList.toggle('on', x === c));
+    $('#psSend').disabled = false;
+  });
+  $('#psCancel').onclick = hideModal;
+  $('#psBlock').onclick = async () => { const e = await call({ op: 'block', user: uid }); if (e) $('#psNote').textContent = e; else done(name + ' is blocked'); };
+  $('#psSend').onclick = async () => {
+    $('#psSend').disabled = true;
+    const e = await call({ op: 'report', user: uid, code: r.code, reason: why, block: $('#psAlso').checked });
+    if (e) { $('#psNote').textContent = e; $('#psSend').disabled = false; } else done('Thanks, report sent');
+  };
+}
+let holdWired = false;
+function wireHold() {
+  if (holdWired) return;
+  holdWired = true;
+  let timer = null;
+  const target = e => { const l = e.target.closest && e.target.closest('[id^="lblP"]'); return l && store.game && store.game.online ? +l.id.slice(4) : null; };
+  document.addEventListener('pointerdown', e => {
+    const pi = target(e);
+    if (pi == null) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => { timer = null; playerSheet(pi); }, 550);
+  });
+  const stop = () => { clearTimeout(timer); timer = null; };
+  ['pointerup', 'pointercancel', 'pointerleave', 'scroll'].forEach(n => document.addEventListener(n, stop, true));
+  document.addEventListener('contextmenu', e => { const pi = target(e); if (pi != null) { e.preventDefault(); stop(); playerSheet(pi); } });
 }
 
 // ---------- the lobby ----------
@@ -405,7 +535,12 @@ function showWaiting(c) {
     try { lob = await c.t.lobby(code); } catch (e) { return note(friendly(e)); }
     if (!$('#olSeats')) return;
     if (!lob) { stopLobby(); return showOnline(), note('That table has closed'); }
-    $('#olSeats').innerHTML = lob.seats.map((s, i) => '<div class="row"><span><b>' + esc(s.name) + '</b>' + (s.id === lob.host ? ' · host' : '') + '</span><span class="ctl"><small>Seat ' + (i + 1) + '</small></span></div>').join('');
+    const host = c.t.uid === lob.host;
+    $('#olSeats').innerHTML = lob.seats.map((s, i) => '<div class="row"><span><b>' + esc(s.name) + '</b>' + (s.bot ? ' · computer' : s.id === lob.host ? ' · host' : '') + '</span><span class="ctl">' +
+      (s.bot && host ? '<button class="linkbtn" data-unbot="' + esc(s.id) + '" aria-label="Remove ' + esc(s.name) + '">Remove</button>' : '<small>Seat ' + (i + 1) + '</small>') + '</span></div>').join('') +
+      (host && lob.seats.length < (lob.max || 5) ? '<div class="btns"><button class="btn" id="olBot">Add a computer player</button></div>' : '');
+    document.querySelectorAll('[data-unbot]').forEach(b => b.onclick = act(() => c.t.call({ op: 'remove_bot', code, user: b.dataset.unbot })));
+    if ($('#olBot')) $('#olBot').onclick = act(async () => { $('#olBot').disabled = true; const x = await c.t.call({ op: 'add_bot', code }); if (x.status !== 200) throw new Error(x.body.error || 'Could not add'); });
     const lines = Meta.summarise(lob.rules);
     $('#olRules').innerHTML = lines.map(l => '<div class="row"><span>' + esc(l) + '</span></div>').join('');
     $('#olRulesSum').textContent = 'House rules · ' + lines.length;
@@ -416,7 +551,7 @@ function showWaiting(c) {
     $('#olStatus').textContent = lob.vote ? 'A rule change is being voted on' : mine ? (others.length ? others.join(' and ') + (others.length > 1 ? ' are' : ' is') + ' here. Start when you\'re ready' : 'Send the invite. Your friend taps it and sits straight down') : 'You\'re in. Waiting for ' + hostName + ' to start';
     // the invite stays up until the table is full; a guest can still bring someone else
     $('#olInv').classList.toggle('hidden', lob.seats.length >= (lob.max || 5));
-    const room = { players: lob.seats, hostId: lob.host, opts: lob.rules, vote: lob.vote };
+    const room = { players: lob.seats.filter(s => !s.bot), hostId: lob.host, opts: lob.rules, vote: lob.vote }; // the computer doesn't vote
     $('#olVote').innerHTML = lob.vote ? voteCard(room, c.t.uid) : '';
     if (lob.vote) {
       $('#vYes').onclick = act(() => c.vote('yes'));
@@ -445,7 +580,15 @@ function showWaiting(c) {
 }
 
 // The game-over sheet of an online game: Rematch is the big button. If someone else asked first, it says so and one tap sits you down.
+// After an online game, the app asks once whether to tell you when friends start a game or want a rematch.
+function offerPush() {
+  const r = store.remote;
+  if (!r) return;
+  askForPush(token => r.client.t.call({ op: 'push_token', token, platform: 'ios' }));
+}
+
 function wireRematch() {
+  offerPush();
   const r = store.remote;
   if (!r || !r.code || !$('#again')) return;
   const old = r.code, t = getTransport();
@@ -482,4 +625,4 @@ function wireRematch() {
   look();
 }
 
-export { fetchRivals, showOnline, wireRematch };
+export { deleteOnline, playerSheet, fetchRivals, showOnline, wireRematch };

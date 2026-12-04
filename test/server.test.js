@@ -490,3 +490,183 @@ test('in a 3 player game, head to head compares places, Rock Bottom is last plac
     assert.equal(h[o].meRb, place.u1 === 3 ? 1 : 0);
   }
 });
+
+test('rate limits: a flood of requests from one user is turned away, others are not', async () => {
+  const db = new FakeDb();
+  db.limitsOn = true;
+  let last;
+  for (let i = 0; i < 125; i++) last = await handle(db, 'u1', { op: 'profile', name: 'Ann' });
+  assert.equal(last.status, 429);
+  assert.equal((await handle(db, 'u2', { op: 'profile', name: 'Ben' })).status, 200);
+  // a new minute starts a new window
+  db.now = () => Date.now() + 61000;
+  assert.equal((await handle(db, 'u1', { op: 'profile' })).status, 200);
+});
+
+test('rate limits: one network is capped across users', async () => {
+  const db = new FakeDb();
+  db.limitsOn = true;
+  let st = 200;
+  for (let i = 0; i < 610 && st === 200; i++) st = (await handle(db, 'n' + (i % 50), { op: 'peek', code: 'ZZZZZ' }, '1.2.3.4')).status === 429 ? 429 : 200;
+  assert.equal(st, 429);
+  assert.notEqual((await handle(db, 'n1', { op: 'peek', code: 'ZZZZZ' }, '5.6.7.8')).status, 429);
+});
+
+test('open table caps: hosting and seats', async () => {
+  const db = new FakeDb();
+  await handle(db, 'u1', { op: 'profile', name: 'Ann' });
+  for (let i = 0; i < 3; i++) assert.equal((await handle(db, 'u1', { op: 'create', rules: {}, max: 5 })).status, 200);
+  const r = await handle(db, 'u1', { op: 'create', rules: {}, max: 5 });
+  assert.equal(r.status, 409);
+  assert.match(r.body.error, /3 tables open/);
+  // leaving one frees a slot
+  const code = db.t.shed_tables[0].code;
+  assert.equal((await handle(db, 'u1', { op: 'leave', code })).status, 200);
+  assert.equal((await handle(db, 'u1', { op: 'create', rules: {}, max: 5 })).status, 200);
+});
+
+test('delete my account: everything of mine goes, other players keep their tables', async () => {
+  const db = new FakeDb();
+  const code = await lobby(db, 2);
+  assert.equal((await handle(db, 'u1', { op: 'start', code })).status, 200);
+  // a finished table hosted by u2 stays for u2
+  assert.equal((await handle(db, 'u2', { op: 'delete_me' })).status, 400); // needs confirming
+  assert.equal((await handle(db, 'u2', { op: 'delete_me', confirm: 'DELETE' })).status, 200);
+  assert.deepEqual(db.deleted, ['u2']);
+  assert.ok(!db.t.shed_profiles.some(p => p.id === 'u2'));
+  assert.ok(!db.t.shed_seats.some(s => s.user_id === 'u2'));
+  assert.equal(db.t.shed_tables.find(t => t.code === code).status, 'over'); // u1 is not left waiting
+  // a lobby I host goes with me; works even if I never picked a name
+  await handle(db, 'u3', { op: 'profile', name: 'Cat' });
+  const c3 = (await handle(db, 'u3', { op: 'create', rules: {}, max: 5 })).body.code;
+  assert.equal((await handle(db, 'u3', { op: 'delete_me', confirm: 'DELETE' })).status, 200);
+  assert.ok(!db.t.shed_tables.some(t => t.code === c3));
+  assert.equal((await handle(db, 'nobody', { op: 'delete_me', confirm: 'DELETE' })).status, 200);
+});
+
+test('block and report: checked, and a blocked player cannot sit at my tables', async () => {
+  const db = new FakeDb();
+  await handle(db, 'u1', { op: 'profile', name: 'Ann' });
+  await handle(db, 'u2', { op: 'profile', name: 'Ben' });
+  assert.equal((await handle(db, 'u1', { op: 'block', user: 'u1' })).status, 400);
+  assert.equal((await handle(db, 'u1', { op: 'block', user: 'ghost' })).status, 404);
+  assert.equal((await handle(db, 'u1', { op: 'block', user: 'u2' })).status, 200);
+  assert.equal(db.t.shed_blocks.length, 1);
+  const code = (await handle(db, 'u1', { op: 'create', rules: {}, max: 5 })).body.code;
+  assert.equal((await handle(db, 'u2', { op: 'join', code })).status, 403);
+  assert.equal((await handle(db, 'u1', { op: 'unblock', user: 'u2' })).status, 200);
+  assert.equal((await handle(db, 'u2', { op: 'join', code })).status, 200);
+  assert.equal((await handle(db, 'u1', { op: 'report', user: 'u2', reason: 'rude' })).status, 400);
+  const r = await handle(db, 'u1', { op: 'report', user: 'u2', reason: 'name', code, block: true });
+  assert.equal(r.status, 200);
+  assert.equal(db.t.shed_reports[0].name_seen, 'Ben');
+  assert.equal(db.t.shed_blocks.length, 1);
+});
+
+test('push: tokens register, game start and rematch tell the others, never the one who acted', async () => {
+  const db = new FakeDb();
+  const sent = [];
+  const ctx = { notify: async (tokens, msg) => { sent.push({ tokens, msg }); } };
+  const code = await lobby(db, 3);
+  const tok = u => 'tok-' + u + '-abcdefghijklmnopqrstuvwxyz';
+  for (const u of ['u1', 'u2', 'u3']) assert.equal((await handle(db, u, { op: 'push_token', token: tok(u) }, null, ctx)).status, 200);
+  assert.equal((await handle(db, 'u1', { op: 'push_token', token: 'x' }, null, ctx)).status, 400);
+  assert.equal((await handle(db, 'u1', { op: 'start', code }, null, ctx)).status, 200);
+  assert.equal(sent.length, 1);
+  assert.deepEqual(sent[0].tokens.sort(), [tok('u2'), tok('u3')]);
+  assert.match(sent[0].msg.body, /Ann has dealt/);
+  assert.equal(sent[0].msg.code, code);
+  await playOut(db, code);
+  const r = await handle(db, 'u2', { op: 'rematch', code }, null, ctx);
+  assert.equal(sent.length, 2);
+  assert.deepEqual(sent[1].tokens.sort(), [tok('u1'), tok('u3')]);
+  assert.equal(sent[1].msg.code, r.body.code);
+  // a broken sender never breaks the game
+  const bad = { notify: async () => { throw new Error('apns down'); } };
+  const c2 = (await handle(db, 'u1', { op: 'create', rules: {}, max: 5 })).body.code;
+  await handle(db, 'u2', { op: 'join', code: c2 });
+  assert.equal((await handle(db, 'u1', { op: 'start', code: c2 }, null, bad)).status, 200);
+  // deleting the account removes the device token
+  await handle(db, 'u3', { op: 'delete_me', confirm: 'DELETE' });
+  assert.ok(!db.t.shed_push.some(p => p.user_id === 'u3'));
+});
+
+test('computer players: host adds them, they swap at once and play by nudges, one move per version', async () => {
+  const db = new FakeDb();
+  await handle(db, 'u1', { op: 'profile', name: 'Ann' });
+  const code = (await handle(db, 'u1', { op: 'create', rules: {}, max: 3 })).body.code;
+  assert.equal((await handle(db, 'u2', { op: 'profile', name: 'Ben' })).status, 200);
+  assert.equal((await handle(db, 'u2', { op: 'join', code })).status, 200);
+  assert.equal((await handle(db, 'u2', { op: 'add_bot', code })).status, 403); // host only
+  const a = await handle(db, 'u1', { op: 'add_bot', code });
+  assert.equal(a.status, 200);
+  assert.equal(a.body.name, 'Ace');
+  assert.equal((await handle(db, 'u1', { op: 'add_bot', code })).status, 409); // full at 3
+  assert.equal((await handle(db, 'u1', { op: 'start', code })).status, 200);
+  const st = () => db.t.shed_games.find(x => x.code === code);
+  assert.deepEqual(st().state.bots, [2]);
+  assert.equal(st().state.players[2].ready, true);
+  // people lock in, then play; the computer only moves on a nudge once BOT_GAP has passed
+  for (const u of ['u1', 'u2']) await handle(db, u, { op: 'act', code, action: { type: 'ready' } });
+  let guard = 0, botMoves = 0;
+  const realNow = Date.now;
+  let clock = realNow();
+  Date.now = () => clock;
+  try {
+    while (st().state.phase !== 'over' && guard++ < 3000) {
+      const g = st().state, a = g.follow ? g.follow.pi : g.turn;
+      if (g.bots.includes(a)) {
+        st().updated_at = new Date(clock - 100).toISOString();
+        assert.equal((await handle(db, 'u1', { op: 'nudge', code })).body.moved, false); // too soon
+        st().updated_at = new Date(clock - 1000).toISOString();
+        const v = st().version;
+        assert.equal((await handle(db, 'u1', { op: 'nudge', code })).body.moved, true);
+        assert.equal(st().version, v + 1);
+        botMoves++;
+      } else {
+        const v = { state: g };
+        const uid = g.seats[a];
+        const view = T.projectView(g, a);
+        const act = choose(Object.assign(view, { phase: g.phase }));
+        await handle(db, uid, { op: 'act', code, action: act });
+        if (st().state === g && st().version === v) break;
+      }
+    }
+  } finally { Date.now = realNow; }
+  assert.equal(st().state.phase, 'over');
+  assert.ok(botMoves > 3);
+  assert.equal(db.t.shed_results.filter(r => r.code === code).length, 3);
+  // rematch brings the computer along
+  const rm = await handle(db, 'u1', { op: 'rematch', code });
+  assert.ok(db.t.shed_seats.some(s => s.code === rm.body.code && s.user_id === st().state.seats[2]));
+});
+
+test('idle players: the computer plays their go after 90s, takes the seat after 3, leavers finish last', async () => {
+  const db = new FakeDb();
+  const code = await lobby(db, 3);
+  await handle(db, 'u1', { op: 'start', code });
+  for (const u of ['u1', 'u2', 'u3']) await handle(db, u, { op: 'act', code, action: { type: 'ready' } });
+  const st = () => db.t.shed_games.find(x => x.code === code);
+  // a human's turn: a nudge before 90s does nothing
+  assert.equal((await handle(db, 'u1', { op: 'nudge', code })).body.moved, false);
+  // u3 leaves: computer plays u3 from now on
+  assert.equal((await handle(db, 'u3', { op: 'leave_game', code })).status, 200);
+  assert.deepEqual(st().state.left, [2]);
+  assert.equal((await handle(db, 'u3', { op: 'act', code, action: { type: 'pickup' } })).status, 400);
+  // the remaining two time out every go; the computer finishes the game for everyone
+  let guard = 0;
+  while (st().state.phase !== 'over' && guard++ < 3000) {
+    st().updated_at = new Date(Date.now() - 100000).toISOString();
+    await handle(db, 'u1', { op: 'nudge', code });
+  }
+  assert.equal(st().state.phase, 'over');
+  const res = db.t.shed_results.filter(r => r.code === code);
+  const last = res.filter(r => r.place === 3)[0];
+  assert.ok(st().state.left.includes(st().state.seats.indexOf(last.user_id)), 'a leaver finished last');
+  // nobody left: leaving ends the game
+  const c2 = await lobby(db, 2);
+  await handle(db, 'u1', { op: 'start', code: c2 });
+  await handle(db, 'u1', { op: 'leave_game', code: c2 });
+  await handle(db, 'u2', { op: 'leave_game', code: c2 });
+  assert.equal(db.t.shed_tables.find(t => t.code === c2).status, 'over');
+});

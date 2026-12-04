@@ -14,12 +14,41 @@ const cleanName = n => String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().
 const reply = (body, status = 200) => ({ status, body });
 const H2H_GAMES = 1000; // most recent games counted for head to head
 
+// Abuse and cost limits. Fixed windows counted in the database (shed_hit), so they hold across edge function instances.
+const LIMITS = {
+  user: [120, 60],      // any request: 120 a minute per user (a fast game is well under 40)
+  ip: [600, 60],        // any request: 600 a minute per network (a family on one wifi still fits)
+  create: [20, 3600],   // new tables and rematches: 20 an hour per user
+  join: [60, 3600],     // sitting down: 60 an hour per user
+  report: [10, 3600],   // reports: 10 an hour per user
+};
+const REPORT_REASONS = ['name', 'behaviour', 'cheating', 'other'];
+const BOT_GAP_MS = 700;     // the computer waits this long after the last move, so every move can be seen
+const IDLE_MS = 90 * 1000;  // a player who hasn't moved for this long has their go played for them
+const IDLE_STRIKES = 3;     // after this many, the computer takes their seat for the rest of the game
+const BOT_NAMES = ['Ace', 'Jack', 'Queenie', 'Kingsley'];
+const MAX_HOSTING = 3;  // tables in the lobby or playing that one user hosts
+const MAX_SEATED = 8;   // unfinished tables one user sits at
+async function over(db, key, [n, secs]) {
+  if (!db.rpc) return false;
+  const r = await db.rpc('shed_hit', { p_key: key, p_limit: n, p_window: secs });
+  return r.data === false; // a database hiccup lets the request through rather than lock everyone out
+}
+async function openCounts(db, uid) {
+  const hosting = ((await db.from('shed_tables').select('code,status').eq('host', uid)).data || []).filter(t => t.status !== 'over').length;
+  const seated = (await db.from('shed_seats').select('code').eq('user_id', uid)).data || [];
+  const tabs = seated.length ? (await db.from('shed_tables').select('code,status').in('code', seated.map(s => s.code))).data || [] : [];
+  return { hosting, seated: tabs.filter(t => t.status !== 'over').length };
+}
+
 // House rule votes before the game starts. The same Room reducer solo play uses, run here with the server's clock.
 // Each write is checked against `rev`, so two people voting at the same instant cannot overwrite each other.
 async function roomAct(db, table, seats, uid, action) {
-  const pr = await db.from('shed_profiles').select('id,name').in('id', seats.map(x => x.user_id));
+  const pr = await db.from('shed_profiles').select('id,name,bot').in('id', seats.map(x => x.user_id));
   const nm = Object.fromEntries((pr.data || []).map(x => [x.id, x.name]));
-  const room = Room.createRoom({ hostId: table.host, players: seats.map(x => ({ id: x.user_id, name: nm[x.user_id] || 'Player' })), opts: table.rules });
+  const bot = new Set((pr.data || []).filter(x => x.bot).map(x => x.id));
+  // the computer players sit at the table but don't vote
+  const room = Room.createRoom({ hostId: table.host, players: seats.filter(x => !bot.has(x.user_id)).map(x => ({ id: x.user_id, name: nm[x.user_id] || 'Player' })), opts: table.rules });
   room.vote = table.vote || null;
   room.voteSeq = table.vote_seq || 0;
   const now = Date.now();
@@ -45,8 +74,58 @@ async function roomAct(db, table, seats, uid, action) {
   return { status: 200, body: { ok: true }, table: next };
 }
 
-async function handle(db, uid, b) {
+// The computer players are real (non-anonymous) accounts flagged bot, made once on first use, so seats and results
+// work exactly as they do for people.
+async function bots(db) {
+  let have = (await db.from('shed_profiles').select('id,name').eq('bot', true)).data || [];
+  for (const name of BOT_NAMES) {
+    if (have.some(b => b.name === name)) continue;
+    const u = await db.auth.admin.createUser({ email: 'cpu-' + name.toLowerCase() + '@bots.playshiphead.com', email_confirm: true, user_metadata: { bot: true } });
+    const id = u && u.data && u.data.user && u.data.user.id;
+    if (!id) continue;
+    await db.from('shed_profiles').upsert({ id, name, avatar: '🤖', bot: true });
+    have = have.concat({ id, name });
+  }
+  return have;
+}
+
+// Write a moved-on game: version check, results (leavers last) before views, views, status.
+async function saveGame(db, code, g, prev) {
+  const version = prev + 1;
+  const up = await db.from('shed_games').update({ state: g, version, updated_at: new Date().toISOString() }).eq('code', code).eq('version', prev).select('code');
+  if (!up.data || !up.data.length) return false;
+  // Results go in before the views, so by the time a phone sees the game is over its head to head already counts it.
+  if (g.phase === 'over') await db.from('shed_results').upsert(T.places(g).map((pi, k) => ({ code, user_id: g.seats[pi], place: k + 1, players: g.seats.length })));
+  await db.from('shed_views').upsert(g.seats.map((id, i) => ({ code, user_id: id, view: T.projectView(g, i), version })));
+  if (g.phase === 'over') await db.from('shed_tables').update({ status: 'over' }).eq('code', code);
+  return true;
+}
+
+// Tell people's phones something happened (game started, rematch). `ctx.notify` is supplied by the edge function when push is
+// set up; without it this does nothing. Never blocks or fails the request.
+async function tell(db, ctx, uids, msg) {
+  if (!ctx || !ctx.notify || !uids.length) return;
+  try {
+    const rows = (await db.from('shed_push').select('token,user_id').in('user_id', uids)).data || [];
+    if (rows.length) await ctx.notify(rows.map(r => r.token), msg);
+  } catch (e) { /* a push failure never breaks the game */ }
+}
+
+async function handle(db, uid, b, ip, ctx) {
   b = b || {};
+  if (await over(db, 'u:' + uid, LIMITS.user)) return reply({ error: 'Slow down a little' }, 429);
+  if (ip && await over(db, 'ip:' + ip, LIMITS.ip)) return reply({ error: 'Too many requests from this network' }, 429);
+  // Delete my account and everything that is mine (App Store 5.1.1(v)). Works with or without a name.
+  // Any game I am still in is ended for the others first, so nobody is left waiting on a seat that no longer exists.
+  if (b.op === 'delete_me') {
+    if (b.confirm !== 'DELETE') return reply({ error: 'Confirm first' }, 400);
+    const seated = (await db.from('shed_seats').select('code').eq('user_id', uid)).data || [];
+    if (seated.length) await db.from('shed_tables').update({ status: 'over' }).in('code', seated.map(s => s.code)).eq('status', 'playing');
+    await db.from('shed_tables').delete().eq('host', uid).eq('status', 'lobby');
+    const del = await db.auth.admin.deleteUser(uid);
+    if (del && del.error) return reply({ error: 'Could not delete, try again' }, 500);
+    return reply({ ok: true });
+  }
   if (b.name !== undefined) {
     const nc = Names.check(cleanName(b.name));
     if (!nc.ok) return reply({ error: nc.error }, 400);
@@ -88,7 +167,36 @@ async function handle(db, uid, b) {
   if (!prof.data) return reply({ error: 'Pick a name first' }, 400);
   if (b.op === 'profile') return reply({ ok: true });
 
+  // Register this device for notifications. A token moves to whoever registered it last.
+  if (b.op === 'push_token') {
+    const token = String(b.token || '');
+    if (!/^[A-Za-z0-9:_-]{20,300}$/.test(token)) return reply({ error: 'Bad token' }, 400);
+    await db.from('shed_push').upsert({ token, user_id: uid, platform: b.platform === 'android' ? 'android' : 'ios', updated_at: new Date().toISOString() });
+    return reply({ ok: true });
+  }
+
+  // Block or unblock a player: their reactions are hidden from me and they can't sit at tables I host.
+  // Report a player for their name or behaviour at a table. Both are checked here (App Store 1.2).
+  if (b.op === 'block' || b.op === 'unblock' || b.op === 'report') {
+    const who = String(b.user || '');
+    if (!/^[\w-]{1,64}$/.test(who) || who === uid) return reply({ error: 'Pick a player' }, 400);
+    const target = (await db.from('shed_profiles').select('id,name').eq('id', who).maybeSingle()).data;
+    if (!target) return reply({ error: 'That player has gone' }, 404);
+    if (b.op === 'unblock') { await db.from('shed_blocks').delete().eq('blocker', uid).eq('blocked', who); return reply({ ok: true }); }
+    if (b.op === 'block') { await db.from('shed_blocks').upsert({ blocker: uid, blocked: who }); return reply({ ok: true }); }
+    if (!REPORT_REASONS.includes(b.reason)) return reply({ error: 'Pick a reason' }, 400);
+    if (await over(db, 'r:' + uid, LIMITS.report)) return reply({ error: 'Thanks, we have your reports. Try again later' }, 429);
+    const ins = await db.from('shed_reports').insert({ reporter: uid, target: who, code: String(b.code || '').toUpperCase().slice(0, 8) || null, reason: b.reason, name_seen: target.name });
+    if (ins.error) return reply({ error: 'Could not send, try again' }, 500);
+    if (b.block) await db.from('shed_blocks').upsert({ blocker: uid, blocked: who });
+    return reply({ ok: true });
+  }
+
   if (b.op === 'create') {
+    if (await over(db, 'c:' + uid, LIMITS.create)) return reply({ error: 'That is a lot of new tables, try again later' }, 429);
+    const oc = await openCounts(db, uid);
+    if (oc.hosting >= MAX_HOSTING) return reply({ error: 'You already have ' + MAX_HOSTING + ' tables open. Finish or leave one first' }, 409);
+    if (oc.seated >= MAX_SEATED) return reply({ error: 'You are at too many tables. Finish or leave one first' }, 409);
     let opts;
     try { opts = T.cleanRules(b.rules); } catch (e) { return reply({ error: 'Those rules clash: ' + e.message }, 400); }
     const max = Math.min(5, Math.max(2, b.max | 0 || 5));
@@ -112,6 +220,9 @@ async function handle(db, uid, b) {
   if (b.op === 'join') {
     if (seats.some(s => s.user_id === uid)) return reply({ ok: true, code });
     if (table.status !== 'lobby') return reply({ error: 'That game has already started' }, 409);
+    if (await over(db, 'j:' + uid, LIMITS.join)) return reply({ error: 'Too many tables joined, try again later' }, 429);
+    if (table.host && (await db.from('shed_blocks').select('blocker').eq('blocker', table.host).eq('blocked', uid)).data.length) return reply({ error: "You can't join that table" }, 403);
+    if ((await openCounts(db, uid)).seated >= MAX_SEATED) return reply({ error: 'You are at too many tables. Finish or leave one first' }, 409);
     if (seats.length >= table.max_players) return reply({ error: 'That table is full' }, 409);
     const next = seats.reduce((m, s) => Math.max(m, s.seat), -1) + 1;
     const ins = await db.from('shed_seats').insert({ code, user_id: uid, seat: next });
@@ -162,14 +273,22 @@ async function handle(db, uid, b) {
       return ins.error ? reply({ error: 'Someone joined at the same moment, try again' }, 409) : reply({ ok: true, code: next, made: false });
     };
     if (table.next_code) return sitAt(table.next_code);
+    if (await over(db, 'c:' + uid, LIMITS.create)) return reply({ error: 'That is a lot of new tables, try again later' }, 429);
     for (let i = 0; i < 8; i++) {
       const code2 = newCode();
       const ins = await db.from('shed_tables').insert({ code: code2, host: uid, rules: table.rules, max_players: table.max_players });
       if (ins.error) { if (ins.error.code === '23505') continue; return reply({ error: ins.error.message }, 400); }
       await db.from('shed_seats').insert({ code: code2, user_id: uid, seat: 0 });
+      // the computer players come along to the rematch
+      const botSet = new Set(((await db.from('shed_profiles').select('id').eq('bot', true)).data || []).map(x => x.id));
+      let k = 1;
+      for (const s of seats) if (botSet.has(s.user_id)) await db.from('shed_seats').insert({ code: code2, user_id: s.user_id, seat: k++ });
       // only one rematch per table: if someone else got there first, drop mine and sit at theirs
       const up = await db.from('shed_tables').update({ next_code: code2 }).eq('code', code).is('next_code', null).select('code');
-      if (up.data && up.data.length) return reply({ ok: true, code: code2, made: true });
+      if (up.data && up.data.length) {
+        await tell(db, ctx, seats.map(x => x.user_id).filter(id => id !== uid), { title: 'Rematch?', body: prof.data.name + ' wants a rematch. Tap to sit down', code: code2 });
+        return reply({ ok: true, code: code2, made: true });
+      }
       await db.from('shed_tables').delete().eq('code', code2);
       const again = (await db.from('shed_tables').select('next_code').eq('code', code).maybeSingle()).data;
       return again && again.next_code ? sitAt(again.next_code) : reply({ error: 'Try again' }, 409);
@@ -199,14 +318,17 @@ async function handle(db, uid, b) {
       if (startTable.vote) return reply({ error: 'Finish the vote first' }, 409);
     }
     const ids = seats.map(s => s.user_id);
-    const pr = await db.from('shed_profiles').select('id,name').in('id', ids);
+    const pr = await db.from('shed_profiles').select('id,name,bot').in('id', ids);
     const nameOf = Object.fromEntries((pr.data || []).map(p => [p.id, p.name]));
+    const botIds = new Set((pr.data || []).filter(p => p.bot).map(p => p.id));
+    if (ids.filter(id => !botIds.has(id)).length < 1) return reply({ error: 'Need at least one person' }, 409);
     const rules = Shed.makeRuleset(startTable.rules);
-    const g = T.createTable({ rules, seed: (Math.random() * 2 ** 31) | 0, players: ids.map(id => ({ id, name: nameOf[id] || 'Player' })) });
+    const g = T.createTable({ rules, seed: (Math.random() * 2 ** 31) | 0, players: ids.map(id => ({ id, name: nameOf[id] || 'Player', bot: botIds.has(id) })) });
     const up = await db.from('shed_tables').update({ status: 'playing' }).eq('code', code).eq('status', 'lobby').eq('rev', startTable.rev || 0).select('code');
     if (!up.data || !up.data.length) return reply({ error: 'Already started' }, 409);
     await db.from('shed_games').upsert({ code, state: g, version: 1 });
     await db.from('shed_views').upsert(ids.map(id => ({ code, user_id: id, view: T.projectView(g, T.seatOf(g, id)), version: 1 })));
+    await tell(db, ctx, ids.filter(id => id !== uid), { title: 'Shiphead', body: (nameOf[uid] || 'Your host') + ' has dealt. Your cards are waiting', code });
     return reply({ ok: true });
   }
 
@@ -217,16 +339,75 @@ async function handle(db, uid, b) {
     const g = gr.data.state;
     const r = T.applyAction(g, uid, b.action);
     if (!r.ok) return reply({ error: r.err || 'Not allowed' }, 400);
-    const version = gr.data.version + 1;
-    const up = await db.from('shed_games').update({ state: g, version }).eq('code', code).eq('version', gr.data.version).select('code');
-    if (!up.data || !up.data.length) return reply({ error: 'Out of date, try again' }, 409);
-    // Results go in before the views, so by the time a phone sees the game is over its head to head already counts it.
-    if (g.phase === 'over') await db.from('shed_results').upsert(g.finished.map((pi, k) => ({ code, user_id: g.seats[pi], place: k + 1, players: g.seats.length })));
-    await db.from('shed_views').upsert(g.seats.map((id, i) => ({ code, user_id: id, view: T.projectView(g, i), version })));
-    if (g.phase === 'over') await db.from('shed_tables').update({ status: 'over' }).eq('code', code);
+    if (!await saveGame(db, code, g, gr.data.version)) return reply({ error: 'Out of date, try again' }, 409);
     return reply({ ok: true });
+  }
+
+  // Someone at the table says "it's been a while": if the computer's seat is up, it moves (one move per nudge, so every
+  // move gets its own version and animation); if a person has been idle too long, the computer plays their go, and after
+  // a few of those takes their seat. Any seated player may nudge; two at once are settled by the version check.
+  if (b.op === 'nudge') {
+    if (table.status !== 'playing') return reply({ ok: true, moved: false });
+    if (!seats.some(x => x.user_id === uid)) return reply({ error: 'You are not at this table' }, 403);
+    const gr = await db.from('shed_games').select('state,version,updated_at').eq('code', code).maybeSingle();
+    if (!gr.data) return reply({ error: 'No game' }, 404);
+    if (b.version != null && b.version !== gr.data.version) return reply({ ok: true, moved: false });
+    const g = gr.data.state, a = T.actor(g);
+    if (a == null) return reply({ ok: true, moved: false });
+    const idle = Date.now() - Date.parse(gr.data.updated_at || 0);
+    if (T.isBot(g, a)) {
+      const gap = db.botGap != null ? db.botGap : BOT_GAP_MS; // tests run the computer faster
+      if (idle < gap) return reply({ ok: true, moved: false, wait: gap - idle });
+    } else {
+      if (idle < IDLE_MS) return reply({ ok: true, moved: false, wait: IDLE_MS - idle });
+      g.timeouts = g.timeouts || {};
+      g.timeouts[a] = (g.timeouts[a] || 0) + 1;
+      if (g.timeouts[a] >= IDLE_STRIKES && !(g.left || []).includes(a)) (g.left = g.left || []).push(a);
+    }
+    T.cpuMove(g, a);
+    if (!await saveGame(db, code, g, gr.data.version)) return reply({ ok: true, moved: false });
+    return reply({ ok: true, moved: true });
+  }
+
+  // I leave a running game: the computer plays my seat from here and I finish last.
+  if (b.op === 'leave_game') {
+    if (table.status !== 'playing') return reply({ error: 'Game is not running' }, 409);
+    const gr = await db.from('shed_games').select('state,version').eq('code', code).maybeSingle();
+    if (!gr.data) return reply({ error: 'No game' }, 404);
+    const g = gr.data.state, pi = T.seatOf(g, uid);
+    if (pi < 0) return reply({ error: 'You are not at this table' }, 403);
+    if (g.players[pi].out || (g.left || []).includes(pi)) return reply({ ok: true });
+    (g.left = g.left || []).push(pi);
+    // nobody left to play against: the game ends here
+    const people = g.players.filter((p, i) => !p.out && !T.isBot(g, i));
+    if (!people.length) {
+      const order = g.players.map((p, i) => i).filter(i => !g.players[i].out);
+      for (const i of order) { g.players[i].out = true; g.finished.push(i); }
+      g.loser = T.places(g)[g.players.length - 1];
+      g.phase = 'over';
+    }
+    if (!await saveGame(db, code, g, gr.data.version)) return reply({ error: 'Out of date, try again' }, 409);
+    return reply({ ok: true });
+  }
+
+  // The host adds or removes a computer player in the waiting room.
+  if (b.op === 'add_bot' || b.op === 'remove_bot') {
+    if (table.host !== uid) return reply({ error: 'Only the host can do that' }, 403);
+    if (table.status !== 'lobby') return reply({ error: 'The game has started' }, 409);
+    const all = await bots(db);
+    if (b.op === 'remove_bot') {
+      if (!all.some(x => x.id === b.user)) return reply({ error: 'Not a computer player' }, 400);
+      await db.from('shed_seats').delete().eq('code', code).eq('user_id', b.user);
+      return reply({ ok: true });
+    }
+    if (seats.length >= table.max_players) return reply({ error: 'That table is full' }, 409);
+    const free = all.find(x => !seats.some(s => s.user_id === x.id));
+    if (!free) return reply({ error: 'No computer players free' }, 409);
+    const ins = await db.from('shed_seats').insert({ code, user_id: free.id, seat: seats.reduce((m, s) => Math.max(m, s.seat), -1) + 1 });
+    if (ins.error) return reply({ error: 'Try again' }, 409);
+    return reply({ ok: true, user: free.id, name: free.name });
   }
   return reply({ error: 'Unknown request' }, 400);
 }
 
-module.exports = { handle, cleanName };
+module.exports = { handle, cleanName, BOT_NAMES, IDLE_MS, BOT_GAP_MS, REPORT_REASONS, LIMITS, MAX_HOSTING, MAX_SEATED };

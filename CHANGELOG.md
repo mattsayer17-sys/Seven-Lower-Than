@@ -2,12 +2,41 @@
 
 Newest first. One line per change. Every session adds its lines here in the same commit as the work.
 
+## 2026-12-04
+- Protection, the iPhone app project, live online moves and computer players go live on the site together.
+
+## 2026-12-03
+- Database locked down: browsers can no longer write to any table directly or read the tables they never need; everything goes through the server.
+- New attack test runs 18 hostile requests against the live database and checks every one is refused.
+- Live server (v15) already runs the whole stack: protection, push, computer players, live updates and table polish; live-tested again after the lockdown.
+
 ## 2026-11-25
 - Picking a card with matching cards in hand lifts the matching ones with a bold gold frame, and the fan opens round them so every one can be seen and tapped in a big hand.
 - Multiple cards play without the button: tap a picked card again, tap the pile, or pick every matching card and they go straight on. The Play button stays.
 - Invisible card now plays on a skip card too (Matt's ruling, replaces the skip exception); the skip card still counts underneath. Needs the server redeployed (handler-ca58ac741567).
 - Burn effect is a fireball: it lands on the pile, the pile catches and chars, then crumbles to ash on its way to the burn pile. BURN word unchanged. Burn sound and achievement renamed to match (Burn it down).
 - STINGER in flame lettering appears once, over the pile, when a stinger is played and when someone gets stung. The second STUNG by your own cards is gone.
+
+## 2026-11-24
+- Server limits how fast one player or one network can send requests, make tables, join tables and send reports; caps open tables per player.
+- An hourly cleanup removes stale lobbies, abandoned games, old reactions and unused anonymous accounts.
+- Names can only be set through the server, so the name filter can't be skipped.
+- Delete my data in the profile removes the online account and everything on the phone.
+- Press and hold another player's name at an online table to block or report them; a blocked player can't join your tables.
+- Privacy policy, terms and help pages at /privacy, /terms and /support, linked from the profile.
+- Ready for a Cloudflare Turnstile check on new online accounts (off until the site key is added).
+- Live test removes its own test users at the end; old test users and tables deleted.
+- Server v11 deployed and live-tested.
+- iPhone app project (Capacitor): brand icon and splash, iPhone only, portrait, privacy manifest, real haptics through the app.
+- Invite links and notification taps open the right table in the app.
+- After a first online game the app asks once for notifications; friends get told when a game is dealt or a rematch is offered (switches on when the Apple push key is added).
+- Cloud build set up to send app builds to TestFlight without a Mac.
+- Server v12 deployed and live-tested.
+- Online moves arrive live instead of waiting for the next check.
+- The host can add computer players to an online table; they play their own moves at a readable pace, skip votes and come to rematches.
+- If someone is away for 90 seconds on their go, the computer plays it; after three times it takes their seat.
+- Leaving mid-game now offers Leave for good: the computer takes your seat and you finish last.
+- Server v13 deployed and live-tested.
 
 ## 2026-11-23
 - The see-through rule is called "Invisible card" everywhere, including the Rules tab and table votes.
