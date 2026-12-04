@@ -9,6 +9,16 @@ Newest first. One line per change. Every session adds its lines here in the same
 - Database locked down: browsers can no longer write to any table directly or read the tables they never need; everything goes through the server.
 - New attack test runs 18 hostile requests against the live database and checks every one is refused.
 - Live server (v15) already runs the whole stack: protection, push, computer players, live updates and table polish; live-tested again after the lockdown.
+- PR #12 merged. Server v15 deployed and live-tested: the v11 to v13 server plus invisible card on a skip card.
+- The play-direction arrow only shows with three or more players still in.
+- The stinger lock reads "Stinger · 3s only".
+- Picking a card with matches shows two buttons: Play one Q and Play both (Play all 3 for more).
+- Final flip is slower: it rises face down, hangs while the heartbeat quickens, then turns over in slow motion.
+- The stinger lock reads "3 only", or "3 or 4 only" when the invisible card is on (replaces "Stinger · 3s only").
+- The direction arrow only shows when a card can reverse play and three or more are still in.
+- After your last face-up card goes on you can try a face-down card straight away: the same number goes on, and you can keep going while they match.
+- New players start on Matt's house rules: invisible 4, skip a go 8, stinger 3, face-down follow-up on. Shown as the House preset.
+- Add ?show to the address for a strip of buttons that jumps to each new feature.
 
 ## 2026-11-25
 - Picking a card with matching cards in hand lifts the matching ones with a bold gold frame, and the fan opens round them so every one can be seen and tapped in a big hand.

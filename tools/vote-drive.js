@@ -9,7 +9,8 @@ const assert = require('node:assert/strict');
   await page.setViewport({ width: 420, height: 900 });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  await page.evaluateOnNewDocument(() => { window.__MS_FAST = true; localStorage.clear(); });
+  // this drive was written against the plain rules (no skip, invisible or stinger), so it starts from them
+  await page.evaluateOnNewDocument(() => { window.__MS_FAST = true; localStorage.clear(); localStorage.setItem('ms.settings', JSON.stringify({ transparentOn: false, skipOn: false, custom: [] })); });
   await page.goto('file://' + path.resolve(process.argv[2]));
   const ev = (fn, ...a) => page.evaluate(fn, ...a);
   const wait = ms => new Promise(r => setTimeout(r, ms));

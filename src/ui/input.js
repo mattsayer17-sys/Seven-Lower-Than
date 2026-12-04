@@ -55,7 +55,7 @@ function humanTap(id) {
     // every matching card picked: nothing left to choose, so they go straight on
     const left = pool.filter(o => o.rank === c.rank && !store.ui.sel.includes(o.id)).length;
     if (!left) return humanPlay();
-    hint(store.ui.sel.length + ' picked. Tap one again to play them, or tap another ' + c.rank);
+    hint('Play these ' + store.ui.sel.length + ', or add another ' + c.rank);
     return render();
   }
   const twins = pool.filter(o => o.id !== id && o.rank === c.rank).length;
@@ -64,7 +64,7 @@ function humanTap(id) {
     return humanPlay([id]);
   }
   store.ui.sel = [id];
-  if (twins) hint(twins === 1 ? 'Tap the other ' + c.rank + ' to play both, or tap this one again' : 'Tap the other ' + c.rank + 's to add them, or tap this one again');
+  if (twins) hint(twins === 1 ? 'Play one ' + c.rank + ' or both' : 'Play one ' + c.rank + ', or all ' + (twins + 1));
   render();
 }
 
@@ -196,6 +196,15 @@ window.addEventListener('pointermove', e => {
 window.addEventListener('pointerup', e => endDrag(e, false));
 window.addEventListener('pointercancel', e => endDrag(e, true));
 $('#bPlay').onclick = () => humanPlay();
+// play every matching card held, not just the ones picked
+$('#bAll').onclick = () => {
+  const g = store.game;
+  if (!g || !store.ui.sel.length) return;
+  const me = g.players[0],
+    c = findCard(store.ui.sel[0]),
+    pool = Shed.zone(g, me) === 'up' ? me.up : me.hand;
+  humanPlay(pool.filter(o => o.rank === c.rank).map(o => o.id));
+};
 // the pot outline takes a tap too, for when the pile is empty
 $('#ring').onclick = () => {
   if (store.ui.sel.length) humanPlay();
