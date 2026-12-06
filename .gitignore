@@ -5,3 +5,4 @@ dist/
 !brand/*.png
 !store/screenshots/6.9/*.png
 store/screenshots/raw/
+!ios/App/App/Assets.xcassets/**/*.png
