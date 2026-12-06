@@ -682,3 +682,19 @@ test('update needed: an app older than the server asks to update; current and pr
   assert.notEqual((await handle(db, 'u1', { op: 'delete_me', confirm: 'DELETE', v: 0 })).status, 426, 'deleting your data always works');
   assert.equal(require('../src/online.js').PROTO >= MIN_PROTO, true, 'this build can play the live server');
 });
+
+test('save your progress: put, get, size cap, marketing record, no name needed', async () => {
+  const db = new FakeDb();
+  assert.equal((await handle(db, 'u9', { op: 'save_get' })).body.save, null);
+  assert.equal((await handle(db, 'u9', { op: 'save_put', data: [] })).status, 400);
+  assert.equal((await handle(db, 'u9', { op: 'save_put', data: { big: 'x'.repeat(300000) } })).status, 400);
+  assert.equal((await handle(db, 'u9', { op: 'save_put', data: { 'ms.profiles': '{"list":[]}' } })).status, 200);
+  const g = await handle(db, 'u9', { op: 'save_get' });
+  assert.deepEqual(g.body.save, { 'ms.profiles': '{"list":[]}' });
+  assert.equal((await handle(db, 'u8', { op: 'save_get' })).body.save, null, 'saves are per account');
+  const m = await handle(db, 'u9', { op: 'marketing', on: 'yes', wording: 'Send me news' });
+  assert.equal(m.body.marketing, false, 'only a real true counts as a yes');
+  await handle(db, 'u9', { op: 'marketing', on: true, wording: 'Send me news' });
+  assert.equal(db.t.shed_consents.find(r => r.user_id === 'u9').marketing, true);
+  assert.equal(db.t.shed_consents.find(r => r.user_id === 'u9').wording, 'Send me news');
+});
