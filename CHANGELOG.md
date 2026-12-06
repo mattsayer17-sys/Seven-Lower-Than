@@ -3,6 +3,7 @@
 Newest first. One line per change. Every session adds its lines here in the same commit as the work.
 
 ## 2026-12-06
+- 6 Dec: #29 and #30 merged. Server v20 deployed with the save-progress ops and the new tables; Save your progress stays hidden until the email sender is set up.
 - 6 Dec: New brand: two-tone Shiphead wordmark (brass Ship, bone head), SH monogram app icon, navy card back with the SH monogram, new splash and share image. The iPhone app icon was missing from the repo; added.
 - 6 Dec: Save your progress (optional email with a 6-digit code, marketing only with a ticked box, progress backed up after each game and restored on a new phone). Waiting on Matt's merge; needs an email sender before it can go live.
 - 6 Dec: Decisions recorded: daily deal on Medium only, real-time only, no sound swaps, logo direction reset (no tall P).
