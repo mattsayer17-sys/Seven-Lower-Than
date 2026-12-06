@@ -471,7 +471,8 @@ function showOnline(opts) {
   };
   document.querySelectorAll('#olRuleSeg button').forEach(b => { b.onclick = () => { store.settings.hostRules = b.dataset.r; save(); drawRuleSeg(); }; });
   drawRuleSeg();
-  $('#olMake').onclick = guard(async () => { const c = await ident(); if (!c) return; await c.create(ruleOpts(), Math.min(5, Math.max(2, store.settings.players | 0 || 2))); unlock('host'); showWaiting(c); });
+  // 5 seats: anyone with the link can sit until the host starts (a 3rd friend was turned away at 2 seats, 6 Dec)
+  $('#olMake').onclick = guard(async () => { const c = await ident(); if (!c) return; await c.create(ruleOpts(), 5); unlock('host'); showWaiting(c); });
   $('#olJoin').onclick = guard(async () => { const code = $('#olCode').value.trim().toUpperCase(); if (code.length < 5) { $('#olCode').focus(); return note('Enter the 5 letter code'); } const c = await ident(); if (!c) return; await c.join(code); showWaiting(c); });
   $('#olCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('#olJoin').click(); });
   // tables I am already in, so a game can be picked up again later

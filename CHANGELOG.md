@@ -3,6 +3,15 @@
 Newest first. One line per change. Every session adds its lines here in the same commit as the work.
 
 ## 2026-12-06
+- Fixed: a first online visit made two anonymous accounts at once, and about 1 in 10 times the table was refused with "Pick a name first". One sign-in at a time now.
+- Two players acting at the same moment (both locking in) no longer shows "Out of date, try again"; the move is sent again automatically.
+- Online tables always have 5 seats; the host starts when everyone is in. A table used to take its size from the computer game's player count (2 by default), so a third friend was turned away. The player count is hidden in online setup.
+- Online server updated so a 10 can't go on a 7 in online games either.
+- Fixed: after a burn, a skip or a go again, your next card plays the moment you tap it instead of being ignored while the effect finishes.
+- A 10 can no longer be played on a 7 (or whichever card is set as Lower than); a 2 still can.
+- New working rule: the player's own card play comes first in every build, and taps on your cards are never dropped.
+- Daily deal rules fixed to the standard game, Saturday Stinger weekly challenge planned, real-time play only for now.
+- Product decisions recorded: the loser becomes THE SHIPHEAD, the daily deal becomes the main streak and share feature on fixed base rules, rematch keeps or changes settings, and visible fairness for computer players.
 - Navy and gold everywhere outside the felt: the black header, sheets and buttons are now the brand's royal blue family (no pure black), with text contrast measured.
 - First launch asks one question: played before? "Deal me in" shows your house rules; "Teach me (1 min)" walks a new player through the standard game on the felt, no Setup screens.
 - New players start on the standard rules (2 resets, 7 lower than, 8 skip a go, 10 burns, ace high); stinger, invisible card and the rest are advanced add-ons.

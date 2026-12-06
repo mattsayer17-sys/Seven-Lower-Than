@@ -311,7 +311,9 @@ function afterAction(r) {
     else if (g.players.length > 2) delay = Math.round(delay * .85);
     return schedule(advance, delay);
   }
-  later(advance, delay);
+  // your own move: the effect still plays out in full, but if the go comes straight back to you (a burn, a skip, go again)
+  // your next tap cuts the wait and counts at once (CLAUDE.md law: taps on your cards are never dropped)
+  schedule(advance, delay, true);
 }
 
 const pickPause = (n, base) => (n >= 10 ? 2600 : n > 1 ? base : Math.min(base, 1100));
@@ -319,9 +321,9 @@ const lastIs = (ev, e) => { const c = ev.cards && ev.cards[ev.cards.length - 1];
 
 // The next CPU step waits here so a tap on the table can run it straight away.
 let pend = null;
-function schedule(fn, ms) {
+function schedule(fn, ms, own) {
   if (pend) clearTimeout(pend.t);
-  const p = { fn };
+  const p = { fn, own: !!own };
   p.t = later(() => {
     if (pend === p) pend = null;
     fn();
@@ -329,12 +331,19 @@ function schedule(fn, ms) {
   pend = p;
 }
 function hurry() {
-  if (!pend || store.tour || store.remote) return false;
+  if (!pend || store.tour || store.remote && !pend.own) return false;
   const p = pend;
   pend = null;
   clearTimeout(p.t);
   p.fn();
   return true;
+}
+
+// A tap on your own cards while your last move is still playing out: if the go is yours again, run the wait now.
+function hurryOwn() {
+  const g = store.game;
+  if (!pend || !pend.own || !g || g.phase !== 'play' || g.turn !== 0 || g.players[0].out) return false;
+  return hurry();
 }
 
 // In another tab or app switcher, the page title shows it's your go until you look again.
@@ -421,4 +430,4 @@ function cpuStep() {
 
 // ---------- input: tap and drag ----------
 
-export { advance, afterAction, cpuStep, hurry, isSting, newGame };
+export { advance, afterAction, cpuStep, hurry, hurryOwn, isSting, newGame };

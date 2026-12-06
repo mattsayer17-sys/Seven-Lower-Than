@@ -131,8 +131,10 @@
     if (ce === 'stinger') return true;
     // An invisible card plays on anything, a skip card included (Matt, 25 Nov; the skip has already taken effect).
     if (ce === 'transparent') return true;
-    if (ce === 'reset' || ce === 'burn') return true;
+    if (ce === 'reset') return true;
+    // Lower than: a 10 (or any burn card) can never go on it; a 2 can (Matt, 6 Dec, every mode).
     if (te === 'lower') return power(rules, card) <= power(rules, top);
+    if (ce === 'burn') return true;
     if (te === 'reset') return true;
     return power(rules, card) >= power(rules, top);
   }

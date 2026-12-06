@@ -145,7 +145,16 @@
     async join(code) { const r = await this._do({ op: 'join', code }); this.code = r.code; return r.code; }
     leave() { return this._do({ op: 'leave', code: this.code }); }
     start() { return this._do({ op: 'start', code: this.code }); }
-    act(action) { return this._do({ op: 'act', code: this.code, action }); }
+    // Two players acting at the same moment (both locking in, say): the server saves one and answers the other
+    // "Out of date". It re-checks the move from the latest state, so trying again is safe. Twice, a beat apart (6 Dec).
+    async act(action) {
+      for (let i = 0; ; i++) {
+        try { return await this._do({ op: 'act', code: this.code, action }); } catch (e) {
+          if (i >= 2 || !/Out of date/.test(e.message || '')) throw e;
+          await new Promise(r => setTimeout(r, 250 + 250 * i));
+        }
+      }
+    }
     propose(change) { return this._do({ op: 'propose', code: this.code, change }); }
     vote(choice) { return this._do({ op: 'vote', code: this.code, choice }); }
     cancelVote() { return this._do({ op: 'cancel', code: this.code }); }
