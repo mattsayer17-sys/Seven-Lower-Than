@@ -4,6 +4,9 @@ Newest first. One line per change. Every session adds its lines here in the same
 
 ## 2026-12-06
 - A 10 can no longer be played on a 7 (or whichever card is set as Lower than); a 2 still can.
+- New working rule: the player's own card play comes first in every build, and taps on your cards are never dropped.
+- Daily deal rules fixed to the standard game, Saturday Stinger weekly challenge planned, real-time play only for now.
+- Product decisions recorded: the loser becomes THE SHIPHEAD, the daily deal becomes the main streak and share feature on fixed base rules, rematch keeps or changes settings, and visible fairness for computer players.
 
 ## 2026-12-04
 - Real recorded sound effects for card plays, dealing, burns, stingers, pick-ups, the bomb, the heartbeat, the final flip, winning and losing (the old tones stay as a fallback).
