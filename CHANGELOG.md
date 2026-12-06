@@ -3,6 +3,7 @@
 Newest first. One line per change. Every session adds its lines here in the same commit as the work.
 
 ## 2026-12-06
+- Launch review fixes: the game now keeps clear of the iPhone clock, notch and home bar; Privacy, Terms and Help open the real pages from inside the app; the Help page matches the current buttons; the walkthrough no longer teaches wrong rules (aces beat Kings); the daily deal uses the standard rules including skip a go on 8; new players see the Standard preset and start against Easy computer players; the practice vote uses computer players' names, not real ones; header buttons are easier to tap; secondary text on the felt, locked achievements and placeholders are easier to read; clearer turn lines ("Play an A, a 2 or a 10").
 - Setup: "Table rules vote, Preview with pretend friends" now reads "Practise a rules vote", explaining it is a practice round before playing friends online.
 - Fixed: a first online visit made two anonymous accounts at once, and about 1 in 10 times the table was refused with "Pick a name first". One sign-in at a time now.
 - Two players acting at the same moment (both locking in) no longer shows "Out of date, try again"; the move is sent again automatically.

@@ -488,7 +488,7 @@ function showOnline(opts) {
 // The table's rules as a player new to it needs them: "Standard rules", or "Standard rules, plus:" and only the differences, in gold.
 function rulesBrief(opts) {
   const lines = Meta.houseLines(opts);
-  return lines.length ? '<small>House rules: standard, plus</small>' + lines.map(l => '<div class="hl">' + esc(l) + '</div>').join('') : '<small>House rules</small><div>Standard rules</div>';
+  return lines.length ? '<small>House rules: changes from standard</small>' + lines.map(l => '<div class="hl">' + esc(l) + '</div>').join('') : '<small>House rules</small><div>Standard rules</div>';
 }
 
 // Someone tapped an invite link. One screen: whose table, the rules in brief, who I'll be, and one big Sit down.

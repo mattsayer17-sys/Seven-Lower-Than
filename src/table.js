@@ -29,10 +29,10 @@ function menu(opts) {
   return items;
 }
 
-// Pretend guests for the preview. Real people replace these when tables go online.
+// Computer guests for the practice vote. At an online table, real friends vote instead.
 const GUESTS = [
-  { id: 'tali', name: 'Tali', vote: () => 'yes' },
-  { id: 'dave', name: 'Dave', vote: change => (change.type === 'addCustom' ? 'no' : 'yes') },
+  { id: 'queenie', name: 'Queenie', vote: () => 'yes' },
+  { id: 'kingsley', name: 'Kingsley', vote: change => (change.type === 'addCustom' ? 'no' : 'yes') },
 ];
 const IDEAS = {
   tali: { type: 'flag', key: 'skipOn', value: true },

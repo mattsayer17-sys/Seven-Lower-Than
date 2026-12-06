@@ -26,11 +26,11 @@ const assert = require('node:assert/strict');
   await ev(() => document.querySelector('#voteBtn').click());
   await until(() => !!document.querySelector('#tblRoot'), 'table sheet');
   const players = await text('#tblPlayers');
-  assert.match(players, /host/); assert.match(players, /Tali/); assert.match(players, /Dave/);
+  assert.match(players, /host/); assert.match(players, /Queenie/); assert.match(players, /Kingsley/);
   ok('sheet opens with host and two guests');
   assert.match(await text('#tblRules'), /Four of a kind/);
 
-  // 1. propose a rule with a card: you (yes) + Tali (yes) = majority
+  // 1. propose a rule with a card: you (yes) + Queenie (yes) = majority
   await pick('#tblChange', 'flag:skipOn');
   assert.equal(await ev(() => !document.querySelector('#tblRankBox').classList.contains('hidden')), true);
   await pick('#tblRank', '9');
@@ -52,14 +52,14 @@ const assert = require('node:assert/strict');
   assert.equal(await ev(() => !!document.querySelector('.votecard')), false);
   ok('a card that already has a rule is refused');
 
-  // 3. a guest proposes, you and Tali vote it down before Dave's answer matters
-  await ev(() => { const t = window.__ms.table; t.dispatch({ type: 'propose', by: 'dave', change: { type: 'flag', key: 'fourBurns', value: false } }); t.dispatch({ type: 'vote', by: 'me', choice: 'no' }); t.dispatch({ type: 'vote', by: 'tali', choice: 'no' }); });
+  // 3. a guest proposes, you and Queenie vote it down before Kingsley's answer matters
+  await ev(() => { const t = window.__ms.table; t.dispatch({ type: 'propose', by: 'kingsley', change: { type: 'flag', key: 'fourBurns', value: false } }); t.dispatch({ type: 'vote', by: 'me', choice: 'no' }); t.dispatch({ type: 'vote', by: 'queenie', choice: 'no' }); });
   assert.equal(await text('#tblLast'), 'Voted down: Turn off Four of a kind burns');
   assert.match(await text('#tblRules'), /Four of a kind/);
   ok('a vote can fail and leaves the rules alone');
 
   // 4. your own Yes/No buttons
-  await ev(() => window.__ms.table.dispatch({ type: 'propose', by: 'dave', change: { type: 'flag', key: 'sevensLower', value: false } }));
+  await ev(() => window.__ms.table.dispatch({ type: 'propose', by: 'kingsley', change: { type: 'flag', key: 'sevensLower', value: false } }));
   await until(() => !!document.querySelector('#vYes') || /Passed|Voted/.test(document.querySelector('#tblLast').textContent), 'vote card');
   await until(() => document.querySelector('#tblLast').textContent.includes('Lower than'), 'sevens vote settled');
   ok('guests vote on their own');

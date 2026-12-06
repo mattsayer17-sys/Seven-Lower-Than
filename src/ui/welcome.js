@@ -35,7 +35,8 @@ export function maybeWelcome() {
 export function useStandard() {
   const s = store.settings;
   Object.assign(s, { sevensLower: true, lowerRank: '7', skipOn: true, skipRank: '8', transparentOn: false, fourBurns: true, blindFollow: false });
-  s.custom = (s.custom || []).map(r => Object.assign({}, r, { on: false }));
+  s.custom = []; // a new player has no rules of their own yet, so nothing to keep (an off row made the preset read 'Your own mix')
+  s.cpu = (s.cpu || []).map(() => 'easy'); // new players start against Easy computer players
   save();
   const g = store.game;
   if (g && !g.online && !(g.meta && (g.meta.daily || g.meta.tour)) && (g.phase === 'swap' || g.turns === 0)) g.rules = Shed.makeRuleset(s);
