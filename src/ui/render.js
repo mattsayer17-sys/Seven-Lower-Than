@@ -403,7 +403,7 @@ function statusText() {
   const g = store.game;
   if (store.ui.intro || store.ui.hideui) return '';
   if (!store.settings.tips && g.phase !== 'over' && !(g.phase === 'play' && g.players[0].out)) return g.phase === 'play' && g.turn !== 0 ? g.players[g.turn].name + '…' : '';
-  if (g.phase === 'swap') return store.ui.busy ? '' : 'Rearrange your cards. One chance';
+  if (g.phase === 'swap') return store.ui.busy ? '' : 'Swap cards now if you want to. One chance before play starts';
   if (g.phase === 'over') return '';
   if (g.players[0].out) return 'You are out (' + ordinal(g.finished.indexOf(0) + 1) + '). Watching the rest';
   if (g.turn !== 0) {
@@ -427,7 +427,7 @@ function statusText() {
   if (e === 'reset') return 'Your turn. Play anything';
   if (e === 'lower') return 'Your turn. Play ' + top.rank + ' or lower';
   if (e === 'stinger') return 'Your turn. Only a ' + top.rank + (Shed.RANK_LIST.some(k => g.rules.ranks[k].effect === 'transparent') ? ' (or an invisible card)' : '');
-  return 'Your turn. Play ' + top.rank + ' or higher';
+  return top.rank === 'A' ? 'Your turn. Play an A, a 2 or a 10' : 'Your turn. Play ' + top.rank + ' or higher';
 }
 
 function setMsg(t) {

@@ -371,11 +371,11 @@ test('every menu item is a change the rules accept from a fresh table', () => {
   }
 });
 
-test('pretend guests vote predictably', () => {
-  const tali = Table.GUESTS.find(g => g.id === 'tali'), dave = Table.GUESTS.find(g => g.id === 'dave');
-  assert.equal(tali.vote({ type: 'addCustom' }), 'yes');
-  assert.equal(dave.vote({ type: 'addCustom' }), 'no');
-  assert.equal(dave.vote({ type: 'flag' }), 'yes');
+test('computer guests in the practice vote vote predictably', () => {
+  const queenie = Table.GUESTS.find(g => g.id === 'queenie'), kingsley = Table.GUESTS.find(g => g.id === 'kingsley');
+  assert.equal(queenie.vote({ type: 'addCustom' }), 'yes');
+  assert.equal(kingsley.vote({ type: 'addCustom' }), 'no');
+  assert.equal(kingsley.vote({ type: 'flag' }), 'yes');
 });
 
 test('lower than: moves card, reads plainly, and clashes only with rules that are on', () => {

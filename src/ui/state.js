@@ -17,18 +17,19 @@ export const store = {
     mode: 'cpu',
     saved: [],
     sevensLower: true,
-    // Matt's house rules out of the box (3 Dec): invisible 4, skip a go 8, stinger 3; any change is remembered on the device
-    transparentOn: true,
+    // the standard rules out of the box (Matt, 6 Dec): 2 resets, 7 lower (a 7 can go on a 7), 8 skips a go, 10 burns
+    // except on a 7, ace high, four of a kind burns. Anything else is a house rule the player switches on, remembered on the device
+    transparentOn: false,
     lowerRank: '7',
     transparentRank: '4',
     skipOn: true,
     stingerRank: '3',
     skipRank: '8',
     fourBurns: true,
-    blindFollow: true,
+    blindFollow: false,
     players: 2,
     felt: 'green',
-    custom: [{ rank: '3', effect: 'stinger', on: true }],
+    custom: [],
     oneTap: false,
     tips: true,
     ruleHints: true,
