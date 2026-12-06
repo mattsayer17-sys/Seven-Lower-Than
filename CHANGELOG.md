@@ -3,6 +3,7 @@
 Newest first. One line per change. Every session adds its lines here in the same commit as the work.
 
 ## 2026-12-06
+- 6 Dec: New brand: two-tone Shiphead wordmark (brass Ship, bone head), SH monogram app icon, navy card back with SH in a brass oval, new splash and share image. The iPhone app icon was missing from the repo; added.
 - 6 Dec: Online speed (#28) merged and server v19 deployed. A move takes about 0.45s on the server (was 1.1s); live test passed.
 - Online feels quicker: the game server always runs in London next to the database (a move took 1.1 s from far away, 0.6 s pinned), the server reads the table, seats and game in one go and checks both rate limits at once, it no longer asks the sign-in service again on every move, and phones fetch the new state straight away after a move or a nudge instead of waiting 200 ms.
 - Big hands on small phones go into two rows, so every card shows its corner and is wide enough to tap (a 16-card hand used to leave 33pt per card and taps hit the neighbour). Your name plate and the chat button move up with it.
