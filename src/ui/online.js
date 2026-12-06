@@ -461,7 +461,8 @@ function showOnline(opts) {
   const ident = wireIdent(ok => { $('#olMake').disabled = !ok; $('#olJoin').disabled = !ok; });
   const guard = fn => async () => { note(''); try { await fn(); } catch (e) { note(friendly(e)); } };
   $('#olClose').onclick = hideModal;
-  $('#olMake').onclick = guard(async () => { const c = await ident(); if (!c) return; await c.create(Table.optsFromSettings(store.settings), Math.min(5, Math.max(2, store.settings.players | 0 || 2))); unlock('host'); showWaiting(c); });
+  // 5 seats: anyone with the link can sit until the host starts (a 3rd friend was turned away at 2 seats, 6 Dec)
+  $('#olMake').onclick = guard(async () => { const c = await ident(); if (!c) return; await c.create(Table.optsFromSettings(store.settings), 5); unlock('host'); showWaiting(c); });
   $('#olJoin').onclick = guard(async () => { const code = $('#olCode').value.trim().toUpperCase(); if (code.length < 5) { $('#olCode').focus(); return note('Enter the 5 letter code'); } const c = await ident(); if (!c) return; await c.join(code); showWaiting(c); });
   $('#olCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('#olJoin').click(); });
   // tables I am already in, so a game can be picked up again later
