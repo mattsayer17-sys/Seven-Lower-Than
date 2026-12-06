@@ -55,7 +55,10 @@ const unNew = t => String(t)
 // 6 Dec 2026: the rules sheet says whether the table is standard and tags house rules HOUSE (current build only)
 const unHouse = t => String(t).replace(/This table Standard rules[^.]*\.( [^.]*?(plain card here|does not burn)[^.]*\.)?/g, 'This table').replace(/HOUSE/g, '')
   // 6 Dec 2026 (later): a Move hints switch on the rules sheet (current only)
-  .replace(/ ?Move hints What you can play each turn\. Your turn always shows/g, '');
+  .replace(/ ?Move hints What you can play each turn\. Your turn always shows/g, '')
+  // 6 Dec 2026 (night): Save your progress card on the profile and nudge on the game-over sheet (current only)
+  .replace(/ ?Save your progress Free\. Keeps your record, streaks and friends if you change phone Save Saved on another phone\? Sign in/g, '')
+  .replace(/ ?Save your progress Keep your record, streaks and friends if you change phone Save Not now/g, '');
 const reword = t => REWORD.reduce((s, [a, b]) => typeof a === 'string' ? s.split(a).join(b) : s.replace(a, b), String(t));
 let bad = 0;
 for (const seed of seeds) {

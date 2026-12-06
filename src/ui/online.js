@@ -646,4 +646,4 @@ function wireRematch() {
   look();
 }
 
-export { deleteOnline, playerSheet, fetchRivals, showOnline, wireRematch };
+export { deleteOnline, getTransport, playerSheet, fetchRivals, showOnline, wireRematch };

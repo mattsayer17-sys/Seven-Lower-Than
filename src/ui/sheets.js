@@ -5,7 +5,8 @@ import { later, ordinal, save, store } from './state.js';
 import { render } from './render.js';
 import { SFX } from './audio.js';
 import { newGame } from './flow.js';
-import { recordGame, rivalryHTML, syncRivals } from './profile.js';
+import { prof, recordGame, rivalryHTML, syncRivals } from './profile.js';
+import { saveNudgeHTML, wireSaveNudge } from './saveprogress.js';
 import { dailyBlock, wireShare } from './daily.js';
 import { showSetup } from './setup.js';
 import { showOnline, wireRematch } from './online.js';
@@ -94,9 +95,10 @@ function showOver() {
     const nm = c => c.rank + (SUIT[c.suit] || '');
     const left = g.online ? [] : g.players.map((p, i) => ({ p, i, cards: p.hand.concat(p.up, p.down) })).filter(x => x.i > 0 && x.cards.length);
     const hands = left.length ? '<details class="fold hands"><summary>Show hands</summary>' + left.map(x => '<div class="row"><span><b>' + esc(x.p.name) + '</b><small>' + x.cards.map(nm).join('  ') + '</small></span></div>').join('') + '</details>' : '';
-    showModal('<h2>' + head + '</h2><p>' + sub + '</p>' + rows + hands + rivalryHTML(g) + dh + '<div class="btns"><button class="btn" id="setup">Setup</button><button class="btn primary" id="again">' + (g.online ? 'Back to online' : 'Play again') + '</button></div>');
+    showModal('<h2>' + head + '</h2><p>' + sub + '</p>' + rows + hands + rivalryHTML(g) + dh + saveNudgeHTML(prof()) + '<div class="btns"><button class="btn" id="setup">Setup</button><button class="btn primary" id="again">' + (g.online ? 'Back to online' : 'Play again') + '</button></div>');
     $('#again').onclick = g.online ? showOnline : () => newGame();
     $('#setup').onclick = showSetup;
+    wireSaveNudge(hideModal);
     if (g.online) wireRematch();
     // the device counted this game already; the server's tally replaces it, so both phones agree
     if (g.online && g.seats) syncRivals(g.seats.slice(1), () => {
