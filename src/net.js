@@ -27,9 +27,14 @@
       if (!r.ok) return signIn();
       keep(await r.json());
     }
+    // One sign-in at a time. The lobby poll and the profile call both ask for a token on a first visit; without this
+    // each made its own anonymous account, and the name could land on one account while the table went to the other
+    // ("Pick a name first" on about 1 in 10 first online visits, found 6 Dec).
+    let inflight = null;
+    const once = fn => inflight || (inflight = fn().finally(() => { inflight = null; }));
     async function token() {
-      if (!session) await signIn();
-      else if (Date.now() > session.exp) await refresh();
+      if (!session) await once(signIn);
+      else if (Date.now() > session.exp) await once(refresh);
       return session.access;
     }
     const auth = async () => ({ apikey: cfg.key, Authorization: 'Bearer ' + (await token()), 'Content-Type': 'application/json' });
