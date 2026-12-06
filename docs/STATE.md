@@ -3,7 +3,7 @@
 The single source of truth for what is live, what is in flight and what is next. Every session reads this first and
 updates it before finishing (see CLAUDE.md). History is in CHANGELOG.md.
 
-Last updated: 6 Dec 2026 06:00
+Last updated: 6 Dec 2026 06:30
 
 ## Live
 - Site: https://playshiphead.com (bought 4 Dec on Vercel, $12.03/yr, auto-renew; www redirects to it). Also https://shiphead.vercel.app and https://seven-lower-than.vercel.app. Invite links and the iPhone app's universal links use playshiphead.com.
@@ -20,6 +20,7 @@ Last updated: 6 Dec 2026 06:00
 - Pacing (live 23 Nov, PR #8, Matt's playtest 22 Nov): effects run 1.4x longer on Normal (Fast 0.7x); the table waits for a burn (2.2 s), pick-ups (1.3 s, 2.6 s for 10+ with the OUCH) and forced pick-ups; a CPU's face-down follow-up try is quick (0.65 s on a match); achievement toast sits at the top, clear of cards; invisible card lands showing itself, goes see-through to show the card beneath, then back; last-card reveal is one move, turning over slowly while it grows to the centre (about 3.3 s). "Invisible card" is the name everywhere (was "Transparent card" in the Rules tab and votes).
 
 ## In flight (not in main)
+- `tap-queue` (6 Dec): fixes the quick second-card bug Matt caught. Cause: after your own move the table stayed busy for the whole effect (600 ms, 2.2 s for a burn, 1.3 s and up for pick-ups), and humanTap dropped any tap while busy, so after a burn, a skip or go again your next card did nothing. Now your own move's wait is a cuttable step (flow.js schedule(..., own) and hurryOwn): a tap on your cards runs it at once and plays, while the effect keeps playing; a card played during a burn sits on top of the burning pile. New tools/tap-drive.js (in verify) plays a 10 then taps the next card 150 ms later: fails on main, passes here. No engine or server change.
 - `ten-on-seven` (6 Dec, Matt's ruling): a 10 can never be played on the lower-than card, in every mode; a 2 still can. Engine canPlayCard checks lower before letting a burn card through; src/reference.html mirrors it so compare.js stays a like-for-like baseline. Server handler handler-c9108cd343ad.mjs built in server/build/; deploy it after the merge (steps below) and run live-test.
 - `polish-2` (PR #13, 3 to 4 Dec, Matt's playtest): Play one / Play both buttons; slow-motion final flip (rise face down 1.1 s, hold, slow turn 2.8 s, verdict 4.9 s, release 6 s); stinger lock reads "3 only" or "3 or 4 only" when the invisible card is on; direction arrow only shows when a reverse rule exists and 3+ players are in; face-down follow-up also opens after your last face-up card (same rank goes on, chain as far as it matches); defaults are Matt's house rules (invisible 4, skip 8, stinger 3, follow-up on) with a "House" preset; `?show` adds a strip of buttons that sets the table up for each new build. Server handler 8f2b9debfb13 (engine change).
 
