@@ -3,7 +3,7 @@
 The single source of truth for what is live, what is in flight and what is next. Every session reads this first and
 updates it before finishing (see CLAUDE.md). History is in CHANGELOG.md.
 
-Last updated: 4 Dec 2026 00:30
+Last updated: 6 Dec 2026 05:30
 
 ## Live
 - Site: https://playshiphead.com (bought 4 Dec on Vercel, $12.03/yr, auto-renew; www redirects to it). Also https://shiphead.vercel.app and https://seven-lower-than.vercel.app. Invite links and the iPhone app's universal links use playshiphead.com.
@@ -36,6 +36,19 @@ Last updated: 4 Dec 2026 00:30
 - `ios` (merged 4 Dec): Capacitor 8 iOS project in ios/ (Swift Package Manager, no CocoaPods; iPhone only, portrait, iOS 16+), brand icon and splash, PrivacyInfo.xcprivacy, entitlements (push, associated domains, App Attest), src/ui/native.js (status bar, splash, invite links into the lobby, push opt-in after the first online game, notification taps open the table), APNs sender in server/entry.mjs, codemagic.yaml (tag `ios-*` builds and uploads to TestFlight), public/.well-known/apple-app-site-association (TEAMID placeholder). `npm run ios` builds and copies the web app into the iOS project.
 - `realtime` (merged 4 Dec): Supabase Realtime channel on my own view rows (Net.watch, plain WebSocket) nudges the poll, polling drops to 4 s as a safety net; host can add computer players in the waiting room (they don't vote, they come to rematches); the computer moves one step per `nudge`, after the last move has played out on screen (1.1 to 3 s by effect); a person idle 90 s on their go has it played for them, after 3 the computer takes the seat; New mid-game offers Leave for good (computer takes the seat, you finish last). Live-tested 24 Nov.
 
+## Decisions 6 Dec (UX playbook: https://claude.ai/artifact/Y8sNQ7RW8bEfGSG92mPRtp)
+- Law added to CLAUDE.md: the player's own card play comes first; taps are never dropped. Open: confirm whether the quick second-card bug Matt caught is fixed; the pacing waits (burn 2.2 s, pick-ups 1.3/2.6 s) must not block the player's own next tap.
+- Daily deal (already built in src/ui/daily.js and flow.js, head to head, seeded, CPU on normal) is the main share and streak feature. Changes agreed: rules become the base set (2 resets, Lower than 7, skip a go 8, 10 burns, four of a kind burns, ace high; no stinger, invisible, jokers or 8-steal); one counted attempt per day; computer moves must be deterministic from the seed so everyone faces the same game; ranking: any win beats any loss, then fewer turns, then fewer cards picked up, losses by fewer cards left; share "Shiphead Daily #N / Won in 14 turns, picked up 4 / Streak 9"; streak with one free miss a week; later: stats screen (turns distribution, percentile), monthly crowns calendar, past dailies to replay (not counted), countdown to the next deal, deals pre-screened by simulation.
+- The post-game roast share card is dropped for now; sharing effort goes to the daily deal.
+- Rematch: one button with a "same settings" tick box (untick to change settings before dealing).
+- Fairness: bots only ever get the redacted view; after solo games a "Show hands" button reveals the bots' cards; settings line "Bots never see your cards. Difficulty changes how they think, not what they're dealt."; difficulty never changes silently.
+- Skill placement: new players start on Easy; after about 5 solo games the game suggests a level openly (signal: placings plus how often the player's move matches the Hard bot's); player chooses. Post-game stat: strong plays and blunders.
+- Online chat: reactions everywhere, free text only at private tables (live is reactions only).
+- Real-time only (Matt, 6 Dec): no async turn-taking until Matt decides otherwise.
+- Daily deal rules fixed (Matt, 6 Dec): standard rules always (2 resets, Lower than 7, skip a go 8, 10 burns but never on a 7, 2 goes on a 7, four of a kind burns, ace high); no 8-steal, stinger, invisible or jokers. The Wordle learnings in the UX playbook are the guide for the daily: replicate them.
+- Saturday Stinger (Matt, 6 Dec): a separate weekly challenge on Saturdays, alongside the normal daily (like Quordle's weekly), same deal for everyone, standard rules plus stinger 3 and invisible 4, explained once on its start screen.
+- Rule (Matt, 6 Dec): a 10 can never be played on a 7, in every mode. Engine currently allows it (canPlayCard lets burn and reset through before the lower check); fix on branch `ten-on-seven`.
+
 ## Decisions (22 Nov)
 - No light mode. Appearance choices stay per player and on their own device (felt, card back, colour-blind deck). More table themes later as cosmetics.
 
@@ -67,7 +80,7 @@ Contact address on the policy pages is hello@playshiphead.com (tools/legal-pages
 - Pairs: tap one card, matching cards lift with a bold gold frame and the fan opens round them; two buttons, Play one / Play both (Play all N); tapping the other card, the picked card again or the pile also plays (Matt, 3 Dec: the one-or-two choice must be obvious).
 - Burn: fireball onto the pile, pile chars, crumbles to ash on its way to the burn pile (25 Nov, replaced cold water). Stinger: one STINGER in flame lettering over the pile for everyone, on play and on a sting (25 Nov).
 - Online: reactions only (no free text); one-tap rematch; head to head shown on the game-over sheet, counted on the server so both phones agree.
-- Loser is "Rock Bottom". Business model: free, ads, cosmetic packs, subscription after 5 online games.
+- Loser is THE SHIPHEAD (Matt, 6 Dec; replaces "Rock Bottom", which is still in the code, the share text and daily.js: rename it). Business model: free, ads, cosmetic packs, subscription after 5 online games.
 - Haptics: named patterns in src/ui/audio.js. iPhone web has none (Safari has no vibration API); real haptics come with the app wrap. No paid haptics SDK needed.
 - Internal names kept on purpose: __ms, daily seed 'mouse-shed-', `shed` function and tables, repo and Vercel project names.
 - "shed" goes in hidden App Store keywords (Google Play bans profanity in listings).
