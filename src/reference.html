@@ -440,8 +440,9 @@ input,textarea{user-select:text;-webkit-user-select:text}
           if (te === "stinger") return card.rank === top.rank || ce === "transparent";
           if (ce === "stinger") return true;
           if (ce === "transparent") return te !== "skip";
-          if (ce === "reset" || ce === "burn") return true;
+          if (ce === "reset") return true;
           if (te === "lower") return power(rules, card) <= power(rules, top);
+          if (ce === "burn") return true;
           if (te === "reset") return true;
           return power(rules, card) >= power(rules, top);
         }

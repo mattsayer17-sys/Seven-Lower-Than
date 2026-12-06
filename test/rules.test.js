@@ -117,7 +117,13 @@ test('seven: next card must be equal or lower', () => {
   assert.ok(!can(r, '8H', ['7S']));
   assert.ok(!can(r, 'AH', ['7S']));
   assert.ok(can(r, '2H', ['7S']));
-  assert.ok(can(r, '10H', ['7S']));
+  assert.ok(!can(r, '10H', ['7S']));
+});
+
+test('a 10 never goes on the lower-than card, wherever it is moved', () => {
+  const r = S.makeRuleset({ lowerRank: '6' });
+  assert.ok(!can(r, '10H', ['6S']));
+  assert.ok(can(r, '2H', ['6S']));
 });
 
 test('seven is a plain card when sevensLower is off', () => {
