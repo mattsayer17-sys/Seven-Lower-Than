@@ -3,7 +3,7 @@
 The single source of truth for what is live, what is in flight and what is next. Every session reads this first and
 updates it before finishing (see CLAUDE.md). History is in CHANGELOG.md.
 
-Last updated: 6 Dec 2026 11:00
+Last updated: 6 Dec 2026 15:30
 
 ## Live
 - Site: https://playshiphead.com (bought 4 Dec on Vercel, $12.03/yr, auto-renew; www redirects to it). Also https://shiphead.vercel.app and https://seven-lower-than.vercel.app. Invite links and the iPhone app's universal links use playshiphead.com.
@@ -21,6 +21,7 @@ Last updated: 6 Dec 2026 11:00
 
 ## In flight (not in main)
 - `launch-fixes` (6 Dec, pre-launch review): src/net.js shares one in-flight sign-in or refresh (the lobby poll and the profile call raced, two anonymous accounts per first visit, profile on one and create on the other: 400 "Pick a name first" about 1 in 10); Client.act retries twice on 409 "Out of date" (two players locking in at once, about once a 4-player game); online tables made with 5 seats (was settings.players, default 2) and the player count hidden for online in setup. Tested through the real UI against the live server: 2 and 4 browsers, full games, all phones agree on the result. No server change.
+- `rules-ux` (6 Dec, Matt's onboarding and rules review): navy chrome (#0b1530 page, #14244d sheets, #182b5a buttons, #34508f borders; muted text #aaa79b, all at least 4.5:1); welcome fork (#wKnow / #wLearn) with `useStandard()` for brand-new profiles; `startDemo({ beginner: true })` skips the Setup part and ends on the five standard cards; src/ui/tablerules.js: house-rules card at the deal (`#trules`, only when rules differ from standard, a fresh deal only, never over the player's cards, first move or Got it shrinks it into `#bRules`, now an ⓘ at the top right) and the first-time hint (`#rhint`, pointer-events none, once per rank per game, setting `ruleHints`); rules-meta: STANDARD, diffStandard, isStandard, houseLines, nonStandardHint; legend tags HOUSE rows; online: `hostRules` choice (mine or standard) on Play with friends, invite and waiting room show "House rules: standard, plus" in gold, guests' rules fold opens once with Got it, "Suggest a change" fold. Presets: `standard` added, `miss` removed (same rules). No server change.
 - `polish-2` (PR #13, 3 to 4 Dec, Matt's playtest): Play one / Play both buttons; slow-motion final flip (rise face down 1.1 s, hold, slow turn 2.8 s, verdict 4.9 s, release 6 s); stinger lock reads "3 only" or "3 or 4 only" when the invisible card is on; direction arrow only shows when a reverse rule exists and 3+ players are in; face-down follow-up also opens after your last face-up card (same rank goes on, chain as far as it matches); defaults are Matt's house rules (invisible 4, skip 8, stinger 3, follow-up on) with a "House" preset; `?show` adds a strip of buttons that sets the table up for each new build. Server handler 8f2b9debfb13 (engine change).
 
 ## Launch push (from 4 Dec, Matt: "online within a week", full permission)
@@ -49,6 +50,11 @@ Last updated: 6 Dec 2026 11:00
 - Daily deal rules fixed (Matt, 6 Dec): standard rules always (2 resets, Lower than 7, skip a go 8, 10 burns but never on a 7, 2 goes on a 7, four of a kind burns, ace high); no 8-steal, stinger, invisible or jokers. The Wordle learnings in the UX playbook are the guide for the daily: replicate them.
 - Saturday Stinger (Matt, 6 Dec): a separate weekly challenge on Saturdays, alongside the normal daily (like Quordle's weekly), same deal for everyone, standard rules plus stinger 3 and invisible 4, explained once on its start screen.
 - Rule (Matt, 6 Dec): a 10 can never be played on a 7, in every mode. Engine currently allows it (canPlayCard lets burn and reset through before the lower check); fix on branch `ten-on-seven`.
+## Decisions 6 Dec (onboarding and rules)
+- Brand colour outside the felt is navy (royal blue family) with gold, never pure black (Matt, 6 Dec).
+- Two kinds of player at first launch: knowers go straight to their rules, learners get a one-minute walkthrough of the standard game. New players only ever see standard rules: 2 resets, 7 lower than, 8 skip a go, 10 burns, ace high (plus four of a kind burns, matching the daily deal's standard set). Stinger, invisible and the rest are advanced add-ons they know exist.
+- Online rules: the host decides; guests are shown the differences and tap Got it; a vote only when someone suggests a change (majority, host breaks ties).
+- Mid-game: never stop play for rules. The pre-game card lives on in the ⓘ; a one-line hint shows the first time each house-rule card lands, no tap, switchable off.
 
 ## Decisions (22 Nov)
 - No light mode. Appearance choices stay per player and on their own device (felt, card back, colour-blind deck). More table themes later as cosmetics.

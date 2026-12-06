@@ -2,14 +2,14 @@
   "appId": "com.playshiphead.app",
   "appName": "Shiphead",
   "webDir": "dist",
-  "backgroundColor": "#0f1a14",
+  "backgroundColor": "#0b1530",
   "ios": {
     "contentInset": "never",
     "scheme": "Shiphead",
     "limitsNavigationsToAppBoundDomains": false
   },
   "plugins": {
-    "SplashScreen": { "launchShowDuration": 600, "backgroundColor": "#0f1a14", "showSpinner": false, "launchFadeOutDuration": 250 },
+    "SplashScreen": { "launchShowDuration": 600, "backgroundColor": "#0b1530", "showSpinner": false, "launchFadeOutDuration": 250 },
     "PushNotifications": { "presentationOptions": ["badge", "sound", "alert"] },
     "StatusBar": { "style": "DARK", "overlaysWebView": true }
   }

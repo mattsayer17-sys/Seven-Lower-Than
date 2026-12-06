@@ -12,6 +12,13 @@ Newest first. One line per change. Every session adds its lines here in the same
 - New working rule: the player's own card play comes first in every build, and taps on your cards are never dropped.
 - Daily deal rules fixed to the standard game, Saturday Stinger weekly challenge planned, real-time play only for now.
 - Product decisions recorded: the loser becomes THE SHIPHEAD, the daily deal becomes the main streak and share feature on fixed base rules, rematch keeps or changes settings, and visible fairness for computer players.
+- Navy and gold everywhere outside the felt: the black header, sheets and buttons are now the brand's royal blue family (no pure black), with text contrast measured.
+- First launch asks one question: played before? "Deal me in" shows your house rules; "Teach me (1 min)" walks a new player through the standard game on the felt, no Setup screens.
+- New players start on the standard rules (2 resets, 7 lower than, 8 skip a go, 10 burns, ace high); stinger, invisible card and the rest are advanced add-ons.
+- A table with house rules shows a small card at the deal listing only what differs from standard; Got it shrinks it into a new ⓘ at the top right, which opens this table's rules with house rules tagged.
+- The first time a house-rule card lands in a game, one line by the pile says what it does for about two seconds. No tap needed; switch it off in Setup under House rule reminders.
+- Online: the host picks My rules or Standard when making a table; guests see the differences from standard in gold as they sit down, with one Got it; a vote only happens if someone taps Suggest a change.
+- New Standard preset (Miss a go folded into it).
 
 ## 2026-12-04
 - Real recorded sound effects for card plays, dealing, burns, stingers, pick-ups, the bomb, the heartbeat, the final flip, winning and losing (the old tones stay as a fallback).

@@ -7,10 +7,10 @@ const Meta = require('./rules-meta.js');
 
 const PRESETS = [
   { id: 'house', name: 'House', blurb: 'Classic plus an invisible 4, skip a go on 8, a stinger 3 and face-down follow-up. The default.', opts: { transparentOn: true, transparentRank: '4', skipOn: true, skipRank: '8', blindFollow: true, custom: [{ rank: '3', effect: 'stinger', on: true }] } },
-  { id: 'classic', name: 'Classic', blurb: 'The standard rules. 2 resets, 10 burns, 7 sends it lower.', opts: {} },
+  { id: 'standard', name: 'Standard', blurb: 'The game most people know. 2 resets, 7 sends it lower, 8 skips a go, 10 burns, ace high. Best for new players.', opts: { skipOn: true, skipRank: '8' } },
+  { id: 'classic', name: 'Classic', blurb: 'Standard without the skip on 8. 2 resets, 10 burns, 7 sends it lower.', opts: {} },
   { id: 'plain', name: 'Plain', blurb: 'Just the 2 and the 10. No lower, no four of a kind burn.', opts: { sevensLower: false, fourBurns: false } },
   { id: 'sneaky', name: 'Sneaky 4s', blurb: 'Classic plus an invisible 4. The card underneath still counts.', opts: { transparentOn: true, transparentRank: '4' } },
-  { id: 'miss', name: 'Miss a go', blurb: 'Classic plus the 8 makes the next player miss a turn.', opts: { skipOn: true, skipRank: '8' } },
   { id: 'chaos', name: 'Chaos', blurb: 'Invisible 4, skip on 8, Jacks reverse, Kings make you pick up.', opts: { transparentOn: true, transparentRank: '4', skipOn: true, skipRank: '8', custom: [{ rank: 'J', effect: 'reverse', on: true }, { rank: 'K', effect: 'pickup', on: true }] } },
 ];
 

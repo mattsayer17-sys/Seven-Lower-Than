@@ -155,7 +155,9 @@ function restoreSettings(snap) {
   applyCB();
 }
 
-async function startDemo() {
+// beginner: straight to the felt and the five standard cards, no Setup screens (Matt, 6 Dec: new players learn the standard game only)
+async function startDemo(opts) {
+  const beginner = !!(opts && opts.beginner);
   if (store.demo) return;
   store.demo = {
     abort: false,
@@ -172,6 +174,7 @@ async function startDemo() {
     store.settings.players = 2;
     store.settings.cpu = store.settings.cpu.map(() => 'normal');
     $('#app').classList.add('walk');
+    if (!beginner) {
     showSetup('game');
     $('#modal').classList.add('walk');
     const sh = () => document.querySelector('.sheet');
@@ -205,6 +208,7 @@ async function startDemo() {
     }
     await capWait();
     $('#finger').classList.add('hidden');
+    }
     // on the felt
     $('#modal').classList.remove('walk');
     hideModal();
@@ -236,9 +240,17 @@ async function startDemo() {
     capShow('No move? Pick up', 'Nothing beats a Queen except a King, 2 or 10. When you cannot play, you pick up the whole pile. Watch the CPU.');
     await cpuMove();
     await capWait();
+    if (beginner) {
+      capShow('The five cards to know', '2 resets: anything goes on it. 7: the next player plays 7 or lower. 8: the next player misses a go. 10 burns the pile. Aces are high.');
+      await capWait();
+      capShow('You\'re ready', 'These are the standard rules. Advanced add-ons like the stinger and the invisible card are in Setup when you want them.');
+      done = true;
+      await capWait('Play');
+    } else {
     capShow('That is the basics', 'Change which cards do what in Setup, or describe your own rules in plain English.');
     done = true;
     await capWait('Done');
+    }
   } catch (e) {
     if (e !== ABORT) console.error(e);
   } finally {
@@ -255,7 +267,7 @@ async function startDemo() {
       newGame();
     }
     if (done) unlock('tour');
-    showSetup();
+    if (!beginner) showSetup();
   }
 }
 
