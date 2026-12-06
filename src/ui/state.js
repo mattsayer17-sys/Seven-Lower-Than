@@ -26,7 +26,7 @@ export const store = {
     stingerRank: '3',
     skipRank: '8',
     fourBurns: true,
-    blindFollow: false,
+    blindFollow: true, // face-down follow-up is standard; the player taps to try it (Matt, 6 Dec)
     players: 2,
     felt: 'green',
     custom: [],

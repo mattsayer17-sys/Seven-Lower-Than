@@ -42,7 +42,7 @@ let steps0 = [];
   // the house rules are on the card: the usual extras as switches, a card picker where it applies
   const q = await ev(() => ({ rows: [...document.querySelectorAll('#coach .qrow b')].map(b => b.textContent), on: [...document.querySelectorAll('#coach .qs')].map(x => x.checked), fixed: document.querySelector('#coach .qfixed').textContent }));
   assert.deepEqual(q.rows, ['Lower than', 'Skip a go', 'Invisible card', 'Stinger', 'Four of a kind burns', 'Face-down follow-up']);
-  assert.deepEqual(q.on, [true, true, false, false, true, false]);
+  assert.deepEqual(q.on, [true, true, false, false, true, true]);
   assert.match(q.fixed, /2 resets, 10 burns, ace high/);
   // standard out of the box: move Skip a go to 9, then switch the stinger on; it stays off the 9
   await ev(() => { const s = document.querySelector('.qr[data-i="1"]'); s.value = '9'; s.dispatchEvent(new Event('change')); });

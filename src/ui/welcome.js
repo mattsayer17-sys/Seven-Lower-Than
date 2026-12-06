@@ -34,7 +34,7 @@ export function maybeWelcome() {
 // Standard rules (Matt, 6 Dec): 2 resets, 7 lower than, 8 skip a go, 10 burns, ace high. Own rules stay saved, switched off.
 export function useStandard() {
   const s = store.settings;
-  Object.assign(s, { sevensLower: true, lowerRank: '7', skipOn: true, skipRank: '8', transparentOn: false, fourBurns: true, blindFollow: false });
+  Object.assign(s, { sevensLower: true, lowerRank: '7', skipOn: true, skipRank: '8', transparentOn: false, fourBurns: true, blindFollow: true });
   s.custom = []; // a new player has no rules of their own yet, so nothing to keep (an off row made the preset read 'Your own mix')
   s.cpu = (s.cpu || []).map(() => 'easy'); // new players start against Easy computer players
   save();

@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const Shed = require('../src/engine.js');
 const Presets = require('../src/presets.js');
-const { handle } = require('../server/handler.js');
+const { handle, LIMITS, MIN_PROTO } = require('../server/handler.js');
 const T = require('../server/table.js');
 
 const { FakeDb } = require('../server/fakedb.js');
@@ -507,7 +507,7 @@ test('rate limits: one network is capped across users', async () => {
   const db = new FakeDb();
   db.limitsOn = true;
   let st = 200;
-  for (let i = 0; i < 610 && st === 200; i++) st = (await handle(db, 'n' + (i % 50), { op: 'peek', code: 'ZZZZZ' }, '1.2.3.4')).status === 429 ? 429 : 200;
+  for (let i = 0; i < LIMITS.ip[0] + 10 && st === 200; i++) st = (await handle(db, 'n' + (i % 100), { op: 'peek', code: 'ZZZZZ' }, '1.2.3.4')).status === 429 ? 429 : 200;
   assert.equal(st, 429);
   assert.notEqual((await handle(db, 'n1', { op: 'peek', code: 'ZZZZZ' }, '5.6.7.8')).status, 429);
 });
@@ -669,4 +669,16 @@ test('idle players: the computer plays their go after 90s, takes the seat after 
   await handle(db, 'u1', { op: 'leave_game', code: c2 });
   await handle(db, 'u2', { op: 'leave_game', code: c2 });
   assert.equal(db.t.shed_tables.find(t => t.code === c2).status, 'over');
+});
+
+test('update needed: an app older than the server asks to update; current and pre-check clients play on', async () => {
+  const db = new FakeDb();
+  const old = await handle(db, 'u1', { op: 'peek', code: 'ZZZZZ', v: MIN_PROTO - 1 });
+  assert.equal(old.status, 426);
+  assert.match(old.body.error, /new version of Shiphead/);
+  assert.equal(old.body.update, true);
+  assert.notEqual((await handle(db, 'u1', { op: 'peek', code: 'ZZZZZ', v: MIN_PROTO })).status, 426);
+  assert.notEqual((await handle(db, 'u1', { op: 'peek', code: 'ZZZZZ' })).status, 426);
+  assert.notEqual((await handle(db, 'u1', { op: 'delete_me', confirm: 'DELETE', v: 0 })).status, 426, 'deleting your data always works');
+  assert.equal(require('../src/online.js').PROTO >= MIN_PROTO, true, 'this build can play the live server');
 });
