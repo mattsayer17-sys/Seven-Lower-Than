@@ -3,6 +3,7 @@
 Newest first. One line per change. Every session adds its lines here in the same commit as the work.
 
 ## 2026-12-06
+- Online server updated so a 10 can't go on a 7 in online games either.
 - Fixed: after a burn, a skip or a go again, your next card plays the moment you tap it instead of being ignored while the effect finishes.
 - A 10 can no longer be played on a 7 (or whichever card is set as Lower than); a 2 still can.
 - New working rule: the player's own card play comes first in every build, and taps on your cards are never dropped.
