@@ -391,7 +391,10 @@ function showSetup(tab) {
       b.setAttribute('aria-checked', String(me));
     });
     $('#lv').classList.toggle('hidden', on);
-    $('#segHead').textContent = on ? 'How many players' : 'How many players, and how good the CPUs are';
+    // online tables always have 5 seats and the host starts when everyone is in, so there is no count to pick (6 Dec)
+    $('#seg').classList.toggle('hidden', on);
+    $('#segHead').classList.toggle('hidden', on);
+    $('#segHead').textContent = 'How many players, and how good the CPUs are';
     $('#modeBlurb').textContent = on ? 'Make a table with these rules and share the code, or join a friend\'s. Last one holding cards hits Rock Bottom.' : 'You against 1 to 4 CPUs. Last one holding cards hits Rock Bottom.';
     $('#rNew').textContent = on ? 'Next: online table' : 'Start';
   };
