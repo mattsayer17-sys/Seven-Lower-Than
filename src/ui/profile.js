@@ -374,7 +374,7 @@ function syncRivals(uids, redraw) {
 }
 
 // Small print under the profile: the policies, help, and deleting everything (App Store 5.1.1(v)).
-const LEGAL = '<p class="legal"><a href="/privacy" target="_blank" rel="noopener">Privacy</a> · <a href="/terms" target="_blank" rel="noopener">Terms</a> · <a href="/support" target="_blank" rel="noopener">Help</a> · <button class="linkbtn" id="pDel">Delete my data</button></p>';
+const LEGAL = '<p class="legal"><a href="https://playshiphead.com/privacy" target="_blank" rel="noopener">Privacy</a> · <a href="https://playshiphead.com/terms" target="_blank" rel="noopener">Terms</a> · <a href="https://playshiphead.com/support" target="_blank" rel="noopener">Help</a> · <button class="linkbtn" id="pDel">Delete my data</button></p>';
 function wireLegal() {
   const b = $('#pDel');
   if (b) b.onclick = confirmDelete;

@@ -25,7 +25,7 @@ export function showTableRules() {
   c.setAttribute('role', 'region');
   c.setAttribute('aria-label', 'House rules at this table');
   c.innerHTML = '<button class="x" id="trX" aria-label="Close">×</button><b>House rules at this table</b>' +
-    '<small>Standard rules, plus:</small><ul>' + lines.map(l => '<li>' + esc(l) + '</li>').join('') + '</ul>' +
+    '<small>Changes from the standard rules:</small><ul>' + lines.map(l => '<li>' + esc(l) + '</li>').join('') + '</ul>' +
     '<div class="cbtns"><button class="btn sm primary" id="trOk">Got it</button><span class="trnote">Find these any time under ⓘ</span></div>';
   $('#table').appendChild(c);
   void c.offsetWidth;

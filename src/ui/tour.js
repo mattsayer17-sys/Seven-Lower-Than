@@ -178,7 +178,7 @@ async function startDemo(opts) {
     showSetup('game');
     $('#modal').classList.add('walk');
     const sh = () => document.querySelector('.sheet');
-    capShow('Your table', 'Choose 2 to 4 players and how sharp each CPU is.');
+    capShow('Your table', 'Choose 2 to 5 players and how sharp each computer player is.');
     await pointTap(sh().querySelector('#seg button[data-n="3"]'), () => sh().querySelector('#seg button[data-n="3"]').click());
     await pointTap(sh().querySelector('#lv .seg button[data-k="hard"]'), () => sh().querySelector('#lv .seg button[data-k="hard"]').click());
     await capWait();
@@ -228,7 +228,7 @@ async function startDemo(opts) {
     capShow('The CPU plays', 'Now the CPU takes its turn. Its King is high.');
     await cpuMove();
     await capWait();
-    capShow('10 burns', 'Nothing beats a King except a 10. A 10 burns the whole pile and you go again.');
+    capShow('10 burns', 'Only an ace beats a King, and a 2 resets. A 10 is different: it burns the whole pile and you go again.');
     await tapCard(ids.ten);
     await capWait();
     capShow('Skip a go', 'This table has Skip a go on 8s. The next player misses a turn. With 2 players, that means you go again.');
@@ -237,7 +237,7 @@ async function startDemo(opts) {
     capShow('Play again', 'You were given another go. A Queen beats the 8.');
     await tapCard(ids.queen);
     await capWait();
-    capShow('No move? Pick up', 'Nothing beats a Queen except a King, 2 or 10. When you cannot play, you pick up the whole pile. Watch the CPU.');
+    capShow('No move? Pick up', 'A Queen needs a Queen or higher, or a 2 or a 10. When you cannot play, you pick up the whole pile. Watch the computer player.');
     await cpuMove();
     await capWait();
     if (beginner) {

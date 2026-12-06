@@ -40,8 +40,11 @@ function newGame(o) {
     });
     n = 2;
   } else if (o.daily) {
+    // the standard set (6 Dec ruling): 2 resets, 7 lower, 8 skip a go, 10 burns, four of a kind burns
     rules = Shed.makeRuleset({
       sevensLower: true,
+      skipOn: true,
+      skipRank: '8',
       fourBurns: true
     });
     n = 2;
