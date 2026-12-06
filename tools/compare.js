@@ -20,6 +20,8 @@ const REWORD = [
   [/ is the Mouse this round\./g, ' hits Rock Bottom this round.'],
   [/ is the Mouse\./g, ' hits Rock Bottom.'],
   ['is the Mouse.', 'hits Rock Bottom.'],
+  // 6 Dec 2026: header stats use drawn icons, so only the numbers remain as text
+  [/ · 1st (\d+) · Mouse (\d+)/g, ' $1 $2'],
   [/· Mouse (\d+)/g, '· 🪨 $1'],
   [/1ST (\d+) MOUSE/g, '1ST $1 🪨 LAST'],
   ['🧀 Escape artist Avoid being the Mouse 5 games running', '😅 Escape artist Stay off Rock Bottom 5 games running'],
