@@ -10,6 +10,17 @@ import { deleteOnline, fetchRivals } from './online.js';
 
 // ---------- profiles, records, achievements ----------
 const AVATARS = ['🐭', '🦊', '🐸', '🐙', '🦉', '🐢'];
+// Drawn avatars (6 Dec design review: no emoji standing in for icons). The stored value is still the old emoji, so
+// saved profiles and the server keep working; only the picture changes: the four suits, a crown and an anchor.
+const AV_ART = {
+  '🐭': '<path d="M12 4c-3.5 4-7 6.2-7 9.2A3.3 3.3 0 0 0 10.6 15c-.3 2-1.1 3.3-2.3 4.4h7.4c-1.2-1.1-2-2.4-2.3-4.4a3.3 3.3 0 0 0 5.6-1.8C19 10.2 15.5 8 12 4z" fill="currentColor"/>',
+  '🦊': '<path d="M12 20s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 7.6 4.2 4.2 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z" fill="#e0675a"/>',
+  '🐸': '<g fill="currentColor"><circle cx="12" cy="8" r="3.3"/><circle cx="8" cy="13.2" r="3.3"/><circle cx="16" cy="13.2" r="3.3"/><path d="M11 13h2l1.3 6.5H9.7z"/></g>',
+  '🐙': '<path d="M12 3.8 18 12l-6 8.2L6 12z" fill="#e0675a"/>',
+  '🦉': '<path d="M5 17h14l1.2-9-4.2 3.4L12 6l-4 5.4L3.8 8z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
+  '🐢': '<g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="5.6" r="1.8"/><path d="M12 7.4v12.4M8.5 10.5h7M5.5 14.5c.6 3.2 3.3 5.3 6.5 5.3s5.9-2.1 6.5-5.3"/></g>'
+};
+const avHTML = a => '<svg class="avsvg" viewBox="0 0 24 24" aria-hidden="true">' + (AV_ART[a] || AV_ART['🦊']) + '</svg>';
 
 const mkProfile = (id, name, old) => ({
   id,
@@ -399,9 +410,9 @@ function showProfile() {
   const rows = '<div id="pH2h">' + h2hRows(p) + '</div>';
   const human = ks.some(k => k.indexOf('h:') === 0);
   const ach = ACH.map(a => '<div class="ach' + (p.ach[a.id] ? ' on' : '') + '"><i>' + a.i + '</i><span><b>' + esc(a.n) + '</b><small>' + esc(a.d) + '</small></span></div>').join('');
-  const profs = store.P.list.map(q => '<button class="chip pb' + (q.id === p.id ? ' on' : '') + '" data-id="' + q.id + '">' + q.av + ' ' + esc(q.name) + '</button>').join('');
-  const avs = AVATARS.map(a => '<button class="av' + (a === p.av ? ' on' : '') + '" data-a="' + a + '">' + a + '</button>').join('');
-  showModal('<h2>Profile</h2><div class="chips">' + profs + '</div>' + '<div class="inp"><input id="pName" maxlength="16" value="' + esc(p.name) + '" aria-label="Name"><button class="btn" id="pSave">Rename</button></div><div class="note err" id="pNote" role="status"></div>' + '<div class="avs">' + avs + '</div>' + '<h3>Record</h3><div class="stat3"><div><b>' + p.g + '</b><small>Games</small></div><div><b>' + p.w + '</b><small>1st</small></div><div><b>' + p.m + '</b><small>🪨 Last</small></div></div>' + '<h3>Head to head</h3>' + rows + (human ? '' : '<p class="note" style="margin-top:8px">Play friends online and your record against each of them builds here, the same on their phone as on yours.</p>') + '<h3>Achievements ' + Object.keys(p.ach).length + '/' + ACH.length + '</h3><div class="achs">' + ach + '</div>' + '<div class="inp" style="margin-top:14px"><input id="pNew" maxlength="16" placeholder="New profile name" aria-label="New profile name"><button class="btn" id="pAdd">Add profile</button></div>' + '<div class="btns"><button class="btn primary" id="pClose">Done</button></div>' + LEGAL);
+  const profs = store.P.list.map(q => '<button class="chip pb' + (q.id === p.id ? ' on' : '') + '" data-id="' + q.id + '"><span class="chav">' + avHTML(q.av) + '</span>' + esc(q.name) + '</button>').join('');
+  const avs = AVATARS.map(a => '<button class="av' + (a === p.av ? ' on' : '') + '" data-a="' + a + '" aria-label="Avatar">' + avHTML(a) + '</button>').join('');
+  showModal('<h2>Profile</h2><div class="chips">' + profs + '</div>' + '<div class="inp"><input id="pName" maxlength="16" value="' + esc(p.name) + '" aria-label="Name"><button class="btn" id="pSave">Rename</button></div><div class="note err" id="pNote" role="status"></div>' + '<div class="avs">' + avs + '</div>' + '<h3>Record</h3><div class="stat3"><div><b>' + p.g + '</b><small>Games</small></div><div><b>' + p.w + '</b><small>1st</small></div><div><b>' + p.m + '</b><small>Last</small></div></div>' + '<h3>Head to head</h3>' + rows + (human ? '' : '<p class="note" style="margin-top:8px">Play friends online and your record against each of them builds here, the same on their phone as on yours.</p>') + '<h3>Achievements ' + Object.keys(p.ach).length + '/' + ACH.length + '</h3><div class="achs">' + ach + '</div>' + '<div class="inp" style="margin-top:14px"><input id="pNew" maxlength="16" placeholder="New profile name" aria-label="New profile name"><button class="btn" id="pAdd">Add profile</button></div>' + '<div class="btns"><button class="btn primary" id="pClose">Done</button></div>' + LEGAL);
   wireLegal();
   document.querySelectorAll('.pb').forEach(b => b.onclick = () => {
     store.P.cur = b.dataset.id;
@@ -449,7 +460,7 @@ function updateStats() {
   const last = ic('<path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>');
   $('#stats').innerHTML = esc(p.name) + ' <span class="st" title="Games won">' + win + p.w + '</span> <span class="st" title="Times last">' + last + p.m + '</span>';
   $('#stats').setAttribute('aria-label', p.name + ', ' + p.w + ' wins, ' + p.m + ' times last');
-  $('#bProf').textContent = p.av;
+  $('#bProf').innerHTML = avHTML(p.av);
 }
 
 export function loadProfiles() {
@@ -482,4 +493,4 @@ function rivalryHTML(g) {
   return lines ? '<div class="rivals" id="rivals">' + lines + '</div>' : '';
 }
 
-export { AVATARS, prof, recordGame, rivalryHTML, syncRivals, showProfile, toastTest, trackEvent, unlock, updateStats };
+export { AVATARS, avHTML, prof, recordGame, rivalryHTML, syncRivals, showProfile, toastTest, trackEvent, unlock, updateStats };

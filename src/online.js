@@ -6,6 +6,8 @@
 (function (root) {
   // Every placeholder gets an id nobody else has had, so a card element can follow it around the table.
   let nextHidden = 0;
+  // version of the online protocol and rules this client plays; the server refuses older ones with an update message
+  const PROTO = 1;
   const hiddenCard = () => ({ id: --nextHidden, rank: '?', suit: '?', hidden: true });
 
   // a face-down card of mine that I have turned over for myself
@@ -139,7 +141,7 @@
   // transport: { call(body) -> Promise<{status, body}>, view(code) -> Promise<{version, view}|null> }
   class Client {
     constructor(transport) { this.t = transport; this.code = null; this.version = 0; this.view = null; }
-    async _do(body) { const r = await this.t.call(body); if (r.status !== 200) throw new Error(r.body && r.body.error || 'Something went wrong'); return r.body; }
+    async _do(body) { const r = await this.t.call(Object.assign({ v: PROTO }, body)); if (r.status !== 200) throw new Error(r.body && r.body.error || 'Something went wrong'); return r.body; }
     profile(name, avatar) { return this._do({ op: 'profile', name, avatar }); }
     async create(rules, max) { const r = await this._do({ op: 'create', rules, max }); this.code = r.code; return r.code; }
     async join(code) { const r = await this._do({ op: 'join', code }); this.code = r.code; return r.code; }
@@ -172,6 +174,6 @@
     get myTurn() { return !!this.view && this.view.phase === 'play' && this.view.turn === this.view.me; }
   }
 
-  const api = { fromView, rotate, hiddenCard, Client, reconcile, revealMine, digest };
+  const api = { PROTO, fromView, rotate, hiddenCard, Client, reconcile, revealMine, digest };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Online = api;
 })(typeof window !== 'undefined' ? window : globalThis);

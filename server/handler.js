@@ -17,7 +17,8 @@ const H2H_GAMES = 1000; // most recent games counted for head to head
 // Abuse and cost limits. Fixed windows counted in the database (shed_hit), so they hold across edge function instances.
 const LIMITS = {
   user: [120, 60],      // any request: 120 a minute per user (a fast game is well under 40)
-  ip: [600, 60],        // any request: 600 a minute per network (a family on one wifi still fits)
+  ip: [3000, 60],       // any request: 3,000 a minute per network. Mobile carriers put many players behind one address, so
+                        // this only stops a flood; the per-user limit above does the real work (raised from 600, 6 Dec)
   create: [20, 3600],   // new tables and rematches: 20 an hour per user
   join: [60, 3600],     // sitting down: 60 an hour per user
   report: [10, 3600],   // reports: 10 an hour per user
@@ -111,10 +112,16 @@ async function tell(db, ctx, uids, msg) {
   } catch (e) { /* a push failure never breaks the game */ }
 }
 
+// Oldest client the server will play with. Clients send `v` (Online.PROTO). When a rule or the protocol changes in a way
+// an older app would get wrong, bump PROTO in src/online.js and this to match: older apps are then asked to update instead
+// of offering moves the server refuses. Clients from before the check send nothing and count as 1 (6 Dec).
+const MIN_PROTO = 1;
+
 async function handle(db, uid, b, ip, ctx) {
   b = b || {};
   if (await over(db, 'u:' + uid, LIMITS.user)) return reply({ error: 'Slow down a little' }, 429);
   if (ip && await over(db, 'ip:' + ip, LIMITS.ip)) return reply({ error: 'Too many requests from this network' }, 429);
+  if (b.op !== 'delete_me' && (b.v == null ? 1 : Number(b.v) || 0) < MIN_PROTO) return reply({ error: 'A new version of Shiphead is out. Update the app, or refresh the page, to keep playing online.', update: true }, 426);
   // Delete my account and everything that is mine (App Store 5.1.1(v)). Works with or without a name.
   // Any game I am still in is ended for the others first, so nobody is left waiting on a seat that no longer exists.
   if (b.op === 'delete_me') {
@@ -410,4 +417,4 @@ async function handle(db, uid, b, ip, ctx) {
   return reply({ error: 'Unknown request' }, 400);
 }
 
-module.exports = { handle, cleanName, BOT_NAMES, IDLE_MS, BOT_GAP_MS, REPORT_REASONS, LIMITS, MAX_HOSTING, MAX_SEATED };
+module.exports = { handle, cleanName, BOT_NAMES, IDLE_MS, BOT_GAP_MS, REPORT_REASONS, LIMITS, MAX_HOSTING, MAX_SEATED, MIN_PROTO };

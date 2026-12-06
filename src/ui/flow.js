@@ -36,16 +36,18 @@ function newGame(o) {
       sevensLower: true,
       skipOn: true,
       skipRank: '8',
-      fourBurns: true
+      fourBurns: true,
+      blindFollow: true
     });
     n = 2;
   } else if (o.daily) {
-    // the standard set (6 Dec ruling): 2 resets, 7 lower, 8 skip a go, 10 burns, four of a kind burns
+    // the standard set (6 Dec ruling): 2 resets, 7 lower, 8 skip a go, 10 burns, four of a kind burns, face-down follow-up
     rules = Shed.makeRuleset({
       sevensLower: true,
       skipOn: true,
       skipRank: '8',
-      fourBurns: true
+      fourBurns: true,
+      blindFollow: true
     });
     n = 2;
     seed = hashSeed('mouse-shed-' + o.daily);

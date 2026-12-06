@@ -1,7 +1,8 @@
 import Shed from '../engine.js';
 import Meta from '../rules-meta.js';
 import { $, esc } from './dom.js';
-import { later, ordinal, store } from './state.js';
+import { later, ordinal, save, store } from './state.js';
+import { render } from './render.js';
 import { SFX } from './audio.js';
 import { newGame } from './flow.js';
 import { recordGame, rivalryHTML, syncRivals } from './profile.js';
@@ -85,10 +86,15 @@ function showOver() {
   const head = youMouse ? "You hit Rock Bottom" : meIdx === 0 ? "You're out first!" : "You're safe";
   let sub = youMouse ? 'Last one holding cards. Shuffle up and get revenge.' : meIdx === 0 ? 'Every card gone before anyone else. ' + g.players[g.loser].name + ' hits Rock Bottom.' : g.players[g.loser].name + ' hits Rock Bottom this round.';
   if (g.stalemate) sub = 'This one ran long, so the most cards left decided it. ' + sub;
-  const rows = g.finished.map((id, i) => '<div class="place' + (id === 0 ? ' me' : '') + '"><span>' + (i === g.finished.length - 1 ? '🪨 Last' : ordinal(i + 1)) + '</span><b>' + g.players[id].name + '</b></div>').join('');
+  const rows = g.finished.map((id, i) => '<div class="place' + (id === 0 ? ' me' : '') + '"><span>' + (i === g.finished.length - 1 ? 'Last' : ordinal(i + 1)) + '</span><b>' + g.players[id].name + '</b></div>').join('');
   later(() => {
     const dh = g.meta && g.meta.daily ? dailyBlock(g.meta.daily) : '';
-    showModal('<h2>' + head + '</h2><p>' + sub + '</p>' + rows + rivalryHTML(g) + dh + '<div class="btns"><button class="btn" id="setup">Setup</button><button class="btn primary" id="again">' + (g.online ? 'Back to online' : 'Play again') + '</button></div>');
+    // fairness, after a solo game: see the cards the computer players were holding (decision 6 Dec)
+    const SUIT = { S: '♠', H: '♥', D: '♦', C: '♣' };
+    const nm = c => c.rank + (SUIT[c.suit] || '');
+    const left = g.online ? [] : g.players.map((p, i) => ({ p, i, cards: p.hand.concat(p.up, p.down) })).filter(x => x.i > 0 && x.cards.length);
+    const hands = left.length ? '<details class="fold hands"><summary>Show hands</summary>' + left.map(x => '<div class="row"><span><b>' + esc(x.p.name) + '</b><small>' + x.cards.map(nm).join('  ') + '</small></span></div>').join('') + '</details>' : '';
+    showModal('<h2>' + head + '</h2><p>' + sub + '</p>' + rows + hands + rivalryHTML(g) + dh + '<div class="btns"><button class="btn" id="setup">Setup</button><button class="btn primary" id="again">' + (g.online ? 'Back to online' : 'Play again') + '</button></div>');
     $('#again').onclick = g.online ? showOnline : () => newGame();
     $('#setup').onclick = showSetup;
     if (g.online) wireRematch();
@@ -110,8 +116,10 @@ function showLegend() {
   const rows = sp.map(k => { const h = !!Meta.nonStandardHint(r, k); return '<div class="row' + (h ? ' house' : '') + '"><span><b style="color:var(--brass2)">' + k + '</b> &nbsp;' + esc(Shed.EFFECT_INFO[r.ranks[k].effect]) + (h ? '<span class="htag">HOUSE</span>' : '') + '</span></div>'; }).join('') || '<div class="row"><span>No special cards</span></div>';
   const std = Meta.isStandard(r);
   const off = Meta.houseLines(r).filter(l => / is a plain card here$| does not burn$/.test(l));
-  showModal('<h2>This table</h2><p class="legend-std">' + (std ? 'Standard rules.' : 'Standard rules, with the house rules marked.') + (off.length ? ' ' + esc(off.join('. ')) + '.' : '') + '</p><p>Lowest card starts. Play equal or higher than the pile.' + (r.fourOfAKindBurns ? ' Four of a kind in a row burns the pile.' : '') + '</p>' + '<h3>Special cards</h3>' + rows + '<h3>Order, low to high</h3><p>' + order.join(' › ') + '</p>' + '<div class="btns"><button class="btn" id="lClose">Close</button><button class="btn primary" id="lSetup">Change rules</button></div>');
+  showModal('<h2>This table</h2><p class="legend-std">' + (std ? 'Standard rules.' : 'Standard rules, with the house rules marked.') + (off.length ? ' ' + esc(off.join('. ')) + '.' : '') + '</p><p>Lowest card starts. Play equal or higher than the pile.' + (r.fourOfAKindBurns ? ' Four of a kind in a row burns the pile.' : '') + '</p>' + '<h3>Special cards</h3>' + rows + '<h3>Order, low to high</h3><p>' + order.join(' › ') + '</p>' + '<label class="row"><span>Move hints<small>What you can play each turn. Your turn always shows</small></span><input type="checkbox" id="lTips"' + (store.settings.tips ? ' checked' : '') + '></label><div class="btns"><button class="btn" id="lClose">Close</button><button class="btn primary" id="lSetup">Change rules</button></div>');
   $('#lClose').onclick = hideModal;
+  // turn the move hints off or on mid-game, without leaving the table (Matt, 6 Dec)
+  $('#lTips').onchange = () => { store.settings.tips = $('#lTips').checked; save(); render(); };
   // solo: the quick house-rules card on the felt; online the table's rules change by vote, in Setup
   $('#lSetup').onclick = () => { hideModal(); if (store.game && store.game.online) showSetup('rules'); else showWelcome(); };
 }
