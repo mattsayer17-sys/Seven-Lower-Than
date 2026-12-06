@@ -19,7 +19,7 @@ test('signs in anonymously once, then reuses the session', async () => {
   await t.call({ op: 'profile', name: 'A' });
   assert.equal(calls.filter(c => c.url.includes('/auth/v1/signup')).length, 1);
   const last = calls.at(-1);
-  assert.equal(last.url, 'https://x.supabase.co/functions/v1/shed');
+  assert.equal(last.url, 'https://x.supabase.co/functions/v1/shed?forceFunctionRegion=eu-west-2');
   assert.equal(last.opt.headers.Authorization, 'Bearer tok1');
   assert.equal(last.opt.headers.apikey, 'pub');
   assert.equal(t.uid, 'u1');

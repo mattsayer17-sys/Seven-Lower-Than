@@ -37,6 +37,9 @@
       else if (Date.now() > session.exp) await once(refresh);
       return session.access;
     }
+    // run the game server next to the database in London for every player, wherever their nearest edge is (6 Dec:
+    // measured 1.1 s a move from far away, 0.6 s pinned)
+    const FN = base + '/functions/v1/shed?forceFunctionRegion=eu-west-2';
     const auth = async () => ({ apikey: cfg.key, Authorization: 'Bearer ' + (await token()), 'Content-Type': 'application/json' });
 
     async function rest(path) {
@@ -81,8 +84,8 @@
       forget() { session = null; try { kv.setItem(KEY, 'null'); } catch (e) {} },
       get token() { return session && session.access; },
       async call(body) {
-        let r = await fetch(base + '/functions/v1/shed', { method: 'POST', headers: await auth(), body: JSON.stringify(body) });
-        if (r.status === 401) { await signIn(); r = await fetch(base + '/functions/v1/shed', { method: 'POST', headers: await auth(), body: JSON.stringify(body) }); }
+        let r = await fetch(FN, { method: 'POST', headers: await auth(), body: JSON.stringify(body) });
+        if (r.status === 401) { await signIn(); r = await fetch(FN, { method: 'POST', headers: await auth(), body: JSON.stringify(body) }); }
         let j = {};
         try { j = await r.json(); } catch (e) { j = { error: 'Bad reply' }; }
         return { status: r.status, body: j };
