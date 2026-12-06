@@ -4,6 +4,7 @@ Newest first. One line per change. Every session adds its lines here in the same
 
 ## 2026-12-06
 - Fixed: a first online visit made two anonymous accounts at once, and about 1 in 10 times the table was refused with "Pick a name first". One sign-in at a time now.
+- Two players acting at the same moment (both locking in) no longer shows "Out of date, try again"; the move is sent again automatically.
 - Online tables always have 5 seats; the host starts when everyone is in. A table used to take its size from the computer game's player count (2 by default), so a third friend was turned away. The player count is hidden in online setup.
 - Online server updated so a 10 can't go on a 7 in online games either.
 - Fixed: after a burn, a skip or a go again, your next card plays the moment you tap it instead of being ignored while the effect finishes.
