@@ -3,9 +3,12 @@
 Newest first. One line per change. Every session adds its lines here in the same commit as the work.
 
 ## 2026-12-06
+- Setup: "Table rules vote, Preview with pretend friends" now reads "Practise a rules vote", explaining it is a practice round before playing friends online.
 - Fixed: a first online visit made two anonymous accounts at once, and about 1 in 10 times the table was refused with "Pick a name first". One sign-in at a time now.
 - Two players acting at the same moment (both locking in) no longer shows "Out of date, try again"; the move is sent again automatically.
 - Online tables always have 5 seats; the host starts when everyone is in. A table used to take its size from the computer game's player count (2 by default), so a third friend was turned away. The player count is hidden in online setup.
+- Design review against Matt's saved design posts (Impeccable, Emil Kowalski, Taste skill): header stats use drawn trophy and last-place icons instead of emoji; text selection, typing caret and scrollbars now take the brand gold; buttons get hover feedback on laptops only (hover gated to real mouse pointers).
+
 - Online server updated so a 10 can't go on a 7 in online games either.
 - Fixed: after a burn, a skip or a go again, your next card plays the moment you tap it instead of being ignored while the effect finishes.
 - A 10 can no longer be played on a 7 (or whichever card is set as Lower than); a 2 still can.

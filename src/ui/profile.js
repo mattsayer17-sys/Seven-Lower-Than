@@ -443,7 +443,12 @@ function showProfile() {
 
 function updateStats() {
   const p = prof();
-  $('#stats').textContent = p.name + ' · 1st ' + p.w + ' · 🪨 ' + p.m;
+  // drawn icons, not emoji, in the app's own chrome (6 Dec design review): wins and last places
+  const ic = d => '<svg class="sic" viewBox="0 0 16 16" aria-hidden="true">' + d + '</svg>';
+  const win = ic('<path d="M4 2.5h8v3a4 4 0 0 1-8 0zM6 12.5h4M8 9.5v3M4 4H2.5a1.8 1.8 0 0 0 1.9 2.4M12 4h1.5a1.8 1.8 0 0 1-1.9 2.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>');
+  const last = ic('<path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>');
+  $('#stats').innerHTML = esc(p.name) + ' <span class="st" title="Games won">' + win + p.w + '</span> <span class="st" title="Times last">' + last + p.m + '</span>';
+  $('#stats').setAttribute('aria-label', p.name + ', ' + p.w + ' wins, ' + p.m + ' times last');
   $('#bProf').textContent = p.av;
 }
 

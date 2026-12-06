@@ -433,3 +433,17 @@ html[data-fx=off] #table.beating.beat::after{animation:none}
 @media(prefers-reduced-motion:reduce){#trules,#trules-gone{transition:opacity .2s}#rhint.go{animation-duration:2.6s}}
 .invrules .hl{color:var(--brass2);font-weight:600}
 #olRulesBox .btns{margin-top:8px}
+/* 6 Dec design review (Impeccable craft floor, Emil Kowalski): theme the browser's own surfaces, gate hover to real pointers */
+::selection{background:rgba(227,197,142,.32);color:inherit}
+input,textarea{caret-color:var(--brass2)}
+#modal .sheet,#chatlog{scrollbar-width:thin;scrollbar-color:rgba(227,197,142,.35) transparent}
+#modal .sheet::-webkit-scrollbar,#chatlog::-webkit-scrollbar{width:8px}
+#modal .sheet::-webkit-scrollbar-thumb,#chatlog::-webkit-scrollbar-thumb{background:rgba(227,197,142,.3);border-radius:8px;border:2px solid transparent;background-clip:padding-box}
+#modal .sheet::-webkit-scrollbar-track,#chatlog::-webkit-scrollbar-track{background:transparent}
+#stats .st{display:inline-flex;align-items:center;gap:3px;margin-left:6px;font-variant-numeric:tabular-nums}
+#stats .sic{width:13px;height:13px;color:var(--brass2);flex:none}
+@media (hover:hover) and (pointer:fine){
+  .btn,.hbtn{transition:background-color .15s ease-out,border-color .15s ease-out,transform .12s ease-out}
+  .btn:not(.primary):hover,.hbtn:hover{background:rgba(255,255,255,.06);border-color:rgba(227,197,142,.45)}
+  .btn.primary:hover{filter:brightness(1.06)}
+}
