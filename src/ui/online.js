@@ -234,7 +234,7 @@ function makeRemote(client, code) {
       render();
     }
   }
-  const pollSoon = () => setTimeout(poll, FAST ? 5 : 200);
+  const pollSoon = () => setTimeout(poll, FAST ? 5 : 0); // straight after your move is saved (was 200 ms)
   async function resync(fresh, version) {
     if (store.remote !== r) return;
     if (!fresh) {
@@ -310,7 +310,7 @@ function makeRemote(client, code) {
   };
   r.over = () => { r.stopped = true; clearTimeout(r.timer); if (r.unwatch) r.unwatch(); };
   // one loop only: if a poll is on its way, the next one just comes sooner
-  r.pollNow = () => { if (r.stopped) return; if (r.polling) { r.soon = true; return; } clearTimeout(r.timer); r.timer = setTimeout(loop, FAST ? 5 : 60); };
+  r.pollNow = () => { if (r.stopped) return; if (r.polling) { r.soon = true; return; } clearTimeout(r.timer); r.timer = setTimeout(loop, FAST ? 5 : 16); };
   r.timer = setTimeout(loop, POLL);
   // Live updates (Supabase Realtime): a change to my view of this table pulls it straight away
   if (client.t.watch) {
