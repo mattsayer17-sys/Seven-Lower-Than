@@ -132,9 +132,10 @@ function summarise(opts) {
 }
 
 
-// The standard game (Matt, 6 Dec): 2 resets, 7 lower than, 8 skip a go, 10 burns, four of a kind burns, ace high.
+// The standard game (Matt, 6 Dec): 2 resets, 7 lower than, 8 skip a go, 10 burns, four of a kind burns, ace high, and
+// face-down follow-up on (you tap your next face-down card to try it; it is never played for you).
 // New players learn this, and every other table is shown as "standard plus" or "standard without".
-const STANDARD = { sevensLower: true, lowerRank: '7', skipOn: true, skipRank: '8', transparentOn: false, fourBurns: true, blindFollow: false, custom: [] };
+const STANDARD = { sevensLower: true, lowerRank: '7', skipOn: true, skipRank: '8', transparentOn: false, fourBurns: true, blindFollow: true, custom: [] };
 
 // What this table changes from the standard game: lines it adds, and standard lines it leaves out.
 function diffStandard(opts) {
@@ -150,7 +151,7 @@ function houseLines(opts) {
   for (const k of Shed.RANK_LIST) { const h = nonStandardHint(r, k); if (h) out.push(h); }
   for (const k of Object.keys(STD_EFFECT)) if (!r.ranks[k].effect) out.push(k + ' is a plain card here');
   if (!r.fourOfAKindBurns) out.push('Four of a kind does not burn');
-  if (r.blindFollow) out.push('Face-down follow-up: after a face-down card, try the next one');
+  if (!r.blindFollow) out.push('No face-down follow-up');
   return out;
 }
 

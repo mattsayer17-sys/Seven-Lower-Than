@@ -10,7 +10,7 @@ import Reactions from '../reactions.js';
 import Names from '../names.js';
 import { $, esc } from './dom.js';
 import { FAST, later, save, store, who } from './state.js';
-import { AVATARS, prof, unlock, updateStats } from './profile.js';
+import { AVATARS, avHTML, prof, unlock, updateStats } from './profile.js';
 import { hideModal, showModal } from './sheets.js';
 import { hideWelcome } from './welcome.js';
 import { advance, afterAction, newGame } from './flow.js';
@@ -397,11 +397,11 @@ const note = t => { const n = $('#olNote'); if (n) { n.textContent = t || ''; n.
 // Who I will be at the table: one line with my avatar and name, and Change to edit them in place.
 // Never a form in the way: a name is suggested, so a first-timer can just tap the big button.
 function identHTML(nm, av) {
-  return '<div class="me-card" id="olMe"><span class="me-av" id="olMeAv">' + esc(av) + '</span><span class="me-txt"><small>You\'ll play as</small><b id="olMeName">' + esc(nm) + '</b></span>' +
+  return '<div class="me-card" id="olMe"><span class="me-av" id="olMeAv">' + avHTML(av) + '</span><span class="me-txt"><small>You\'ll play as</small><b id="olMeName">' + esc(nm) + '</b></span>' +
     '<button class="btn sm" id="olEdit" aria-expanded="false" aria-controls="olEditBox">Change</button></div>' +
     '<div id="olEditBox" class="me-edit hidden"><div class="inp"><input id="olName" maxlength="16" aria-label="Your name" autocomplete="off" autocapitalize="words" spellcheck="false" value="' + esc(nm) + '">' +
-    '<button class="btn" id="olRoll" aria-label="Suggest another name">🎲</button></div>' +
-    '<div class="avs" role="radiogroup" aria-label="Avatar">' + AVATARS.map(a => '<button class="av' + (a === av ? ' on' : '') + '" role="radio" aria-checked="' + (a === av) + '" data-a="' + a + '">' + a + '</button>').join('') + '</div></div>' +
+    '<button class="btn" id="olRoll" aria-label="Suggest another name"><svg class="avsvg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.7-5.6M20 12a8 8 0 0 1-13.7 5.6M17.5 3v3.6h-3.6M6.5 21v-3.6h3.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>' +
+    '<div class="avs" role="radiogroup" aria-label="Avatar">' + AVATARS.map(a => '<button class="av' + (a === av ? ' on' : '') + '" role="radio" aria-checked="' + (a === av) + '" data-a="' + a + '" aria-label="Avatar">' + avHTML(a) + '</button>').join('') + '</div></div>' +
     '<div id="olNameNote" class="note" role="status"></div>';
 }
 // Wire the identity line. onValid(ok) lets the sheet enable or disable its main button as you type.
@@ -428,7 +428,7 @@ function wireIdent(onValid) {
   document.querySelectorAll('#olEditBox .av').forEach(b => b.onclick = () => {
     av = b.dataset.a;
     document.querySelectorAll('#olEditBox .av').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', String(x === b)); });
-    $('#olMeAv').textContent = av;
+    $('#olMeAv').innerHTML = avHTML(av);
   });
   check();
   // Sign in (silently, anonymous) and register the name. Returns a client, or null with the reason shown.

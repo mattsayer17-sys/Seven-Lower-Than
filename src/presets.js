@@ -6,8 +6,8 @@ const Shed = require('./engine.js');
 const Meta = require('./rules-meta.js');
 
 const PRESETS = [
-  { id: 'house', name: 'House', blurb: 'Classic plus an invisible 4, skip a go on 8, a stinger 3 and face-down follow-up. The default.', opts: { transparentOn: true, transparentRank: '4', skipOn: true, skipRank: '8', blindFollow: true, custom: [{ rank: '3', effect: 'stinger', on: true }] } },
-  { id: 'standard', name: 'Standard', blurb: 'The game most people know. 2 resets, 7 sends it lower, 8 skips a go, 10 burns, ace high. Best for new players.', opts: { skipOn: true, skipRank: '8' } },
+  { id: 'standard', name: 'Standard', blurb: 'The default. 2 resets, 7 means lower (a 7 can go on a 7), 8 skips a go, 10 burns except on a 7, four of a kind burns, ace high, face-down follow-up.', opts: { skipOn: true, skipRank: '8', blindFollow: true } },
+  { id: 'house', name: 'House', blurb: 'Standard plus an invisible 4 and a stinger 3.', opts: { transparentOn: true, transparentRank: '4', skipOn: true, skipRank: '8', blindFollow: true, custom: [{ rank: '3', effect: 'stinger', on: true }] } },
   { id: 'classic', name: 'Classic', blurb: 'Standard without the skip on 8. 2 resets, 10 burns, 7 sends it lower.', opts: {} },
   { id: 'plain', name: 'Plain', blurb: 'Just the 2 and the 10. No lower, no four of a kind burn.', opts: { sevensLower: false, fourBurns: false } },
   { id: 'sneaky', name: 'Sneaky 4s', blurb: 'Classic plus an invisible 4. The card underneath still counts.', opts: { transparentOn: true, transparentRank: '4' } },

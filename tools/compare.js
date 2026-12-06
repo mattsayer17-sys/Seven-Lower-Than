@@ -26,6 +26,8 @@ const REWORD = [
   [/1ST (\d+) MOUSE/g, '1ST $1 🪨 LAST'],
   ['🧀 Escape artist Avoid being the Mouse 5 games running', '😅 Escape artist Stay off Rock Bottom 5 games running'],
   [/Profile 🐭 /g, 'Profile 🦊 '],
+  // 6 Dec 2026: avatar picker draws the avatars, so the emoji row has no text
+  [/ Rename 🐭 🦊 🐸 🐙 🦉 🐢/g, ' Rename'],
   ['The Mouse Shed', 'Shiphead'],
   // 21 Nov 2026: grammar fix in the move line
   [/\(You is out,/g, '(You are out,'],
@@ -37,6 +39,9 @@ const REWORD = [
   ['Games against other people will show here once online tables open. Records are saved on this device.', 'Play friends online and your record against each of them builds here, the same on their phone as on yours.'],
   // 24 Nov: policies, help and Delete my data under the profile
   [/Add profile Done$/, 'Add profile Done Privacy · Terms · Help · Delete my data'],
+  // 6 Dec 2026: drawn avatars and no rock emoji in the profile (applied last, after the older rewordings)
+  [/Profile 🦊 /g, 'Profile '],
+  [/🪨 LAST/g, 'LAST'],
 ];
 // Achievements added 20 Nov 2026. The current build lists and unlocks these on top of the original 13, so drop them from
 // the current transcript and don't compare the unlocked count; which of the original 13 unlock is still compared via "ach=".
@@ -48,7 +53,9 @@ const unNew = t => String(t)
   .replace(NEW_ACH_TEXT, '$1')
   .replace(/ACHIEVEMENTS \d+\/\d+/i, 'ACHIEVEMENTS #');
 // 6 Dec 2026: the rules sheet says whether the table is standard and tags house rules HOUSE (current build only)
-const unHouse = t => String(t).replace(/This table Standard rules[^.]*\.( [^.]*?(plain card here|does not burn)[^.]*\.)?/g, 'This table').replace(/HOUSE/g, '');
+const unHouse = t => String(t).replace(/This table Standard rules[^.]*\.( [^.]*?(plain card here|does not burn)[^.]*\.)?/g, 'This table').replace(/HOUSE/g, '')
+  // 6 Dec 2026 (later): a Move hints switch on the rules sheet (current only)
+  .replace(/ ?Move hints What you can play each turn\. Your turn always shows/g, '');
 const reword = t => REWORD.reduce((s, [a, b]) => typeof a === 'string' ? s.split(a).join(b) : s.replace(a, b), String(t));
 let bad = 0;
 for (const seed of seeds) {

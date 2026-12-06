@@ -176,11 +176,22 @@ function computeLayout() {
   };
   cpus.forEach((p, k) => { const S = L.seats[k]; placeTable(p, S.cx, S.tableCy, S.sc, S.kf); });
   placeTable(me, W / 2, L.meTableCy, 1, 1.2);
-  const fan = (cards, cx, cy, scale, down, isMe, maxW) => {
+  store.ui.handRaise = 0;
+  const fan = (cards, cx, cy, scale, down, isMe, maxW, zBase = 200, split = true) => {
     cards = cards.filter(c => !holdSet.has(c.id));
     const n = cards.length;
     if (!n) return;
     const maxSpread = maxW - store.cw * scale - 8;
+    // a big hand on a small phone: when each card would show less than a thumb's width (about 44pt), lay it out in two
+    // rows, the back row raised so its corners stay visible and tappable (launch review, 6 Dec: a 16-card hand at 375 wide
+    // showed 33pt per card and taps landed on the neighbour)
+    if (isMe && split && n > 1 && maxSpread / (n - 1) < 44) {
+      const back = Math.ceil(n / 2);
+      store.ui.handRaise = store.ch * .46; // your name plate and the chat button move up with the back row
+      fan(cards.slice(0, back), cx, cy - store.ch * .46, scale, down, isMe, maxW, zBase, false);
+      fan(cards.slice(back), cx, cy, scale, down, isMe, maxW, zBase + 100, false);
+      return;
+    }
     const step = n > 1 ? Math.min(isMe ? store.cw * .78 : store.cw * .3 * scale, maxSpread / (n - 1)) : 0;
     // a card picked with matching cards still in hand: the matching ones rise with it and the fan opens round them,
     // so in a big hand you can see and tap every card of that rank
@@ -210,7 +221,7 @@ function computeLayout() {
         cy: cy + Math.min(mm * mm * .9, 16) * (isMe ? 1 : -.3) * (isMe ? 1 : scale) - (sel ? store.ch * .3 : twin ? store.ch * .2 : 0),
         rot: mm * (n > 6 ? 1.1 : 2.2) * (isMe ? 1 : -1),
         s: scale,
-        z: 200 + i + (sel || twin ? 500 : 0),
+        z: zBase + i + (sel || twin ? 500 : 0),
         down: down
       };
       x += gaps[i] || 0;
@@ -301,11 +312,11 @@ function render() {
   // labels
   const lm = $('#lblMe');
   lm.style.left = '12px';
-  lm.style.top = L.meHandCy - store.ch * .5 - 18 + 'px';
+  lm.style.top = L.meHandCy - store.ch * .5 - 18 - (store.ui.handRaise || 0) + 'px';
   // the chat / react button sits level with your name plate, on the right, clear of your hand
   const cb = $('#chatBtn');
   if (cb) {
-    cb.style.top = L.meHandCy - store.ch * .5 - 30 + 'px';
+    cb.style.top = L.meHandCy - store.ch * .5 - 30 - (store.ui.handRaise || 0) + 'px';
     cb.style.bottom = 'auto';
   }
   lm.classList.toggle('active', g.phase === 'play' && g.turn === 0);
@@ -402,7 +413,7 @@ function render() {
 function statusText() {
   const g = store.game;
   if (store.ui.intro || store.ui.hideui) return '';
-  if (!store.settings.tips && g.phase !== 'over' && !(g.phase === 'play' && g.players[0].out)) return g.phase === 'play' && g.turn !== 0 ? g.players[g.turn].name + '…' : '';
+  if (!store.settings.tips && g.phase !== 'over' && !(g.phase === 'play' && g.players[0].out)) return g.phase === 'play' ? (g.turn !== 0 ? g.players[g.turn].name + '…' : 'Your turn') : '';
   if (g.phase === 'swap') return store.ui.busy ? '' : 'Swap cards now if you want to. One chance before play starts';
   if (g.phase === 'over') return '';
   if (g.players[0].out) return 'You are out (' + ordinal(g.finished.indexOf(0) + 1) + '). Watching the rest';

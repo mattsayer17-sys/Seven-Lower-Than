@@ -71,7 +71,7 @@ No sign-in needed. Notes for the reviewer:
 > Shiphead needs no account. Solo play works offline from the first launch. To try online play on one device: tap New, choose Friends online, tap Next: online table, make a table, then tap "Add a computer player" and Start game. The computer plays its own moves. Press and hold an opponent's name to block or report them. Profile > Delete my data removes the online account and everything on the device.
 
 ## Before submitting
-- [ ] Apple Developer membership active; Team ID in public/.well-known/apple-app-site-association (replace TEAMID)
+- [x] Apple Developer membership active (approved, Team ID 96F8Q7PUN7, individual, renews 4 Dec 2027); Team ID in public/.well-known/apple-app-site-association
 - [ ] APNs key: secrets APNS_KEY, APNS_KEY_ID, APNS_TEAM_ID, APNS_TOPIC=com.playshiphead.app in Supabase
 - [ ] App record created in App Store Connect with the bundle ID above
 - [ ] Codemagic connected; tag `ios-0.1.0` builds and uploads to TestFlight
