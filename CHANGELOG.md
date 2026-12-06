@@ -3,6 +3,7 @@
 Newest first. One line per change. Every session adds its lines here in the same commit as the work.
 
 ## 2026-12-06
+- Online feels quicker: the game server always runs in London next to the database (a move took 1.1 s from far away, 0.6 s pinned), the server reads the table, seats and game in one go and checks both rate limits at once, it no longer asks the sign-in service again on every move, and phones fetch the new state straight away after a move or a nudge instead of waiting 200 ms.
 - Big hands on small phones go into two rows, so every card shows its corner and is wide enough to tap (a 16-card hand used to leave 33pt per card and taps hit the neighbour). Your name plate and the chat button move up with it.
 - Online: older apps are asked to update instead of offering moves the server would refuse (server checks the app's version); the per-network limit is raised for mobile networks that share one address.
 - Face-down follow-up is part of the standard rules: after a face-down card you can tap your next one to try it. It is never played for you.
