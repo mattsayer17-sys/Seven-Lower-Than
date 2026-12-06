@@ -4,7 +4,6 @@ The single source of truth for what is live, what is in flight and what is next.
 updates it before finishing (see CLAUDE.md). History is in CHANGELOG.md.
 
 Last updated: 6 Dec 2026 11:00
-Last updated: 6 Dec 2026 06:30
 
 ## Live
 - Site: https://playshiphead.com (bought 4 Dec on Vercel, $12.03/yr, auto-renew; www redirects to it). Also https://shiphead.vercel.app and https://seven-lower-than.vercel.app. Invite links and the iPhone app's universal links use playshiphead.com.
