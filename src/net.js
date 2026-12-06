@@ -2,6 +2,16 @@
 // Talks to the Supabase project with plain fetch: anonymous sign-in, the "shed" function, and reading my own rows.
 // No SDK, no DOM. `store` is anything with getItem/setItem (localStorage in the browser, a Map wrapper in tests).
 (function (root) {
+  // Plain-English messages for the auth errors a player can actually hit.
+  function authError(j, fallback) {
+    const m = String((j && (j.msg || j.error_description || j.message || j.error)) || '');
+    if (/already|registered|exists/i.test(m)) return 'That email already has saved progress. Use Sign in on this phone instead';
+    if (/rate|seconds|too many/i.test(m)) return 'Wait a minute before asking for another code';
+    if (/invalid.*email|email.*invalid|valid email/i.test(m)) return 'That email address does not look right';
+    if (/expired|invalid/i.test(m)) return fallback || 'That code has expired. Send a new one';
+    if (/not found|signups not allowed|user not found/i.test(m)) return fallback || 'No saved progress uses that email';
+    return fallback || 'Something went wrong. Try again';
+  }
   function supabaseTransport(cfg, store) {
     const mem = {};
     const kv = store || { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = v; } };
@@ -79,6 +89,38 @@
         const later = () => { if (!closed) setTimeout(open, Math.min(30000, 1000 * 2 ** retry++)); };
         open();
         return () => { closed = true; clearInterval(hb); try { if (ws) ws.close(); } catch (e) {} };
+      },
+      // Save your progress (6 Dec). The anonymous account becomes a real one by adding an email: Supabase sends a 6-digit
+      // code, and once it is confirmed the same account (same id, same head to head) can be signed back into on any phone.
+      async account() {
+        if (!session) return null;
+        const r = await fetch(base + '/auth/v1/user', { headers: await auth() });
+        if (!r.ok) return null;
+        const u = await r.json();
+        return { email: u.email || null, pending: u.new_email || null, anon: !!u.is_anonymous };
+      },
+      async addEmail(email) {
+        const r = await fetch(base + '/auth/v1/user', { method: 'PUT', headers: await auth(), body: JSON.stringify({ email }) });
+        if (r.ok) return { ok: true };
+        let j = {};
+        try { j = await r.json(); } catch (e) {}
+        return { ok: false, error: authError(j) };
+      },
+      // type 'email_change' confirms an email added to this account; type 'email' signs in to an account that already has it
+      async verifyCode(email, code, type) {
+        const r = await fetch(base + '/auth/v1/verify', { method: 'POST', headers: plain, body: JSON.stringify({ type, email, token: String(code).replace(/\D/g, '') }) });
+        let j = {};
+        try { j = await r.json(); } catch (e) {}
+        if (!r.ok || !j.access_token) return { ok: false, error: authError(j, 'That code did not work. Check it, or send a new one') };
+        keep(j);
+        return { ok: true, uid: j.user.id };
+      },
+      async sendSignIn(email) {
+        const r = await fetch(base + '/auth/v1/otp', { method: 'POST', headers: plain, body: JSON.stringify({ email, create_user: false }) });
+        if (r.ok) return { ok: true };
+        let j = {};
+        try { j = await r.json(); } catch (e) {}
+        return { ok: false, error: authError(j, 'No saved progress uses that email') };
       },
       // drop the saved session (after the account is deleted)
       forget() { session = null; try { kv.setItem(KEY, 'null'); } catch (e) {} },

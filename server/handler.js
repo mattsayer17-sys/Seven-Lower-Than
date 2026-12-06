@@ -12,6 +12,7 @@ const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const newCode = () => Array.from({ length: 5 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
 const cleanName = n => String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 20);
 const reply = (body, status = 200) => ({ status, body });
+const SAVE_MAX = 200000; // bytes of saved progress per account (a heavy player's profiles are about 20 KB)
 const H2H_GAMES = 1000; // most recent games counted for head to head
 
 // Abuse and cost limits. Fixed windows counted in the database (shed_hit), so they hold across edge function instances.
@@ -171,6 +172,27 @@ async function handle(db, uid, b, ip, ctx) {
       if (r.place === m.players) h.theyRb++;
     }
     return reply({ ok: true, h2h: out });
+  }
+  // Save your progress (6 Dec): the phone's profiles, records, streaks and achievements, kept with the account so they
+  // come back on a new phone once the player signs in with their email. Only the server reads or writes this table.
+  if (b.op === 'save_put') {
+    const data = b.data;
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return reply({ error: 'Nothing to save' }, 400);
+    if (JSON.stringify(data).length > SAVE_MAX) return reply({ error: 'Save too large' }, 400);
+    const { error } = await db.from('shed_saves').upsert({ user_id: uid, data, updated_at: new Date().toISOString() });
+    if (error) return reply({ error: 'Could not save, try again' }, 500);
+    return reply({ ok: true });
+  }
+  if (b.op === 'save_get') {
+    const r = (await db.from('shed_saves').select('data,updated_at').eq('user_id', uid).maybeSingle()).data;
+    return reply({ ok: true, save: r ? r.data : null, at: r ? r.updated_at : null });
+  }
+  // Marketing emails only with a clear yes (PECR): the choice, when, and the exact words the player saw, kept as the record.
+  if (b.op === 'marketing') {
+    const row = { user_id: uid, marketing: b.on === true, wording: String(b.wording || '').slice(0, 300), changed_at: new Date().toISOString() };
+    const { error } = await db.from('shed_consents').upsert(row);
+    if (error) return reply({ error: 'Could not save, try again' }, 500);
+    return reply({ ok: true, marketing: row.marketing });
   }
   const prof = await db.from('shed_profiles').select('id,name').eq('id', uid).maybeSingle();
   if (!prof.data) return reply({ error: 'Pick a name first' }, 400);
