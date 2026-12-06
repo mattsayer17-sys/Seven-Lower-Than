@@ -4,11 +4,12 @@ import { later, store, who } from './state.js';
 import { SFX, buzz } from './audio.js';
 import { findCard } from './cards.js';
 import { hint, humanLegal, render, setMsg } from './render.js';
-import { advance, afterAction, hurry } from './flow.js';
+import { advance, afterAction, hurry, hurryOwn } from './flow.js';
 import { finalFlip, isFinalFlip } from './reveal.js';
 
 // ---------- input: tap and drag ----------
 function humanTap(id) {
+  if (store.ui.busy && !store.tour) hurryOwn();
   if (!store.game || store.ui.busy || store.ui.intro || store.tour) return;
   const g = store.game,
     me = g.players[0],
@@ -70,6 +71,7 @@ function humanTap(id) {
 
 function humanPlay(ids) {
   ids = ids || store.ui.sel.slice();
+  if (store.ui.busy && !store.tour) hurryOwn();
   if (!ids.length || store.ui.busy) return;
   store.ui.sel = [];
   store.ui.busy = true;
@@ -123,6 +125,7 @@ function endDrag(e, cancel) {
   setTimeout(() => {
     store.ui.suppress = false;
   }, 60);
+  if (!cancel && store.ui.busy && !store.tour) hurryOwn();
   if (cancel || !store.game || store.ui.busy) {
     render();
     return;

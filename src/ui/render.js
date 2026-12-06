@@ -102,8 +102,9 @@ function computeLayout() {
       nosh: i < g.draw.length - 3
     };
   });
-  const pileList = store.ui.hold ? store.ui.hold : g.pile;
   const holdSet = new Set((store.ui.hold || []).map(c => c.id));
+  // a card you play while a burn or pick-up is still playing out sits on top of it straight away (taps are never held back)
+  const pileList = store.ui.hold ? store.ui.hold.concat(g.pile.filter(c => !holdSet.has(c.id))) : g.pile;
   // invisible cards sitting on top of the pile keep a slow see-through flicker until something covers them
   let ghostFrom = pileList.length;
   if (!store.ui.hold) while (ghostFrom > 0 && Shed.effect(g.rules, pileList[ghostFrom - 1]) === 'transparent') ghostFrom--;
