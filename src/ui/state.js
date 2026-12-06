@@ -31,6 +31,8 @@ export const store = {
     custom: [{ rank: '3', effect: 'stinger', on: true }],
     oneTap: false,
     tips: true,
+    ruleHints: true,
+    hostRules: 'mine',
     sound: true,
     chat: true,
     back: 'shiphead',

@@ -1,4 +1,5 @@
 import Shed from '../engine.js';
+import Meta from '../rules-meta.js';
 import { $, esc } from './dom.js';
 import { later, ordinal, store } from './state.js';
 import { SFX } from './audio.js';
@@ -105,8 +106,11 @@ function showLegend() {
   const r = store.game.rules;
   const order = Shed.RANK_LIST.slice().sort((a, b) => r.ranks[a].power - r.ranks[b].power || Shed.RANK_LIST.indexOf(a) - Shed.RANK_LIST.indexOf(b));
   const sp = Shed.RANK_LIST.filter(k => r.ranks[k].effect);
-  const rows = sp.map(k => '<div class="row"><span><b style="color:var(--brass2)">' + k + '</b> &nbsp;' + esc(Shed.EFFECT_INFO[r.ranks[k].effect]) + '</span></div>').join('') || '<div class="row"><span>No special cards</span></div>';
-  showModal('<h2>This table</h2><p>Lowest card starts. Play equal or higher than the pile.' + (r.fourOfAKindBurns ? ' Four of a kind in a row burns the pile.' : '') + '</p>' + '<h3>Special cards</h3>' + rows + '<h3>Order, low to high</h3><p>' + order.join(' › ') + '</p>' + '<div class="btns"><button class="btn" id="lClose">Close</button><button class="btn primary" id="lSetup">Change rules</button></div>');
+  // house rules (anything that differs from the standard game) are tagged, so a player new to this table sees them first
+  const rows = sp.map(k => { const h = !!Meta.nonStandardHint(r, k); return '<div class="row' + (h ? ' house' : '') + '"><span><b style="color:var(--brass2)">' + k + '</b> &nbsp;' + esc(Shed.EFFECT_INFO[r.ranks[k].effect]) + (h ? '<span class="htag">HOUSE</span>' : '') + '</span></div>'; }).join('') || '<div class="row"><span>No special cards</span></div>';
+  const std = Meta.isStandard(r);
+  const off = Meta.houseLines(r).filter(l => / is a plain card here$| does not burn$/.test(l));
+  showModal('<h2>This table</h2><p class="legend-std">' + (std ? 'Standard rules.' : 'Standard rules, with the house rules marked.') + (off.length ? ' ' + esc(off.join('. ')) + '.' : '') + '</p><p>Lowest card starts. Play equal or higher than the pile.' + (r.fourOfAKindBurns ? ' Four of a kind in a row burns the pile.' : '') + '</p>' + '<h3>Special cards</h3>' + rows + '<h3>Order, low to high</h3><p>' + order.join(' › ') + '</p>' + '<div class="btns"><button class="btn" id="lClose">Close</button><button class="btn primary" id="lSetup">Change rules</button></div>');
   $('#lClose').onclick = hideModal;
   // solo: the quick house-rules card on the felt; online the table's rules change by vote, in Setup
   $('#lSetup').onclick = () => { hideModal(); if (store.game && store.game.online) showSetup('rules'); else showWelcome(); };

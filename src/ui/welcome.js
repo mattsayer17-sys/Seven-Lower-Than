@@ -23,10 +23,22 @@ export function maybeWelcome() {
   if (store.tour || store.demo || store.ui.intro || store.ui.busy || !$('#modal').classList.contains('hidden')) return false;
   p.flags.welcomed = true;
   if (!p.name || p.name === 'Player 1' || p.name === 'You') p.name = Names.suggest();
+  // a brand-new player starts on the standard game; anyone who knows it can switch extras on from the card
+  useStandard();
   save();
   updateStats();
-  showWelcome();
+  showWelcome({ fork: true });
   return true;
+}
+
+// Standard rules (Matt, 6 Dec): 2 resets, 7 lower than, 8 skip a go, 10 burns, ace high. Own rules stay saved, switched off.
+export function useStandard() {
+  const s = store.settings;
+  Object.assign(s, { sevensLower: true, lowerRank: '7', skipOn: true, skipRank: '8', transparentOn: false, fourBurns: true, blindFollow: false });
+  s.custom = (s.custom || []).map(r => Object.assign({}, r, { on: false }));
+  save();
+  const g = store.game;
+  if (g && !g.online && !(g.meta && (g.meta.daily || g.meta.tour)) && (g.phase === 'swap' || g.turns === 0)) g.rules = Shed.makeRuleset(s);
 }
 
 let coachKeys = null;
@@ -97,13 +109,30 @@ function wireQuick() {
   });
 }
 
-export function showWelcome() {
+// First launch asks one thing: know the game, or learn it. Knowers go straight to their house rules; learners get the
+// one-minute walkthrough of the standard game. Either way the cards are already dealt behind it.
+export function showWelcome(opts) {
   hideWelcome();
   const g = store.game, live = !!(g && g.phase === 'play' && g.turns > 0);
   const c = document.createElement('section');
   c.id = 'coach';
   c.setAttribute('role', 'region');
   c.setAttribute('aria-label', 'Getting started');
+  if (opts && opts.fork) {
+    c.innerHTML = '<button class="x" id="wPlay" aria-label="Just play">×</button>' +
+      '<b>Played Shiphead before?</b><span>Get rid of all your cards before everyone else.</span>' +
+      '<div class="fork"><button class="btn primary" id="wKnow">Yes, deal me in</button><button class="btn" id="wLearn">New to it? Teach me (1 min)</button></div>' +
+      '<p class="adv">Starts on the standard rules. <b>Advanced add-ons</b> like the stinger are there when you want them.</p>';
+    $('#table').appendChild(c);
+    void c.offsetWidth;
+    c.classList.add('on');
+    $('#wKnow').onclick = () => { c.remove(); if (coachKeys) document.removeEventListener('keydown', coachKeys); coachKeys = null; showWelcome(); };
+    $('#wLearn').onclick = () => { hideWelcome(); useStandard(); startDemo({ beginner: true }); };
+    $('#wPlay').onclick = hideWelcome;
+    coachKeys = e => { if (e.key === 'Escape' && $('#modal').classList.contains('hidden')) hideWelcome(); };
+    document.addEventListener('keydown', coachKeys);
+    return;
+  }
   c.innerHTML = '<button class="x" id="wPlay" aria-label="Just play">×</button>' +
     '<b>Get rid of all your cards</b><span>Play the same or higher. Whoever\'s left holding cards hits Rock Bottom. <button class="lnk" id="wWatch">Show me (30 s)</button></span>' +
     '<h4>Your house rules</h4><p class="qfixed">Always on: 2 resets, 10 burns, ace high</p>' +
