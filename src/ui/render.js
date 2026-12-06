@@ -414,7 +414,7 @@ function statusText() {
   const g = store.game;
   if (store.ui.intro || store.ui.hideui) return '';
   if (!store.settings.tips && g.phase !== 'over' && !(g.phase === 'play' && g.players[0].out)) return g.phase === 'play' ? (g.turn !== 0 ? g.players[g.turn].name + '…' : 'Your turn') : '';
-  if (g.phase === 'swap') return store.ui.busy ? '' : 'Swap cards now if you want to. One chance before play starts';
+  if (g.phase === 'swap') return store.ui.busy ? '' : 'Swap cards now if you want. One chance only';
   if (g.phase === 'over') return '';
   if (g.players[0].out) return 'You are out (' + ordinal(g.finished.indexOf(0) + 1) + '). Watching the rest';
   if (g.turn !== 0) {
