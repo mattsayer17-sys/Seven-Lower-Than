@@ -5,7 +5,6 @@ Newest first. One line per change. Every session adds its lines here in the same
 ## 2026-12-06
 - Design review against Matt's saved design posts (Impeccable, Emil Kowalski, Taste skill): header stats use drawn trophy and last-place icons instead of emoji; text selection, typing caret and scrollbars now take the brand gold; buttons get hover feedback on laptops only (hover gated to real mouse pointers).
 
-## 2026-12-06
 - Online server updated so a 10 can't go on a 7 in online games either.
 - Fixed: after a burn, a skip or a go again, your next card plays the moment you tap it instead of being ignored while the effect finishes.
 - A 10 can no longer be played on a 7 (or whichever card is set as Lower than); a 2 still can.
