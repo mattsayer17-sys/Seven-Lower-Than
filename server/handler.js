@@ -119,8 +119,10 @@ const MIN_PROTO = 1;
 
 async function handle(db, uid, b, ip, ctx) {
   b = b || {};
-  if (await over(db, 'u:' + uid, LIMITS.user)) return reply({ error: 'Slow down a little' }, 429);
-  if (ip && await over(db, 'ip:' + ip, LIMITS.ip)) return reply({ error: 'Too many requests from this network' }, 429);
+  // both limits checked at once: one database round trip instead of two on every request (6 Dec, online speed)
+  const [userOver, ipOver] = await Promise.all([over(db, 'u:' + uid, LIMITS.user), ip ? over(db, 'ip:' + ip, LIMITS.ip) : false]);
+  if (userOver) return reply({ error: 'Slow down a little' }, 429);
+  if (ipOver) return reply({ error: 'Too many requests from this network' }, 429);
   if (b.op !== 'delete_me' && (b.v == null ? 1 : Number(b.v) || 0) < MIN_PROTO) return reply({ error: 'A new version of Shiphead is out. Update the app, or refresh the page, to keep playing online.', update: true }, 426);
   // Delete my account and everything that is mine (App Store 5.1.1(v)). Works with or without a name.
   // Any game I am still in is ended for the others first, so nobody is left waiting on a seat that no longer exists.
@@ -218,10 +220,14 @@ async function handle(db, uid, b, ip, ctx) {
   }
 
   const code = String(b.code || '').toUpperCase().trim();
-  const tb = await db.from('shed_tables').select('*').eq('code', code).maybeSingle();
+  // the table, its seats and, for a move, the game itself in one parallel round trip (6 Dec, online speed)
+  const [tb, seatsQ, gamePre] = await Promise.all([
+    db.from('shed_tables').select('*').eq('code', code).maybeSingle(),
+    db.from('shed_seats').select('user_id,seat').eq('code', code).order('seat'),
+    b.op === 'act' ? db.from('shed_games').select('state,version').eq('code', code).maybeSingle() : null,
+  ]);
   if (!tb.data) return reply({ error: 'No table with that code' }, 404);
   const table = tb.data;
-  const seatsQ = await db.from('shed_seats').select('user_id,seat').eq('code', code).order('seat');
   const seats = seatsQ.data || [];
 
   if (b.op === 'join') {
@@ -341,8 +347,8 @@ async function handle(db, uid, b, ip, ctx) {
 
   if (b.op === 'act') {
     if (table.status !== 'playing') return reply({ error: 'Game is not running' }, 409);
-    const gr = await db.from('shed_games').select('state,version').eq('code', code).maybeSingle();
-    if (!gr.data) return reply({ error: 'No game' }, 404);
+    const gr = gamePre;
+    if (!gr || !gr.data) return reply({ error: 'No game' }, 404);
     const g = gr.data.state;
     const r = T.applyAction(g, uid, b.action);
     if (!r.ok) return reply({ error: r.err || 'Not allowed' }, 400);

@@ -39,12 +39,21 @@ function makeNotify(db) {
   };
 }
 
+function userFromToken(h) {
+  try {
+    const part = h.replace(/^Bearer\s+/i, '').split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const p = JSON.parse(atob(part + '='.repeat((4 - part.length % 4) % 4)));
+    return p.sub && p.role === 'authenticated' ? { id: p.sub } : null;
+  } catch (e) { return null; }
+}
+
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   try {
-    const url = Deno.env.get('SUPABASE_URL'), service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'), anon = Deno.env.get('SUPABASE_ANON_KEY');
-    const userClient = createClient(url, anon, { global: { headers: { Authorization: req.headers.get('Authorization') || '' } } });
-    const { data: { user } } = await userClient.auth.getUser();
+    const url = Deno.env.get('SUPABASE_URL'), service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+    // The gateway already checked this token's signature and expiry (verify_jwt), so read the user from it here rather
+    // than asking the auth server again: one network round trip less on every move (6 Dec, to make online feel live).
+    const user = userFromToken(req.headers.get('Authorization') || '');
     if (!user) return json({ error: 'Please sign in' }, 401);
     const db = createClient(url, service, { auth: { persistSession: false } });
     let b;
