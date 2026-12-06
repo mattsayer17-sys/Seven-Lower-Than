@@ -4,6 +4,7 @@
 import { $, esc } from './dom.js';
 import { hideModal, showModal } from './sheets.js';
 import { getTransport } from './online.js';
+import CFG from '../online-config.js';
 
 const SAVED = 'ms.saved'; // '1' once this device's progress is tied to an email
 const NUDGE_OFF = 'ms.saveNudgeOff';
@@ -13,6 +14,7 @@ const get = k => { try { return localStorage.getItem(k); } catch (e) { return nu
 const set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } };
 
 export const isSaved = () => get(SAVED) === '1';
+const on = () => !!CFG.saveProgress;
 
 // Everything this game keeps on the phone, except the sign-in itself.
 function snapshot() {
@@ -40,7 +42,7 @@ export function backupSoon() {
 
 // One line on the game-over sheet from the third game, until saved or waved away.
 export function saveNudgeHTML(p) {
-  if (isSaved() || get(NUDGE_OFF) === '1' || !p || p.g < 3) return '';
+  if (!on() || isSaved() || get(NUDGE_OFF) === '1' || !p || p.g < 3) return '';
   return '<div class="savenudge" id="saveNudge"><span><b>Save your progress</b><small>Keep your record, streaks and friends if you change phone</small></span><button class="btn" id="saveGo">Save</button><button class="linkbtn" id="saveNo" aria-label="Not now">Not now</button></div>';
 }
 export function wireSaveNudge(back) {
@@ -51,6 +53,7 @@ export function wireSaveNudge(back) {
 
 // The profile sheet's card: saved to an email, or the offer to save / sign in on this phone.
 export function saveCardHTML() {
+  if (!on()) return '';
   return '<div class="savecard" id="saveCard">' + (isSaved() ? '<span><b>Progress saved</b><small id="saveWho">Backed up after every game</small></span>' : '<span><b>Save your progress</b><small>Free. Keeps your record, streaks and friends if you change phone</small></span><button class="btn" id="saveGo2">Save</button>') + '</div>' + (isSaved() ? '' : '<p class="note" style="text-align:center;margin:4px 0 0"><button class="linkbtn" id="saveIn">Saved on another phone? Sign in</button></p>');
 }
 export function wireSaveCard(back) {
