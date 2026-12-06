@@ -24,6 +24,7 @@ so the repo, not any chat, is the memory. Follow the routine below every time.
 5. Delete the branch once merged.
 
 ## Working rules (Matt)
+- Law: the player's own card play comes first. No animation, effect, popup or network wait may block or drop a tap on the player's cards. Taps made mid-animation are queued, not lost. Every build is tested by playing several cards in quick succession on a real phone before merge (Matt, 6 Dec: not being able to play a second card quickly is a bug).
 - Start every reply with "Matt". Answer first, short, no filler or hedging, no em dashes, no AI-sounding writing.
 - Matt brings ideas; sense-check them and turn them into professional practice. Offer a concrete fix whenever there is a blocker.
 - Do not bring up the legal clauses in his Bacardi contract. Do not mention memory.

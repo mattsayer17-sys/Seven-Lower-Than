@@ -2,6 +2,10 @@
 
 Newest first. One line per change. Every session adds its lines here in the same commit as the work.
 
+## 2026-12-06
+- New working rule: the player's own card play comes first in every build, and taps on your cards are never dropped.
+- Product decisions recorded: the loser becomes THE SHIPHEAD, the daily deal becomes the main streak and share feature on fixed base rules, rematch keeps or changes settings, and visible fairness for computer players.
+
 ## 2026-12-04
 - Real recorded sound effects for card plays, dealing, burns, stingers, pick-ups, the bomb, the heartbeat, the final flip, winning and losing (the old tones stay as a fallback).
 - App Store listing written (text, keywords, age rating and privacy answers) with six framed screenshots made from the real game.
