@@ -4,6 +4,7 @@ Newest first. One line per change. Every session adds its lines here in the same
 
 ## 2026-12-06
 - New working rule: the player's own card play comes first in every build, and taps on your cards are never dropped.
+- Daily deal rules fixed to the standard game, Saturday Stinger weekly challenge planned, real-time play only for now.
 - Product decisions recorded: the loser becomes THE SHIPHEAD, the daily deal becomes the main streak and share feature on fixed base rules, rematch keeps or changes settings, and visible fairness for computer players.
 
 ## 2026-12-04

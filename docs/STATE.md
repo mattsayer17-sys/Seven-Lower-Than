@@ -44,7 +44,10 @@ Last updated: 6 Dec 2026 05:30
 - Fairness: bots only ever get the redacted view; after solo games a "Show hands" button reveals the bots' cards; settings line "Bots never see your cards. Difficulty changes how they think, not what they're dealt."; difficulty never changes silently.
 - Skill placement: new players start on Easy; after about 5 solo games the game suggests a level openly (signal: placings plus how often the player's move matches the Hard bot's); player chooses. Post-game stat: strong plays and blunders.
 - Online chat: reactions everywhere, free text only at private tables (live is reactions only).
-- Open: launch real-time only, no async turn-taking (recommended, waiting for Matt).
+- Real-time only (Matt, 6 Dec): no async turn-taking until Matt decides otherwise.
+- Daily deal rules fixed (Matt, 6 Dec): standard rules always (2 resets, Lower than 7, skip a go 8, 10 burns but never on a 7, 2 goes on a 7, four of a kind burns, ace high); no 8-steal, stinger, invisible or jokers. The Wordle learnings in the UX playbook are the guide for the daily: replicate them.
+- Saturday Stinger (Matt, 6 Dec): a separate weekly challenge on Saturdays, alongside the normal daily (like Quordle's weekly), same deal for everyone, standard rules plus stinger 3 and invisible 4, explained once on its start screen.
+- Rule (Matt, 6 Dec): a 10 can never be played on a 7, in every mode. Engine currently allows it (canPlayCard lets burn and reset through before the lower check); fix on branch `ten-on-seven`.
 
 ## Decisions (22 Nov)
 - No light mode. Appearance choices stay per player and on their own device (felt, card back, colour-blind deck). More table themes later as cosmetics.
