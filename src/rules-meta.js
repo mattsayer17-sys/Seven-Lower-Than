@@ -123,7 +123,7 @@ function describeChange(change, opts) {
 
 // One line per active rule, for showing the table's current rules.
 function summarise(opts) {
-  const r = Shed.makeRuleset(opts);
+  const r = opts && opts.ranks ? opts : Shed.makeRuleset(opts);
   const out = [];
   for (const k of Shed.RANK_LIST) if (r.ranks[k].effect) out.push(k + ': ' + Shed.EFFECT_INFO[r.ranks[k].effect]);
   if (r.fourOfAKindBurns) out.push('Four of a kind in a row burns the pile');
@@ -131,4 +131,37 @@ function summarise(opts) {
   return out;
 }
 
-module.exports = { FLAGS, RANK_KEYS, PICKABLE, LABEL, heldRanks, applyChange, describeChange, summarise, rankOf };
+
+// The standard game (Matt, 6 Dec): 2 resets, 7 lower than, 8 skip a go, 10 burns, four of a kind burns, ace high.
+// New players learn this, and every other table is shown as "standard plus" or "standard without".
+const STANDARD = { sevensLower: true, lowerRank: '7', skipOn: true, skipRank: '8', transparentOn: false, fourBurns: true, blindFollow: false, custom: [] };
+
+// What this table changes from the standard game: lines it adds, and standard lines it leaves out.
+function diffStandard(opts) {
+  const mine = summarise(opts), std = summarise(STANDARD);
+  return { extra: mine.filter(l => std.indexOf(l) < 0), missing: std.filter(l => mine.indexOf(l) < 0) };
+}
+const isStandard = opts => { const d = diffStandard(opts); return !d.extra.length && !d.missing.length; };
+
+// The same difference as short lines a player can take in at a glance: "3 = Stinger: only a 3 goes on it", "8 is a plain card".
+function houseLines(opts) {
+  const r = opts && opts.ranks ? opts : Shed.makeRuleset(opts);
+  const out = [];
+  for (const k of Shed.RANK_LIST) { const h = nonStandardHint(r, k); if (h) out.push(h); }
+  for (const k of Object.keys(STD_EFFECT)) if (!r.ranks[k].effect) out.push(k + ' is a plain card here');
+  if (!r.fourOfAKindBurns) out.push('Four of a kind does not burn');
+  if (r.blindFollow) out.push('Face-down follow-up: after a face-down card, try the next one');
+  return out;
+}
+
+// One short line for a card whose job is not the standard one, for the first time it lands in a game.
+const SHORT = { transparent: 'Invisible: the card under still counts', stinger: 'Stinger: only a {r} goes on it', reverse: 'Reverse: play changes direction', again: 'Play again',
+  pickup: 'Next player picks up the pile', redNext: 'Next card must be red', blackNext: 'Next card must be black', skip: 'Skip a go', lower: 'Play the same or lower next', reset: 'Reset: anything goes on it', burn: 'Burns the pile' };
+const STD_EFFECT = { '2': 'reset', '7': 'lower', '8': 'skip', '10': 'burn' };
+function nonStandardHint(ruleset, rank) {
+  const e = ruleset && ruleset.ranks && ruleset.ranks[rank] && ruleset.ranks[rank].effect;
+  if (!e || STD_EFFECT[rank] === e) return null;
+  return rank + ' = ' + SHORT[e].replace('{r}', rank);
+}
+
+module.exports = { STANDARD, diffStandard, isStandard, houseLines, nonStandardHint, FLAGS, RANK_KEYS, PICKABLE, LABEL, heldRanks, applyChange, describeChange, summarise, rankOf };

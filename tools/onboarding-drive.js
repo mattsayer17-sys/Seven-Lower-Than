@@ -26,6 +26,15 @@ let steps0 = [];
   // 1. a new player lands straight in a dealt game: no pop-up, no name, just a small card on the felt
   await page.goto(url);
   await until(() => window.__ms && !!document.querySelector('#coach.on'), 'getting-started card', 400);
+  // first it asks one thing: know the game, or learn it (Matt, 6 Dec). A new player starts on the standard rules.
+  const fk = await ev(() => ({ know: document.querySelector('#wKnow').textContent, learn: document.querySelector('#wLearn').textContent, modal: !document.querySelector('#modal').classList.contains('hidden'), r: window.__ms.game().rules.ranks }));
+  assert.equal(fk.modal, false);
+  assert.match(fk.know, /deal me in/i); assert.match(fk.learn, /Teach me/);
+  assert.deepEqual(['2', '7', '8', '10'].map(k => fk.r[k].effect), ['reset', 'lower', 'skip', 'burn']);
+  assert.equal(Object.keys(fk.r).filter(k => ['stinger', 'transparent'].includes(fk.r[k].effect)).length, 0, 'no stinger or invisible card for a new player');
+  ok('first launch asks "played before?": Deal me in or Teach me; the dealt game is the standard rules');
+  await click('#wKnow');
+  await until(() => !!document.querySelector('#wWatch'), 'house rules card');
   const w = await ev(() => { const c = document.querySelector('#coach'); return { modal: !document.querySelector('#modal').classList.contains('hidden'), role: c.getAttribute('role'), label: c.getAttribute('aria-label'), name: !!document.querySelector('#wName'), buttons: ['#wWatch', '#wRead'].map(x => document.querySelector(x).textContent), x: document.querySelector('#wPlay').getAttribute('aria-label'), cards: document.querySelectorAll('#cards .card').length }; });
   assert.equal(w.modal, false, 'nothing modal on first launch');
   assert.equal(w.role, 'region'); assert.equal(w.label, 'Getting started'); assert.equal(w.name, false, 'no name field before playing');
@@ -33,13 +42,14 @@ let steps0 = [];
   // the house rules are on the card: the usual extras as switches, a card picker where it applies
   const q = await ev(() => ({ rows: [...document.querySelectorAll('#coach .qrow b')].map(b => b.textContent), on: [...document.querySelectorAll('#coach .qs')].map(x => x.checked), fixed: document.querySelector('#coach .qfixed').textContent }));
   assert.deepEqual(q.rows, ['Lower than', 'Skip a go', 'Invisible card', 'Stinger', 'Four of a kind burns', 'Face-down follow-up']);
-  assert.deepEqual(q.on, [true, true, true, true, true, true]);
+  assert.deepEqual(q.on, [true, true, false, false, true, false]);
   assert.match(q.fixed, /2 resets, 10 burns, ace high/);
-  // all on out of the box (Matt's house rules): move Skip a go to 9; the stinger stays on its own card
+  // standard out of the box: move Skip a go to 9, then switch the stinger on; it stays off the 9
   await ev(() => { const s = document.querySelector('.qr[data-i="1"]'); s.value = '9'; s.dispatchEvent(new Event('change')); });
+  await ev(() => { const s = document.querySelector('.qs[data-i="3"]'); s.checked = true; s.dispatchEvent(new Event('change')); });
   const r = await ev(() => { const k = window.__ms.game().rules.ranks; return { nine: k['9'].effect, st: Object.keys(k).filter(x => k[x].effect === 'stinger') }; });
   assert.equal(r.nine, 'skip'); assert.equal(r.st.length, 1); assert.notEqual(r.st[0], '9');
-  ok('the card lists the house rules as switches, all on; moving Skip a go to 9 changes the dealt game, and the stinger avoids the 9');
+  ok('the card lists the house rules as switches, standard on; moving Skip a go to 9 changes the dealt game, and the stinger avoids the 9');
   assert.equal(w.cards, 52);
   const nm = await ev(() => window.__ms.prof().name);
   assert.match(nm, /^[A-Z][a-z]+ [A-Z][a-z]+ \d\d$/, 'a name was suggested quietly: ' + nm);
@@ -86,13 +96,28 @@ let steps0 = [];
 
   // 6. Watch starts the walkthrough, and Skip ends it
   await fresh();
-  await until(() => window.__ms && !!document.querySelector('#wWatch'), 'welcome 2', 400);
+  await until(() => window.__ms && !!document.querySelector('#wKnow'), 'welcome 2', 400);
+  await click('#wKnow');
+  await until(() => !!document.querySelector('#wWatch'), 'welcome 2 rules');
   await click('#wWatch');
   await until(() => !document.querySelector('#cap').classList.contains('hidden'), 'tour caption', 400);
   ok('Watch starts the walkthrough (caption on screen)');
   await click('#capSkip');
   await until(() => document.querySelector('#cap').classList.contains('hidden') && !window.__ms.tour(), 'tour skipped', 600);
   ok('Skip ends it');
+
+  // 6b. Teach me: straight onto the felt (no Setup screens), standard rules, and they stay standard afterwards
+  await fresh();
+  await until(() => window.__ms && !!document.querySelector('#wLearn'), 'welcome learn', 400);
+  await click('#wLearn');
+  await until(() => !document.querySelector('#cap').classList.contains('hidden'), 'beginner caption', 400);
+  await until(() => !!window.__ms.tour(), 'beginner tour on the felt', 600);
+  assert.equal(await modalOpen(), false, 'no Setup sheet in the beginner walkthrough');
+  await click('#capSkip');
+  await until(() => document.querySelector('#cap').classList.contains('hidden') && !window.__ms.tour(), 'beginner skipped', 600);
+  const bs = await ev(() => { const s = window.__ms.settings(); return [s.skipOn, s.skipRank, s.transparentOn, s.custom.filter(r => r.on !== false).length, document.querySelector('#modal').classList.contains('hidden')]; });
+  assert.deepEqual(bs, [true, '8', false, 0, true]);
+  ok('Teach me runs the walkthrough on the felt only; afterwards the rules are standard and no Setup sheet opens');
 
   // 7. Just play dismisses it and remembers
   await fresh();
@@ -125,7 +150,9 @@ let steps0 = [];
 
   // 9. Lower than picks its own card; the footer button opens the full Rules tab
   await fresh();
-  await until(() => window.__ms && !!document.querySelector('#coach .qr[data-i="0"]'), 'welcome 5', 400);
+  await until(() => window.__ms && !!document.querySelector('#wKnow'), 'welcome 5 fork', 400);
+  await click('#wKnow');
+  await until(() => !!document.querySelector('#coach .qr[data-i="0"]'), 'welcome 5', 400);
   await ev(() => { const s = document.querySelector('.qr[data-i="0"]'); s.value = '6'; s.dispatchEvent(new Event('change')); });
   const lo = await ev(() => { const k = window.__ms.game().rules.ranks; return [k['6'].effect, k['7'].effect, window.__ms.settings().lowerRank]; });
   assert.deepEqual(lo, ['lower', null, '6']);

@@ -455,13 +455,24 @@ function showOnline(opts) {
   stopLobby();
   const p = prof();
   showModal('<h2>Play with friends</h2>' + identHTML(defaultName(p), (p && p.av) || '🦊') +
-    '<div class="btns col"><button class="btn primary big" id="olMake">Make a table<small>Your house rules. Send friends a link</small></button></div>' +
+    '<h3>Rules for your table</h3><div class="seg" id="olRuleSeg" role="radiogroup" aria-label="Rules for your table"><button type="button" data-r="mine" role="radio">My rules</button><button type="button" data-r="standard" role="radio">Standard</button></div><div class="invrules" id="olRuleSum"></div>' +
+    '<div class="btns col"><button class="btn primary big" id="olMake">Make a table<small>Friends see the rules as they sit down. Send them a link</small></button></div>' +
     '<div class="joinrow"><span>Got a code?</span><div class="inp"><input id="olCode" maxlength="5" placeholder="ABCDE" aria-label="Table code" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase"><button class="btn" id="olJoin">Join</button></div></div>' +
     '<div id="olMine"></div><div id="olNote" class="note" role="status"></div><div class="btns"><button class="btn" id="olClose">Close</button></div>');
   const ident = wireIdent(ok => { $('#olMake').disabled = !ok; $('#olJoin').disabled = !ok; });
   const guard = fn => async () => { note(''); try { await fn(); } catch (e) { note(friendly(e)); } };
   $('#olClose').onclick = hideModal;
-  $('#olMake').onclick = guard(async () => { const c = await ident(); if (!c) return; await c.create(Table.optsFromSettings(store.settings), Math.min(5, Math.max(2, store.settings.players | 0 || 2))); unlock('host'); showWaiting(c); });
+  // host picks the rules up front (Matt, 6 Dec): their own, or the standard game. Remembered for next time.
+  const ruleOpts = () => (store.settings.hostRules === 'standard' ? JSON.parse(JSON.stringify(Meta.STANDARD)) : Table.optsFromSettings(store.settings));
+  const drawRuleSeg = () => {
+    const pick = store.settings.hostRules === 'standard' ? 'standard' : 'mine';
+    document.querySelectorAll('#olRuleSeg button').forEach(b => { b.classList.toggle('on', b.dataset.r === pick); b.setAttribute('aria-checked', b.dataset.r === pick ? 'true' : 'false'); });
+    $('#olRuleSum').innerHTML = rulesBrief(ruleOpts());
+  };
+  document.querySelectorAll('#olRuleSeg button').forEach(b => { b.onclick = () => { store.settings.hostRules = b.dataset.r; save(); drawRuleSeg(); }; });
+  drawRuleSeg();
+  // 5 seats: anyone with the link can sit until the host starts (a 3rd friend was turned away at 2 seats, 6 Dec)
+  $('#olMake').onclick = guard(async () => { const c = await ident(); if (!c) return; await c.create(ruleOpts(), 5); unlock('host'); showWaiting(c); });
   $('#olJoin').onclick = guard(async () => { const code = $('#olCode').value.trim().toUpperCase(); if (code.length < 5) { $('#olCode').focus(); return note('Enter the 5 letter code'); } const c = await ident(); if (!c) return; await c.join(code); showWaiting(c); });
   $('#olCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('#olJoin').click(); });
   // tables I am already in, so a game can be picked up again later
@@ -472,6 +483,12 @@ function showOnline(opts) {
     box.innerHTML = '<h3>Your tables</h3>' + list.map(x => '<div class="row"><span><b>' + esc(x.code) + '</b><small>' + (x.status === 'lobby' ? 'Waiting to start' : x.swapping ? 'Choose your cards' : x.myTurn ? 'Your turn' : 'Their turn') + '</small></span><span class="ctl"><button class="btn sm' + (x.myTurn ? ' primary' : '') + ' olRes" data-code="' + esc(x.code) + '">' + (x.status === 'lobby' ? 'Open' : 'Resume') + '</button></span></div>').join('');
     box.querySelectorAll('.olRes').forEach(b => { b.onclick = () => { const c = new Online.Client(t); c.code = b.dataset.code; showWaiting(c); }; });
   }, () => {});
+}
+
+// The table's rules as a player new to it needs them: "Standard rules", or "Standard rules, plus:" and only the differences, in gold.
+function rulesBrief(opts) {
+  const lines = Meta.houseLines(opts);
+  return lines.length ? '<small>House rules: standard, plus</small>' + lines.map(l => '<div class="hl">' + esc(l) + '</div>').join('') : '<small>House rules</small><div>Standard rules</div>';
 }
 
 // Someone tapped an invite link. One screen: whose table, the rules in brief, who I'll be, and one big Sit down.
@@ -501,7 +518,7 @@ function showInvite(code) {
     if (!info) { $('#olInvTitle').textContent = 'That table has closed'; $('#olInvSub').textContent = 'Ask your friend for a new link, or play the computer for now.'; $('#olSit').textContent = 'Play the computer'; $('#olSit').onclick = hideModal; return; }
     $('#olInvTitle').textContent = info.host + ' invited you';
     $('#olInvSub').textContent = 'Table ' + code + ' · ' + info.seated + ' of ' + info.max + ' seats taken';
-    $('#olInvRules').innerHTML = '<small>House rules</small>' + Meta.summarise(info.rules).slice(0, 4).map(l => '<div>' + esc(l) + '</div>').join('');
+    $('#olInvRules').innerHTML = rulesBrief(info.rules);
     if (info.status !== 'lobby' && !info.mine) { $('#olInvSub').textContent = 'That game has already started. Ask for a link to the next one.'; $('#olSit').textContent = 'Play the computer'; $('#olSit').onclick = hideModal; }
   }, () => {});
   $('#olSit').onclick = async () => {
@@ -520,12 +537,13 @@ function showWaiting(c) {
   showModal('<h2>Table ' + esc(code) + '</h2><p class="olstatus" id="olStatus" role="status">Getting the table…</p>' +
     '<div id="olInv">' + inviteHTML(code) + '</div>' +
     '<h3>Players</h3><div id="olSeats"></div><div id="olVote"></div><div id="olLast" class="note"></div>' +
-    '<details class="fold" id="olRulesBox"><summary id="olRulesSum">House rules</summary><div id="olRules"></div></details>' +
-    '<details class="fold" id="olPropBox"><summary>Suggest a rule change</summary>' + proposeHTML() +
-    '<p class="ex">Everyone votes, the majority wins, and the host settles a tie.</p></details><div id="olNote" class="note" role="status"></div>' +
+    '<details class="fold" id="olRulesBox"><summary id="olRulesSum">House rules</summary><div class="invrules" id="olBrief"></div><div id="olRules"></div><div class="btns"><button class="btn sm primary" id="olGotIt">Got it</button></div></details>' +
+    '<details class="fold" id="olPropBox"><summary>Suggest a change</summary>' + proposeHTML() +
+    '<p class="ex">Only if you want one. Everyone gets a quick yes or no, the majority wins, and the host settles a tie.</p></details><div id="olNote" class="note" role="status"></div>' +
     '<div class="btns stick"><button class="btn" id="olLeave">Leave</button><button class="btn primary" id="olStart" disabled>Start game</button></div>');
   wireInvite(code);
-  let cur = null, ticked = null;
+  let cur = null, ticked = null, shown = false;
+  $('#olGotIt').onclick = () => { $('#olRulesBox').open = false; };
   const act = fn => async () => { note(''); try { await fn(); } catch (e) { note(friendly(e)); } tick(); };
   $('#tblChange').onchange = () => { if (cur) fillChange(cur.rules); };
   $('#tblPropose').onclick = act(async () => { const ch = cur && readChange(cur.rules); if (ch) await c.propose(ch); });
@@ -541,9 +559,12 @@ function showWaiting(c) {
       (host && lob.seats.length < (lob.max || 5) ? '<div class="btns"><button class="btn" id="olBot">Add a computer player</button></div>' : '');
     document.querySelectorAll('[data-unbot]').forEach(b => b.onclick = act(() => c.t.call({ op: 'remove_bot', code, user: b.dataset.unbot })));
     if ($('#olBot')) $('#olBot').onclick = act(async () => { $('#olBot').disabled = true; const x = await c.t.call({ op: 'add_bot', code }); if (x.status !== 200) throw new Error(x.body.error || 'Could not add'); });
-    const lines = Meta.summarise(lob.rules);
-    $('#olRules').innerHTML = lines.map(l => '<div class="row"><span>' + esc(l) + '</span></div>').join('');
-    $('#olRulesSum').textContent = 'House rules · ' + lines.length;
+    const lines = Meta.summarise(lob.rules), changes = Meta.houseLines(lob.rules).length;
+    $('#olBrief').innerHTML = rulesBrief(lob.rules);
+    $('#olRules').innerHTML = '<h3>Every special card</h3>' + lines.map(l => '<div class="row"><span>' + esc(l) + '</span></div>').join('');
+    $('#olRulesSum').textContent = 'House rules · ' + (changes ? changes + ' change' + (changes > 1 ? 's' : '') + ' from standard' : 'standard');
+    // a guest sees the rules open the first time, with one Got it; the host chose them, so theirs stays folded
+    if (!shown) { shown = true; if (c.t.uid !== lob.host && changes) $('#olRulesBox').open = true; }
     cur = lob;
     const mine = c.t.uid === lob.host;
     const hostName = (lob.seats.find(s => s.id === lob.host) || {}).name || 'the host';

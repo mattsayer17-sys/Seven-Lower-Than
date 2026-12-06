@@ -24,7 +24,7 @@ test('presets build real rulesets with the rules they say', () => {
   assert.equal(rs('plain').ranks['7'].effect, null);
   assert.equal(rs('plain').fourOfAKindBurns, false);
   assert.equal(rs('sneaky').ranks['4'].effect, 'transparent');
-  assert.equal(rs('miss').ranks['8'].effect, 'skip');
+  assert.equal(rs('standard').ranks['8'].effect, 'skip');
   assert.equal(rs('chaos').ranks['J'].effect, 'reverse');
   assert.equal(rs('chaos').ranks['K'].effect, 'pickup');
 });
@@ -142,4 +142,20 @@ test('a lower than card other than 7 survives a code; 7 keeps the short code', (
   assert.equal(P.normalise(r.opts).lowerRank, 'J');
   assert.equal(P.encode({}), P.encode({ lowerRank: '7' }));
   assert.equal(P.same({ sevensLower: false, lowerRank: '9' }, { sevensLower: false }), true);
+});
+
+test('standard rules: the Standard preset is the standard game, and house lines list only the differences', () => {
+  const M = require('../src/rules-meta.js');
+  const std = P.PRESETS.find(p => p.id === 'standard').opts;
+  assert.equal(M.isStandard(std), true);
+  assert.equal(M.isStandard(M.STANDARD), true);
+  assert.deepEqual(M.houseLines(std), []);
+  assert.deepEqual(M.houseLines({}), ['8 is a plain card here']);
+  const house = P.PRESETS.find(p => p.id === 'house').opts;
+  assert.deepEqual(M.houseLines(house), ['3 = Stinger: only a 3 goes on it', '4 = Invisible: the card under still counts', 'Face-down follow-up: after a face-down card, try the next one']);
+  const r = Shed.makeRuleset(house);
+  assert.equal(M.nonStandardHint(r, '8'), null, 'a standard card gets no reminder');
+  assert.equal(M.nonStandardHint(r, '3'), '3 = Stinger: only a 3 goes on it');
+  assert.equal(M.nonStandardHint(Shed.makeRuleset({ skipOn: true, skipRank: '9' }), '9'), '9 = Skip a go', 'a standard job on a different card is a house rule');
+  assert.equal(M.isStandard(r), false);
 });

@@ -159,7 +159,7 @@ export function showTable() {
     '<div id="tblVote"></div><div class="note" id="tblLast"></div>' +
     proposeHTML() +
     '<div class="note" id="tblNote"></div>' +
-    '<p class="ex">Preview with pretend friends. When online tables open, the same vote runs between real people.</p>' +
+    '<p class="ex">Practice round against computer players. At an online table the same vote runs between you and your friends.</p>' +
     '<div class="btns"><button class="btn" id="tblLeave">Back</button><button class="btn primary" id="tblStart">Start game</button></div></div>');
   $('#tblChange').onchange = () => syncPickers(store.table.room.opts);
   $('#tblPropose').onclick = propose;
