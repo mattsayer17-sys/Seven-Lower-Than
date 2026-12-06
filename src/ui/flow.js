@@ -11,6 +11,7 @@ import { burnAway, fxForEvent, fxOn } from './fx.js';
 import { rigTour } from './tour.js';
 import { chatReset, chatSync, reactTo } from './chat.js';
 import { hideWelcome } from './welcome.js';
+import { hideTableRules, ruleHint, showTableRules } from './tablerules.js';
 import { hideModal, showOver } from './sheets.js';
 import { finalFlip, isFinalFlip } from './reveal.js';
 
@@ -162,6 +163,7 @@ function newGame(o) {
         render();
         return;
       }
+      showTableRules();
       if (store.remote) return store.remote.afterDeal();
       hint('Swap a hand card with a face-up one, then lock in');
       render();
@@ -239,7 +241,7 @@ function afterAction(r) {
     table.classList.add('slowmo');
     later(() => table.classList.remove('slowmo'), 1800);
   }
-  if (mine) hideWelcome(); // your first move puts the getting-started card away
+  if (mine) { hideWelcome(); hideTableRules(); } // your first move puts the getting-started and house-rules cards away
   const _t = describe(ev) + outNote(r);
   setMsg(_t);
   (store.ui.log = store.ui.log || []).push(_t);
@@ -250,6 +252,7 @@ function afterAction(r) {
   if (isSting(ev)) setTimeout(SFX.lock, 120);
   if ((ev.again || ev.reversed) && !ev.burned) setTimeout(SFX.again, 150);
   fxForEvent(ev);
+  ruleHint(ev);
   trackEvent(ev);
   reactTo(ev);
   let delay = 600;

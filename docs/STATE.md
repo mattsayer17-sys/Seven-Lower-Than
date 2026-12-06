@@ -3,7 +3,7 @@
 The single source of truth for what is live, what is in flight and what is next. Every session reads this first and
 updates it before finishing (see CLAUDE.md). History is in CHANGELOG.md.
 
-Last updated: 4 Dec 2026 00:30
+Last updated: 6 Dec 2026 06:40
 
 ## Live
 - Site: https://playshiphead.com (bought 4 Dec on Vercel, $12.03/yr, auto-renew; www redirects to it). Also https://shiphead.vercel.app and https://seven-lower-than.vercel.app. Invite links and the iPhone app's universal links use playshiphead.com.
@@ -20,6 +20,7 @@ Last updated: 4 Dec 2026 00:30
 - Pacing (live 23 Nov, PR #8, Matt's playtest 22 Nov): effects run 1.4x longer on Normal (Fast 0.7x); the table waits for a burn (2.2 s), pick-ups (1.3 s, 2.6 s for 10+ with the OUCH) and forced pick-ups; a CPU's face-down follow-up try is quick (0.65 s on a match); achievement toast sits at the top, clear of cards; invisible card lands showing itself, goes see-through to show the card beneath, then back; last-card reveal is one move, turning over slowly while it grows to the centre (about 3.3 s). "Invisible card" is the name everywhere (was "Transparent card" in the Rules tab and votes).
 
 ## In flight (not in main)
+- `rules-ux` (6 Dec, Matt's onboarding and rules review): navy chrome (#0b1530 page, #14244d sheets, #182b5a buttons, #34508f borders; muted text #aaa79b, all at least 4.5:1); welcome fork (#wKnow / #wLearn) with `useStandard()` for brand-new profiles; `startDemo({ beginner: true })` skips the Setup part and ends on the five standard cards; src/ui/tablerules.js: house-rules card at the deal (`#trules`, only when rules differ from standard, a fresh deal only, never over the player's cards, first move or Got it shrinks it into `#bRules`, now an ⓘ at the top right) and the first-time hint (`#rhint`, pointer-events none, once per rank per game, setting `ruleHints`); rules-meta: STANDARD, diffStandard, isStandard, houseLines, nonStandardHint; legend tags HOUSE rows; online: `hostRules` choice (mine or standard) on Play with friends, invite and waiting room show "House rules: standard, plus" in gold, guests' rules fold opens once with Got it, "Suggest a change" fold. Presets: `standard` added, `miss` removed (same rules). No server change.
 - `polish-2` (PR #13, 3 to 4 Dec, Matt's playtest): Play one / Play both buttons; slow-motion final flip (rise face down 1.1 s, hold, slow turn 2.8 s, verdict 4.9 s, release 6 s); stinger lock reads "3 only" or "3 or 4 only" when the invisible card is on; direction arrow only shows when a reverse rule exists and 3+ players are in; face-down follow-up also opens after your last face-up card (same rank goes on, chain as far as it matches); defaults are Matt's house rules (invisible 4, skip 8, stinger 3, follow-up on) with a "House" preset; `?show` adds a strip of buttons that sets the table up for each new build. Server handler 8f2b9debfb13 (engine change).
 
 ## Launch push (from 4 Dec, Matt: "online within a week", full permission)
@@ -35,6 +36,12 @@ Last updated: 4 Dec 2026 00:30
 - Table polish (#12) is in main: matching cards lift, tap to play multiples, invisible on skip, fireball burn, one STINGER. Its engine change is in every server build from here on.
 - `ios` (merged 4 Dec): Capacitor 8 iOS project in ios/ (Swift Package Manager, no CocoaPods; iPhone only, portrait, iOS 16+), brand icon and splash, PrivacyInfo.xcprivacy, entitlements (push, associated domains, App Attest), src/ui/native.js (status bar, splash, invite links into the lobby, push opt-in after the first online game, notification taps open the table), APNs sender in server/entry.mjs, codemagic.yaml (tag `ios-*` builds and uploads to TestFlight), public/.well-known/apple-app-site-association (TEAMID placeholder). `npm run ios` builds and copies the web app into the iOS project.
 - `realtime` (merged 4 Dec): Supabase Realtime channel on my own view rows (Net.watch, plain WebSocket) nudges the poll, polling drops to 4 s as a safety net; host can add computer players in the waiting room (they don't vote, they come to rematches); the computer moves one step per `nudge`, after the last move has played out on screen (1.1 to 3 s by effect); a person idle 90 s on their go has it played for them, after 3 the computer takes the seat; New mid-game offers Leave for good (computer takes the seat, you finish last). Live-tested 24 Nov.
+
+## Decisions 6 Dec (onboarding and rules)
+- Brand colour outside the felt is navy (royal blue family) with gold, never pure black (Matt, 6 Dec).
+- Two kinds of player at first launch: knowers go straight to their rules, learners get a one-minute walkthrough of the standard game. New players only ever see standard rules: 2 resets, 7 lower than, 8 skip a go, 10 burns, ace high (plus four of a kind burns, matching the daily deal's standard set). Stinger, invisible and the rest are advanced add-ons they know exist.
+- Online rules: the host decides; guests are shown the differences and tap Got it; a vote only when someone suggests a change (majority, host breaks ties).
+- Mid-game: never stop play for rules. The pre-game card lives on in the ⓘ; a one-line hint shows the first time each house-rule card lands, no tap, switchable off.
 
 ## Decisions (22 Nov)
 - No light mode. Appearance choices stay per player and on their own device (felt, card back, colour-blind deck). More table themes later as cosmetics.
