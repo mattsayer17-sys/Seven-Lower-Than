@@ -85,6 +85,12 @@ Last updated: 6 Dec 2026 15:30
 10. iOS wrap: built in `ios`. To ship: Matt's Apple Developer account; then (Claude) put the Team ID into apple-app-site-association, create the APNs key secrets (APNS_KEY, APNS_KEY_ID, APNS_TEAM_ID, APNS_TOPIC=com.playshiphead.app) in Supabase, connect Codemagic, push tag ios-0.1.0 for the first TestFlight build. Haptics already call Capacitor Haptics (src/ui/audio.js). App Attest needs a small native plugin (next). Push for "your go" when someone is away is next after Realtime.
 11. 4-player and tablet layout.
 
+## Accounts and costs (checked 6 Dec 23:30)
+- Supabase org "Hospo Radar" (shared with Shiphead) is Pro with the spend cap ON: no overage billing, usage is restricted instead.
+- Vercel team is Pro: this cycle (19 Nov to 19 Dec) $78.67 so far, mostly Function Storage $30.88 (309 GB-months) and Fluid compute about $34; Shiphead itself is static plus a few files, so this is almost all the other projects. No spend budget set yet: Matt to pick an amount (pausing on the budget would take playshiphead.com offline too).
+- Cloudflare Turnstile widget "Shiphead" made 6 Dec for playshiphead.com and localhost. Site key (public) 0x4AAAAAAGjTO5-p5PS-dD61. Not switched on yet: test it inside the iOS app first (capacitor://localhost), because if it fails there nobody can start an online game in the app. Then set turnstile in src/online-config.js, and Matt pastes the secret key into Supabase Auth > Captcha.
+- TestFlight: internal group Team (Matt), external group Friends with build 3 submitted for beta review 6 Dec; public link created by Matt.
+
 ## Matt's own steps
 Contact address on the policy pages is hello@playshiphead.com (tools/legal-pages.js), so it needs the domain and a mailbox or forward. Buy domains (playshiphead.com primary; shiphead.app, shiphead.co.uk as redirects). Trademark attorney: classes 9 and 41 in UK, EU, US (US SHIPHEAD marks exist for beer and clothing; check visual distance from Heads Up!). Apple Developer and Google Play enrolment. Real-device VoiceOver/TalkBack pass.
 
