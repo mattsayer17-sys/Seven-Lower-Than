@@ -3,6 +3,7 @@
 Newest first. One line per change. Every session adds its lines here in the same commit as the work.
 
 ## 2026-12-07
+- 7 Dec: Turnstile bot check turned on in the app (invisible for most players, only when an online account is first made). If the check fails, sign-in carries on without it, so it can never block play before Supabase captcha is switched on.
 - 7 Dec: #31 merged. Save your progress and the new Profile icon are live.
 
 ## 2026-12-06
