@@ -463,7 +463,8 @@ function updateStats() {
   const last = ic('<path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>');
   $('#stats').innerHTML = esc(p.name) + ' <span class="st" title="Games won">' + win + p.w + '</span> <span class="st" title="Times last">' + last + p.m + '</span>';
   $('#stats').setAttribute('aria-label', p.name + ', ' + p.w + ' wins, ' + p.m + ' times last');
-  $('#bProf').innerHTML = avHTML(p.av);
+  // a plain person icon, top right, so Profile reads as Profile (Matt, 7 Dec: the avatar there looked like a random heart)
+  $('#bProf').innerHTML = '<svg class="avsvg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4.8 20c.6-3.9 3.6-6.2 7.2-6.2s6.6 2.3 7.2 6.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 }
 
 export function loadProfiles() {
