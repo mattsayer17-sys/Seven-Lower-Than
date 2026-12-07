@@ -483,7 +483,13 @@ function showOnline(opts) {
     '<div class="joinrow"><span>Got a code?</span><div class="inp"><input id="olCode" maxlength="5" placeholder="ABCDE" aria-label="Table code" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase"><button class="btn" id="olJoin">Join</button></div></div>' +
     '<div id="olMine"></div><div id="olNote" class="note" role="status"></div><div class="btns"><button class="btn" id="olClose">Close</button></div>');
   const ident = wireIdent(ok => { $('#olMake').disabled = !ok; $('#olJoin').disabled = !ok; });
-  const guard = fn => async () => { note(''); try { await fn(); } catch (e) { note(friendly(e)); } };
+  // One tap at a time: the button shows it is working and ignores repeat taps (7 Dec: 13 taps in the app made 13 tables)
+  const guard = fn => async ev => {
+    const b = ev && ev.currentTarget; if (b && b.dataset.busy) return;
+    const was = b && b.innerHTML; if (b) { b.dataset.busy = '1'; b.classList.add('busy'); b.innerHTML = 'Connecting…'; }
+    note(''); try { await fn(); } catch (e) { note(friendly(e)); }
+    if (b && b.isConnected) { delete b.dataset.busy; b.classList.remove('busy'); b.innerHTML = was; }
+  };
   $('#olClose').onclick = hideModal;
   // host picks the rules up front (Matt, 6 Dec): their own, or the standard game. Remembered for next time.
   const ruleOpts = () => (store.settings.hostRules === 'standard' ? JSON.parse(JSON.stringify(Meta.STANDARD)) : Table.optsFromSettings(store.settings));

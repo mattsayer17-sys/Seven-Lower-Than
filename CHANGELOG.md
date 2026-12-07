@@ -3,6 +3,7 @@
 Newest first. One line per change. Every session adds its lines here in the same commit as the work.
 
 ## 2026-12-07
+- 7 Dec: Make a table and Join show Connecting… and ignore repeat taps (13 taps in the app made 13 tables). The check page can now be framed by the iPhone app (frame-ancestors * does not cover app addresses, so it was blocked and every app sign-in waited the full 20 seconds).
 - 7 Dec: iPhone app: the Turnstile check hung in the app (Make a table did nothing in TestFlight build 5). The app now runs the check in a small frame of playshiphead.com/ts, and any check that gets no answer in 20 seconds lets sign-in carry on without it.
 - 7 Dec: Turnstile bot check turned on in the app (invisible for most players, only when an online account is first made). If the check fails, sign-in carries on without it, so it can never block play before Supabase captcha is switched on.
 - 7 Dec: #31 merged. Save your progress and the new Profile icon are live.
