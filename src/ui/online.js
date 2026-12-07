@@ -71,16 +71,39 @@ const botPause = ev => {
 let transport = null;
 
 // An invisible Cloudflare Turnstile check, only when a new online account is made. Loaded on first use, never for solo play.
+// On the website it runs in the page. In the iPhone app the page address is the app's own (not a web address Turnstile
+// accepts), so the check runs in a small frame of playshiphead.com/ts and posts the token back (7 Dec: build 5 hung here).
+// Either way it gives up after 20 s with no answer, and sign-in then carries on without it (see net.js).
+const TS_WAIT = 20000;
 function turnstileToken() {
+  const web = /^https?:$/.test(location.protocol) && !/^(capacitor|ionic)$/i.test(location.hostname);
   return new Promise((resolve, reject) => {
+    let done = false, box = null;
+    const finish = (ok, v) => { if (done) return; done = true; clearTimeout(timer); window.removeEventListener('message', onMsg); if (box) box.remove(); ok ? resolve(v) : reject(new Error('Could not sign in')); };
+    const timer = setTimeout(() => finish(false), TS_WAIT);
+    const onMsg = e => {
+      if (e.origin !== 'https://playshiphead.com' || !e.data || !e.data.shTurnstile) return;
+      if (e.data.shTurnstile === 'ok') finish(true, e.data.token);
+      else if (e.data.shTurnstile === 'show') { if (box) box.style.cssText += ';width:310px;height:72px'; }
+      else finish(false);
+    };
+    if (!web) {
+      window.addEventListener('message', onMsg);
+      box = document.createElement('iframe');
+      box.src = 'https://playshiphead.com/ts';
+      box.title = 'Security check';
+      box.style.cssText = 'position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:99;border:0;width:1px;height:1px;background:transparent';
+      document.body.appendChild(box);
+      return;
+    }
     const go = () => {
-      const box = document.createElement('div');
+      box = document.createElement('div');
       box.style.cssText = 'position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:99';
       document.body.appendChild(box);
       window.turnstile.render(box, {
         sitekey: CFG.turnstile, appearance: 'interaction-only',
-        callback: t => { box.remove(); resolve(t); },
-        'error-callback': () => { box.remove(); reject(new Error('Could not sign in')); },
+        callback: t => finish(true, t),
+        'error-callback': () => finish(false),
       });
     };
     if (window.turnstile) return go();
@@ -88,7 +111,7 @@ function turnstileToken() {
     s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
     s.async = true;
     s.onload = go;
-    s.onerror = () => reject(new Error('Could not sign in'));
+    s.onerror = () => finish(false);
     document.head.appendChild(s);
   });
 }
