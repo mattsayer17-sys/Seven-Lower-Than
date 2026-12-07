@@ -2,6 +2,9 @@
 
 Newest first. One line per change. Every session adds its lines here in the same commit as the work.
 
+## 2026-12-07
+- 7 Dec: #31 merged. Save your progress and the new Profile icon are live.
+
 ## 2026-12-06
 - 7 Dec: Profile button is now a person icon at the far right of the top bar (it showed your avatar, which read as a random heart).
 - 6 Dec: Email sender set up (Resend on playshiphead.com, Supabase SMTP, code-style sign-in emails). Save your progress switched on.
