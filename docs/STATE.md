@@ -121,3 +121,7 @@ Contact address on the policy pages is hello@playshiphead.com (tools/legal-pages
 - .gitignore ignores *.png except public/ and brand/.
 - Don't call a remote's poll synchronously inside makeRemote. sheets.js renames the first h2 id. Reduced-motion @media blocks are single lines. names.js must stay ASCII (the server bundle must be ASCII). Cards are positioned with the translate/rotate/scale CSS properties, so card animations must use transform.
 - GitHub from Claude sessions: REST only (`gh api`), GraphQL is blocked.
+
+
+## Turnstile (7 Dec morning, branch turnstile)
+Site key set in src/online-config.js. net.js now signs in without a token if the Turnstile check errors, so the client is safe to ship while Supabase captcha is still off. Local check on localhost: script loads; headless Chrome gets the interactive "Verify you are human" box (expected for a bot browser). Still to do: Matt tests Online in the TestFlight build from this branch (capacitor://localhost); then Matt pastes the secret into Supabase Auth > Attack Protection > Captcha (Turnstile). Merge only when Matt says.
