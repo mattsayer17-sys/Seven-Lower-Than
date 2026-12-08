@@ -3,6 +3,8 @@
 Newest first. One line per change. Every session adds its lines here in the same commit as the work.
 
 ## 2026-12-08
+- Privacy answers published and public TestFlight link created (testflight.apple.com/join/6rm7fxVX).
+- App Store Connect filled in: listing text, keywords, URLs, 6 screenshots (1206x2622 copies in store/screenshots/6.3), subtitle, Games > Card and Board, content rights, age rating (4+), price free, 174 countries (China mainland left out: it needs a security assessment and AIGC filing), privacy answers, review notes and contact, build 8 attached; build 8 added to the Friends TestFlight group.
 - Big hands lay out in up to three rows so every card keeps a thumb-sized tap target (checked at 320, 375 and 390 wide, 14 to 24 cards).
 - Daily deal: one counted go a day, replays are practice, Daily #N, cards picked up on the result, streak forgives one missed day a week, share uses the phone's share sheet, countdown to the next deal.
 - Daily start hides the house-rules card; text links are gold and underlined; Faster game label.
