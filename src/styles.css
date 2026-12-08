@@ -470,3 +470,9 @@ header .hbtn::after,header #bProf::after{content:"";position:absolute;inset:-7px
 .savenudge .linkbtn{color:#b9b5a8;font-size:12px;text-decoration:underline}
 .optin{display:flex;gap:10px;align-items:flex-start;margin:10px 0;font-size:13px;color:#d8d2c2;text-align:left}
 .optin input{margin-top:2px;width:18px;height:18px;flex:none;accent-color:#c9a56a}
+
+/* ads (iPhone app only): one quiet line on the solo end screen, and the Ads rows in Profile */
+.adline{margin:10px 0 0;font-size:13px;text-align:center;color:#b9b5a8}
+.adline .linkbtn{font-size:13px}
+.adnote{color:#b9b5a8}
+.adbtns{margin-top:8px}
