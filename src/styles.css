@@ -476,3 +476,14 @@ header .hbtn::after,header #bProf::after{content:"";position:absolute;inset:-7px
 .adline .linkbtn{font-size:13px}
 .adnote{color:#b9b5a8}
 .adbtns{margin-top:8px}
+
+/* after-game question and Send feedback (8 Dec) */
+.fbask{margin:12px 0 2px;text-align:center}
+.fbq{margin:0 0 6px;font-size:14px;color:#d8d3c4}
+.fbfaces{display:flex;justify-content:center;gap:8px}
+.fbface{font-size:26px;line-height:1;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:6px 8px;min-width:44px;min-height:44px;cursor:pointer}
+.fbface.on{background:rgba(227,197,142,.25);border-color:var(--gold,#e3c58e)}
+.fbmore{display:flex;gap:8px;margin-top:8px;align-items:flex-start}
+.fbmore textarea{flex:1;font:inherit;font-size:14px;border-radius:10px;padding:8px;background:rgba(0,0,0,.25);color:inherit;border:1px solid rgba(255,255,255,.15)}
+.fbthanks{color:var(--gold,#e3c58e);font-size:14px}
+#fbBody,#fbEmail{width:100%;box-sizing:border-box;font:inherit;font-size:15px;border-radius:10px;padding:10px;background:rgba(0,0,0,.25);color:inherit;border:1px solid rgba(255,255,255,.15);margin:6px 0}
