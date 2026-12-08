@@ -20,7 +20,8 @@ const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catc
 
 let ready = null, consentOk = false, privacyReq = false, loaded = { i: false, r: false }, product = null;
 const AD = () => plug('AdMob'), IAP = () => plug('NativePurchases');
-export const adsOn = () => CFG.enabled && native() && !!AD() && !st.free;
+const enabled = () => CFG.enabled || window.__MS_ADS === true; // __MS_ADS: test hook only
+export const adsOn = () => enabled() && native() && !!AD() && !st.free;
 export const adFree = () => st.free;
 const timeout = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
 
@@ -140,7 +141,7 @@ export async function restore() {
 
 // Profile rows: Remove ads / Restore, and Privacy choices where the consent law gives players the right to change them.
 export function profileHTML() {
-  if (!CFG.enabled || !native() || !IAP()) return '';
+  if (!enabled() || !native() || !IAP()) return '';
   const rows = st.free
     ? '<p class="note">Ads removed. Thank you for supporting Shiphead.</p>'
     : '<div class="btns adbtns"><button class="btn" id="adBuyP">Remove ads' + (product ? ' · ' + product.priceString : '') + '</button><button class="btn" id="adRestore">Restore purchase</button></div>';
