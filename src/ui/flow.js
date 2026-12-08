@@ -74,7 +74,7 @@ function newGame(o) {
     keys: lv.map(k => 'cpu-' + k),
     online: !!o.remote
   };
-  if (o.daily) markDailyTry(o.daily);
+  if (o.daily) { markDailyTry(o.daily); hideWelcome(); hideTableRules(); } // the daily has fixed rules, so no house-rule card
   chatSync();
   if (!o.remote) applySkill();
   if (o.daily || o.tour) store.game.players.slice(1).forEach(p => {
