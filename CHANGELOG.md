@@ -3,6 +3,8 @@
 Newest first. One line per change. Every session adds its lines here in the same commit as the work.
 
 ## 2026-12-08
+- Ads and Remove ads built for the iPhone app (branch ads, not live): breaks only between solo games after Play again, a clean start of 4 games, at most one break every 3 games and 4 minutes apart, never in friends games or the Daily, an optional video for an hour with no breaks, Remove ads as a one-off purchase with Restore in Profile, Google consent then Apple's tracking question, ads capped at a family rating. Uses Google test ads until the AdMob account exists.
+- EU trader status declared: not a trader (free app, no ads yet), so no address is shown.
 - Privacy answers published and public TestFlight link created (testflight.apple.com/join/6rm7fxVX).
 - App Store Connect filled in: listing text, keywords, URLs, 6 screenshots (1206x2622 copies in store/screenshots/6.3), subtitle, Games > Card and Board, content rights, age rating (4+), price free, 174 countries (China mainland left out: it needs a security assessment and AIGC filing), privacy answers, review notes and contact, build 8 attached; build 8 added to the Friends TestFlight group.
 - Big hands lay out in up to three rows so every card keeps a thumb-sized tap target (checked at 320, 375 and 390 wide, 14 to 24 cards).
