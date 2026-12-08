@@ -318,9 +318,10 @@ function recordGame(g, meIdx, youMouse) {
     }
   });
   const lo = g.players[g.loser];
-  if (g.meta.daily && !p.daily[g.meta.daily]) p.daily[g.meta.daily] = {
+  if (g.meta.daily && g.meta.counted && !p.daily[g.meta.daily]) p.daily[g.meta.daily] = {
     res: meIdx === 0 ? 'win' : youMouse ? 'mouse' : 'safe',
     turns: g.turns,
+    picked: g.meta.picked || 0,
     left: lo ? lo.hand.length + lo.up.length + lo.down.length : 0
   };
   p.ws = meIdx === 0 ? (p.ws || 0) + 1 : 0;
