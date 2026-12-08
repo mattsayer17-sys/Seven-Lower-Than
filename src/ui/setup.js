@@ -6,7 +6,7 @@ import { BACKS, FELTS, applyBack, applyCB, applyFelt, applySkill, save, store } 
 import { render } from './render.js';
 import { newGame } from './flow.js';
 import { prof, unlock } from './profile.js';
-import { copyText, dayKey, shareText, topPanel } from './daily.js';
+import { copyText, dayKey, shareResult, shareText, topPanel } from './daily.js';
 import { showOnline } from './online.js';
 import { showTable } from './vote.js';
 import { startDemo } from './tour.js';
@@ -413,7 +413,7 @@ function showSetup(tab) {
     });
   };
   const ds = $('#dShare');
-  if (ds) ds.onclick = () => copyText(shareText(dayKey(), prof().daily[dayKey()]), ds);
+  if (ds) ds.onclick = () => shareResult(shareText(dayKey(), prof().daily[dayKey()]), ds);
   $('#tourBtn').onclick = startDemo;
   $('#primerBtn').onclick = showPrimer;
   $('#voteBtn').onclick = showTable;

@@ -6,7 +6,7 @@ import { allCards, buildCard } from './cards.js';
 import { hint, render, setMsg } from './render.js';
 import { shake } from './input.js';
 import { trackEvent } from './profile.js';
-import { hashSeed } from './daily.js';
+import { dailyTried, hashSeed, markDailyTry } from './daily.js';
 import { burnAway, fxForEvent, fxOn } from './fx.js';
 import { rigTour } from './tour.js';
 import { chatReset, chatSync, reactTo } from './chat.js';
@@ -68,9 +68,13 @@ function newGame(o) {
   store.game.meta = {
     tour: !!o.tour,
     daily: o.daily || null,
+    // only the first go at today's deal counts; any replay is practice (8 Dec, agreed 6 Dec)
+    counted: !!o.daily && !dailyTried(o.daily),
+    picked: 0,
     keys: lv.map(k => 'cpu-' + k),
     online: !!o.remote
   };
+  if (o.daily) markDailyTry(o.daily);
   chatSync();
   if (!o.remote) applySkill();
   if (o.daily || o.tour) store.game.players.slice(1).forEach(p => {
@@ -252,6 +256,11 @@ function afterAction(r) {
   (store.ui.log = store.ui.log || []).push(_t);
   if (store.ui.log.length > 12) store.ui.log.shift();
   const pickedByMe = ev.forced && ev.forced.pi === 0 || ev.type === 'pickup' && mine || ev.type === 'blind' && !ev.success && mine;
+  // the daily deal ranks on cards you picked up, so count them
+  if (store.game && store.game.meta && store.game.meta.daily) {
+    const took = ev.forced && ev.forced.pi === 0 ? ev.forced.count : mine && ev.type === 'pickup' ? ev.count : mine && ev.type === 'blind' && !ev.success ? ev.picked : mine && ev.type === 'follow' && !ev.matched && !ev.done ? 1 : 0;
+    store.game.meta.picked = (store.game.meta.picked || 0) + (took || 0);
+  }
   if (ev.burned) SFX.burn(ev);else if (ev.forced || ev.type === 'pickup' || ev.type === 'blind' && !ev.success || ev.type === 'follow' && !ev.matched && !ev.done) SFX.pick(pickedByMe || ev.type === 'follow' && mine);else if (!(ev.type === 'follow' && ev.done)) SFX.play(mine);
   if (ev.skipped != null) setTimeout(SFX.skip, 150);
   if (isSting(ev)) setTimeout(SFX.lock, 120);
