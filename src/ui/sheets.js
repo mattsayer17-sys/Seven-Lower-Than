@@ -11,6 +11,7 @@ import { dailyBlock, wireShare } from './daily.js';
 import { showSetup } from './setup.js';
 import { showOnline, wireRematch } from './online.js';
 import { showWelcome } from './welcome.js';
+import { beforeNextDeal, endLineHTML, gameEnded, wireEndLine } from './ads.js';
 
 // ---------- sheets ----------
 // A sheet may set m.onchange / m.onclick. They are cleared whenever a sheet opens or closes,
@@ -83,6 +84,7 @@ function showOver() {
     meIdx = g.finished.indexOf(0),
     youMouse = g.loser === 0;
   recordGame(g, meIdx, youMouse);
+  gameEnded(g);
   (youMouse ? SFX.lose : SFX.win)();
   const head = youMouse ? "You hit Rock Bottom" : meIdx === 0 ? "You're out first!" : "You're safe";
   let sub = youMouse ? 'Last one holding cards. Shuffle up and get revenge.' : meIdx === 0 ? 'Every card gone before anyone else. ' + g.players[g.loser].name + ' hits Rock Bottom.' : g.players[g.loser].name + ' hits Rock Bottom this round.';
@@ -95,10 +97,12 @@ function showOver() {
     const nm = c => c.rank + (SUIT[c.suit] || '');
     const left = g.online ? [] : g.players.map((p, i) => ({ p, i, cards: p.hand.concat(p.up, p.down) })).filter(x => x.i > 0 && x.cards.length);
     const hands = left.length ? '<details class="fold hands"><summary>Show hands</summary>' + left.map(x => '<div class="row"><span><b>' + esc(x.p.name) + '</b><small>' + x.cards.map(nm).join('  ') + '</small></span></div>').join('') + '</details>' : '';
-    showModal('<h2>' + head + '</h2><p>' + sub + '</p>' + rows + hands + rivalryHTML(g) + dh + saveNudgeHTML(prof()) + '<div class="btns"><button class="btn" id="setup">Setup</button><button class="btn primary" id="again">' + (g.online ? 'Back to online' : g.meta && g.meta.daily ? 'New game' : 'Play again') + '</button></div>');
-    $('#again').onclick = g.online ? showOnline : () => newGame();
+    showModal('<h2>' + head + '</h2><p>' + sub + '</p>' + rows + hands + rivalryHTML(g) + dh + saveNudgeHTML(prof()) + endLineHTML(g) + '<div class="btns"><button class="btn" id="setup">Setup</button><button class="btn primary" id="again">' + (g.online ? 'Back to online' : g.meta && g.meta.daily ? 'New game' : 'Play again') + '</button></div>');
+    // an ad break, when one is due, comes here: after the tap on Play again and before the deal, so it never meets a card tap
+    $('#again').onclick = g.online ? showOnline : async ev => { const b = ev.currentTarget; if (b.dataset.busy) return; b.dataset.busy = '1'; await beforeNextDeal(); newGame(); };
     $('#setup').onclick = showSetup;
     wireSaveNudge(hideModal);
+    wireEndLine(() => { const el = $('#modal .adline'); if (el) el.outerHTML = endLineHTML(g) || ''; wireEndLine(); });
     if (g.online) wireRematch();
     // the device counted this game already; the server's tally replaces it, so both phones agree
     if (g.online && g.seats) syncRivals(g.seats.slice(1), () => {
