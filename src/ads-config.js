@@ -4,7 +4,7 @@
 // Swap in the real ids from AdMob (Apps > Shiphead > Ad units) before the App Store build, and set testing: false.
 // The app id also goes into ios/App/App/Info.plist (GADApplicationIdentifier).
 module.exports = {
-  enabled: true,
+  enabled: false, // OFF in main until 1.1: turn on with the real AdMob ids. 1.0 builds from main must show no ads.
   testing: true,
   appId: 'ca-app-pub-3940256099942544~1458002511',
   interstitial: 'ca-app-pub-3940256099942544/4411468910',

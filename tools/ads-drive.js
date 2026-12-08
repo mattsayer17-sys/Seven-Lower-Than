@@ -14,6 +14,7 @@ const assert = require('node:assert/strict');
   page.on('pageerror', e => errors.push(e.message));
   await page.evaluateOnNewDocument(() => {
     window.__MS_FAST = true;
+    window.__MS_ADS = true;
     localStorage.clear();
     const log = window.__adlog = [];
     const ok = v => (...a) => { log.push(v); return Promise.resolve(typeof v === 'function' ? v(...a) : undefined); };

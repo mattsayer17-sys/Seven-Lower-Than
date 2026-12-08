@@ -138,8 +138,8 @@ Site key set in src/online-config.js. net.js now signs in without a token if the
 
 8 Dec 16:33: Matt published the privacy answers and created the public TestFlight link: https://testflight.apple.com/join/6rm7fxVX (Friends group). Left: Matt tests build 8, then Add for Review / Submit. EU trader status: the Apple account is individual, so declare non-trader for the free, ad-free 1.0 (trader details would publish Matt's home address); revisit when ads or purchases arrive, ideally after moving to the Sayer Studios Ltd account. Ads plan (decided in chat, not built): AdMob, rewarded first, an interstitial every 2 to 3 solo games on the end screen only, never in friends games or the daily, plus a Remove ads purchase; build during 1.0 review, ship in 1.1.
 
-## Ads and Remove ads (branch `ads`, PR open, NOT for 1.0)
-8 Dec: built on branch ads for version 1.1. Do not merge until 1.0 is approved by Apple (main must stay = the 1.0 build in review).
+## Ads and Remove ads (merged 8 Dec, switched OFF)
+8 Dec: merged on Matt's say-so with src/ads-config.js enabled:false, so builds from main show no ads and no Remove ads. For 1.1: real AdMob ids, testing:false, enabled:true.
 - src/ads-config.js holds the ids and the whole pacing policy. It uses Google's public TEST ids now; swap in the real AdMob app id and unit ids (also GADApplicationIdentifier in ios/App/App/Info.plist) and set testing:false before the App Store build.
 - src/ui/ads.js: breaks only on the solo end screen after Play again (before the deal, so card taps are never blocked), clean start 4 games, then max one break every 3 solo games and 4 min apart, never online or Daily; rewarded video = 1 hour with no breaks; Remove ads non-consumable com.playshiphead.app.removeads (£2.99) via @capgo/native-purchases, Restore in Profile; Google UMP consent, then Apple ATT, then SDK init, only when the first break is due; maxAdContentRating General. Website: nothing.
 - Plugins: @capacitor-community/admob 8.5.1, @capgo/native-purchases 8.11.2 (both SPM). tools/ads-drive.js checks the policy with stand-in plugins (in verify).
