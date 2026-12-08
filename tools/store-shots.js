@@ -16,7 +16,7 @@ const SHOTS = [
   { k: 'deal', head: 'Your house rules', sub: 'Every group plays its own way. Set the rules, deal and go', prep: async p => { await p.evaluate(() => window.__ms.welcome()); await sleep(900); } },
   { k: 'pair', head: 'Pairs lift together', sub: 'Pick a card and its matches rise. One tap plays them all', scene: 1, tap: 'Q', wait: 700 },
   { k: 'burn', head: 'Ten burns the pile', sub: 'Fireball, crackle, ash. Never gets old', scene: 3, tap: '10', play: true, wait: 900 },
-  { k: 'sting', head: 'Get stung', sub: 'Stingers, skips, invisible cards and more, all switchable', scene: 2, tap: '3', play: true, wait: 650 },
+  { k: 'rules', head: 'Your rules, your table', sub: 'Stingers, skips, invisible cards and more. Switch them on or off', prep: async p => { await p.evaluate(() => { document.querySelector('#bNew').click(); }); await sleep(500); await p.evaluate(() => { const t = document.querySelector('#tabRules'); if (t) t.click(); }); await sleep(600); } },
   { k: 'flip', head: 'The final flip', sub: 'Last card, face down. Heartbeat. Turn it over', scene: 5, tapDown: true, wait: 3900 },
   { k: 'friends', head: 'Play friends online', sub: 'Send a link, they sit straight down. No sign-up', prep: async p => { await p.evaluate(() => { document.querySelector('#bNew').click(); }); await sleep(500); await p.evaluate(() => { const b = document.querySelector('#mode button[data-m="online"]'); if (b) b.click(); }); await sleep(600); } }
 ];
@@ -58,10 +58,10 @@ async function frame(browser, raw, shot, n) {
   const img = 'data:image/png;base64,' + fs.readFileSync(raw).toString('base64');
   await page.setContent(`<!doctype html><html><head><style>
     html,body{margin:0;width:1320px;height:2868px;overflow:hidden}
-    body{background:radial-gradient(120% 70% at 50% 0%,#1f5a3d 0%,#0f2e20 55%,#0a1f16 100%);font-family:"Bodoni Moda","Didot","Georgia",serif;color:#f4ecd8;display:flex;flex-direction:column;align-items:center}
-    h1{margin:150px 80px 0;font-size:118px;line-height:1.02;font-weight:900;text-align:center;letter-spacing:-1px}
-    p{margin:34px 110px 0;font:500 50px/1.3 "Inter Tight","Helvetica Neue",Arial,sans-serif;color:#d9cfb6;text-align:center}
-    .dev{margin-top:96px;width:1060px;height:2304px;border-radius:120px;border:14px solid #0b0b0c;box-shadow:0 0 0 4px #c9a557,0 40px 120px rgba(0,0,0,.55);overflow:hidden;background:#000}
+    body{background:radial-gradient(120% 70% at 50% 0%,#1d3166 0%,#13224a 45%,#0b1530 100%);font-family:"Inter Display","Inter Tight","Inter","Helvetica Neue",Arial,sans-serif;color:#f3ecdc;display:flex;flex-direction:column;align-items:center}
+    h1{margin:150px 80px 0;font-size:112px;line-height:1.02;font-weight:800;text-align:center;letter-spacing:-2px;color:#e3c58e}
+    p{margin:34px 110px 0;font:500 50px/1.3 "Inter","Helvetica Neue",Arial,sans-serif;color:#f3ecdc;opacity:.86;text-align:center}
+    .dev{margin-top:96px;width:1060px;height:2304px;border-radius:120px;border:14px solid #0b0b0c;box-shadow:0 0 0 4px #c9a56a,0 40px 120px rgba(0,0,0,.55);overflow:hidden;background:#000}
     .dev img{width:100%;height:100%;object-fit:cover;object-position:top}
   </style></head><body><h1>${shot.head}</h1><p>${shot.sub}</p><div class="dev"><img src="${img}"></div></body></html>`);
   await sleep(300);

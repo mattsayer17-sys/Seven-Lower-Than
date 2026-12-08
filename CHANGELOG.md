@@ -3,6 +3,10 @@
 Newest first. One line per change. Every session adds its lines here in the same commit as the work.
 
 ## 2026-12-08
+- Big hands lay out in up to three rows so every card keeps a thumb-sized tap target (checked at 320, 375 and 390 wide, 14 to 24 cards).
+- Daily deal: one counted go a day, replays are practice, Daily #N, cards picked up on the result, streak forgives one missed day a week, share uses the phone's share sheet, countdown to the next deal.
+- Daily start hides the house-rules card; text links are gold and underlined; Faster game label.
+- App Store screenshots redone in the navy and gold brand; the stinger shot replaced by the house-rules screen.
 - 8 Dec: Turnstile captcha switched on in Supabase. Build 7 passed on Matt's iPhone (Connecting… about 1 s); sign-ups without the check are now refused.
 
 ## 2026-12-07

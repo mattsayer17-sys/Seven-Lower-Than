@@ -185,11 +185,12 @@ function computeLayout() {
     // a big hand on a small phone: when each card would show less than a thumb's width (about 44pt), lay it out in two
     // rows, the back row raised so its corners stay visible and tappable (launch review, 6 Dec: a 16-card hand at 375 wide
     // showed 33pt per card and taps landed on the neighbour)
+    // A very big hand (a 24-card pick-up) takes a third row, so every card keeps its thumb-sized strip (8 Dec).
     if (isMe && split && n > 1 && maxSpread / (n - 1) < 44) {
-      const back = Math.ceil(n / 2);
-      store.ui.handRaise = store.ch * .46; // your name plate and the chat button move up with the back row
-      fan(cards.slice(0, back), cx, cy - store.ch * .46, scale, down, isMe, maxW, zBase, false);
-      fan(cards.slice(back), cx, cy, scale, down, isMe, maxW, zBase + 100, false);
+      const perRow = Math.max(2, Math.floor(maxSpread / 44) + 1);
+      const rows = Math.min(3, Math.ceil(n / perRow)), each = Math.ceil(n / rows), lift = Math.max(store.ch * .46, 46);
+      store.ui.handRaise = lift * (rows - 1); // your name plate and the chat button move up with the back rows
+      for (let r = 0; r < rows; r++) fan(cards.slice(r * each, (r + 1) * each), cx, cy - lift * (rows - 1 - r), scale, down, isMe, maxW, zBase + r * 100, false);
       return;
     }
     const step = n > 1 ? Math.min(isMe ? store.cw * .78 : store.cw * .3 * scale, maxSpread / (n - 1)) : 0;
