@@ -18,10 +18,10 @@ Everything App Store Connect asks for, ready to paste. Screenshots: `store/scree
 - **Privacy policy URL:** https://playshiphead.com/privacy
 
 ## Promotional text (170 max, can change any time without review)
-Play the shed card game the way your group plays it. Pick your house rules, deal, and send friends a link. They sit straight down, no sign-up.
+Sh*thead, also known as Shed, played your way. Pick your house rules, deal, and send friends a link. They sit straight down, no sign-up.
 
 ## Description
-Shiphead is the card game everyone knows by a different name: shed, palace, karma. And every group plays it differently. So Shiphead lets you set the rules.
+Shiphead is Sh*thead, also known as Shed: the card game everyone knows by one name or the other (some tables say palace or karma). And every group plays it differently. So Shiphead lets you set the rules.
 
 Play the same or higher. Get rid of every card. The last one holding cards hits Rock Bottom.
 
