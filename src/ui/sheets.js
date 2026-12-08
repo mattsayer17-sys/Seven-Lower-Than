@@ -89,13 +89,13 @@ function showOver() {
   if (g.stalemate) sub = 'This one ran long, so the most cards left decided it. ' + sub;
   const rows = g.finished.map((id, i) => '<div class="place' + (id === 0 ? ' me' : '') + '"><span>' + (i === g.finished.length - 1 ? 'Last' : ordinal(i + 1)) + '</span><b>' + g.players[id].name + '</b></div>').join('');
   later(() => {
-    const dh = g.meta && g.meta.daily ? dailyBlock(g.meta.daily) : '';
+    const dh = g.meta && g.meta.daily ? dailyBlock(g.meta.daily, g.meta.counted) : '';
     // fairness, after a solo game: see the cards the computer players were holding (decision 6 Dec)
     const SUIT = { S: '♠', H: '♥', D: '♦', C: '♣' };
     const nm = c => c.rank + (SUIT[c.suit] || '');
     const left = g.online ? [] : g.players.map((p, i) => ({ p, i, cards: p.hand.concat(p.up, p.down) })).filter(x => x.i > 0 && x.cards.length);
     const hands = left.length ? '<details class="fold hands"><summary>Show hands</summary>' + left.map(x => '<div class="row"><span><b>' + esc(x.p.name) + '</b><small>' + x.cards.map(nm).join('  ') + '</small></span></div>').join('') + '</details>' : '';
-    showModal('<h2>' + head + '</h2><p>' + sub + '</p>' + rows + hands + rivalryHTML(g) + dh + saveNudgeHTML(prof()) + '<div class="btns"><button class="btn" id="setup">Setup</button><button class="btn primary" id="again">' + (g.online ? 'Back to online' : 'Play again') + '</button></div>');
+    showModal('<h2>' + head + '</h2><p>' + sub + '</p>' + rows + hands + rivalryHTML(g) + dh + saveNudgeHTML(prof()) + '<div class="btns"><button class="btn" id="setup">Setup</button><button class="btn primary" id="again">' + (g.online ? 'Back to online' : g.meta && g.meta.daily ? 'New game' : 'Play again') + '</button></div>');
     $('#again').onclick = g.online ? showOnline : () => newGame();
     $('#setup').onclick = showSetup;
     wireSaveNudge(hideModal);
