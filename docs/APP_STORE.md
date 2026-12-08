@@ -11,7 +11,7 @@ Everything App Store Connect asks for, ready to paste. Screenshots: `store/scree
 - **SKU:** SHIPHEAD-IOS-1
 - **Primary category:** Games, subcategory Card. **Secondary:** Games, Board
 - **Content rights:** no third-party content
-- **Copyright:** 2026 Matthew Sayer (switch to Sayer Studios Ltd when the account moves to the company)
+- **Copyright:** 2026 Sayer Studios Ltd
 - **Price:** Free. **Availability:** 174 countries, China mainland left out (it needs a security assessment and an AIGC filing)
 - **Support URL:** https://playshiphead.com/support
 - **Marketing URL:** https://playshiphead.com

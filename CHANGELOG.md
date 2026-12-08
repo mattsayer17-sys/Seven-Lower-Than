@@ -3,6 +3,9 @@
 Newest first. One line per change. Every session adds its lines here in the same commit as the work.
 
 ## 2026-12-08
+- Privacy and terms pages now name Sayer Studios Ltd (company 17621154) instead of Matt personally. App Store copyright set to Sayer Studios Ltd.
+- Ads merged but switched off (ads-config enabled:false) so builds from main show no ads until 1.1.
+- Tester post live on the Apple Developer Forums (awaiting moderation); BetaList submission created, waiting for Matt to claim and pick a plan.
 - Ads and Remove ads built for the iPhone app (branch ads, not live): breaks only between solo games after Play again, a clean start of 4 games, at most one break every 3 games and 4 minutes apart, never in friends games or the Daily, an optional video for an hour with no breaks, Remove ads as a one-off purchase with Restore in Profile, Google consent then Apple's tracking question, ads capped at a family rating. Uses Google test ads until the AdMob account exists.
 - EU trader status declared: not a trader (free app, no ads yet), so no address is shown.
 - Privacy answers published and public TestFlight link created (testflight.apple.com/join/6rm7fxVX).
