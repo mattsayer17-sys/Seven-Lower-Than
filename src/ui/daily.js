@@ -1,3 +1,4 @@
+import { trackShare } from './feedback.js';
 import { $ } from './dom.js';
 import { prof } from './profile.js';
 
@@ -90,6 +91,7 @@ function dailyBlock(day, counted) {
 
 // The phone's own share sheet where there is one (WhatsApp, Messages), otherwise copy to the clipboard
 function shareResult(t, btn) {
+  trackShare('daily');
   if (navigator.share) { navigator.share({ text: t }).catch(e => { if (!e || e.name !== 'AbortError') copyText(t, btn); }); return; }
   copyText(t, btn);
 }

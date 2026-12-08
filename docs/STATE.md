@@ -145,3 +145,8 @@ Site key set in src/online-config.js. net.js now signs in without a token if the
 - Plugins: @capacitor-community/admob 8.5.1, @capgo/native-purchases 8.11.2 (both SPM). tools/ads-drive.js checks the policy with stand-in plugins (in verify).
 - Still needed: AdMob account (see decision below), its blocking controls (sensitive categories off, General rating), app-ads.txt on playshiphead.com with the publisher id, the IAP product in App Store Connect, Paid Apps Agreement (Matt), App Privacy answers updated for ads (identifiers, usage data, tracking) before 1.1 is submitted, then trader status switches to trader.
 - Decision pending (Matt): AdMob under his existing individual AdSense publisher (pub-4388417593156379, old Balham address) or a new business Google account for Sayer Studios Ltd once Companies House confirms. Recommended: business account, plus a registered office service address and D-U-N-S so App Store shows Sayer Studios Ltd.
+
+## Tester feedback and play counts (8 Dec, branch feedback)
+- src/ui/feedback.js: anonymous id per device; events open/start/end/quit/share/feedback_prompt to shed_events; ratings and text to shed_feedback (source after_game or button). Insert-only tables (server/sql/2026-12-08-feedback.sql, applied to production 8 Dec). Nothing is sent from file:// (tests).
+- Read them with SQL in the Supabase dashboard (exclude anon like 'test-claude%', two test rows from setup). Useful: daily players (distinct anon on open), games finished per player, quit rate (quit / start), average rating, latest comments.
+- App Store Connect App Privacy needs "Usage Data: Product Interaction (analytics, not linked, no tracking)" and "Other User Content (feedback)" added before 1.0 is submitted with this build; Matt publishes.
