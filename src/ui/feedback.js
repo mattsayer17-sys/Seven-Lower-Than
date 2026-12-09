@@ -133,3 +133,4 @@ export function wireButton(showModal, back) {
 }
 
 export const __fbState = () => st;
+export const anonId = () => st.anon;

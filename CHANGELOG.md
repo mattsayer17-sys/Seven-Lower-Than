@@ -3,6 +3,9 @@
 Newest first. One line per change. Every session adds its lines here in the same commit as the work.
 
 ## 2026-12-09
+- Daily Deal overhaul: its own tile on the opening card and setup, a header button with a dot, an intro with the locked rules, a title card, a turn counter, and a Wordle-style result with your global rank, a histogram and today's top 10.
+- Global Daily Deal leaderboard on the server (shed_daily, shed_daily_board).
+- Opponent card counts read "3 cards", not a bare 3 next to the name.
 - The Daily is now at the top of the opening card (Play, or Share once played). Matt could not find it.
 - Rock Bottom renamed everywhere players see it: the loser is now "the Shiphead" (decided 6 Dec, missed in the build).
 
