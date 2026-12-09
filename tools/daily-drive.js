@@ -77,10 +77,12 @@ const assert = require('node:assert/strict');
   const txt = await ev(() => new Promise(res => {
     navigator.share = o => { res(o.text); return Promise.resolve(); };
     document.querySelector('#bNew').click();
-    setTimeout(() => document.querySelector('#dShare').click(), 300);
+    const tap = (sel, n) => { const el = document.querySelector(sel); if (el) el.click(); else if (n > 0) setTimeout(() => tap(sel, n - 1), 100); };
+    setTimeout(() => tap('#dPlay', 20), 300);
+    setTimeout(() => tap('#dShare2', 40), 700);
   }));
-  assert.match(txt, /^Shiphead Daily Deal #\d+\n/);
-  assert.match(txt, /Streak 5/, 'today, 1, 2, (3 missed, forgiven), 4, 5 = 5 days: ' + txt);
+  assert.match(txt, /^Shiphead Daily Deal #\d+ /);
+  assert.match(txt, /5 day streak/, 'today, 1, 2, (3 missed, forgiven), 4, 5 = 5 days: ' + txt);
   assert.match(txt, /playshiphead\.com$/);
   console.log('ok  share text:\n' + txt.replace(/^/gm, '      '));
   assert.deepEqual(errors, []);
