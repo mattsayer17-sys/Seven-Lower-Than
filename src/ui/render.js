@@ -321,7 +321,13 @@ function render() {
   // labels
   const lm = $('#lblMe');
   lm.style.left = '12px';
-  lm.style.top = L.meHandCy - store.ch * .5 - 18 - (store.ui.handRaise || 0) + 'px';
+  // a wide hand can run under the name plate (7 cards at 390pt): when the leftmost card reaches the plate, the plate
+  // lifts above the row so no card hides it (Matt, 9 Dec)
+  const mineP = me.hand.concat(me.up).map(c => pos[c.id]).filter(Boolean);
+  const plateRight = 12 + (lm.offsetWidth || 96) + 6;
+  const leftEdge = mineP.length ? Math.min(...mineP.map(q => q.cx - store.cw * q.s / 2)) : Infinity;
+  const plateLift = leftEdge < plateRight ? store.ch * .5 + 6 : 0;
+  lm.style.top = L.meHandCy - store.ch * .5 - 18 - (store.ui.handRaise || 0) - plateLift + 'px';
   // the chat / react button sits level with your name plate, on the right, clear of your hand
   const cb = $('#chatBtn');
   if (cb) {
