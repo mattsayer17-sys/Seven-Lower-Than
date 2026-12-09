@@ -18,6 +18,7 @@ import { tableForTest } from './vote.js';
 import Online from '../online.js';
 import { initNative, onPushOpen } from './native.js';
 import { initAds } from './ads.js';
+import { trackOpen } from './feedback.js';
 import { initShowcase } from './showcase.js';
 
 
@@ -79,6 +80,7 @@ initShowcase();
 // the iPhone app: invite links and notification taps open the table
 initNative({ onJoin: join => showOnline({ join }) });
 initAds();
+trackOpen();
 onPushOpen(join => showOnline({ join }));
 // once the first deal has settled, say hello (once per profile)
 let welcomeTries = 0;

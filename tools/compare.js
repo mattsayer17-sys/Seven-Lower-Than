@@ -15,16 +15,16 @@ const run = (file, seed) => {
 };
 // Deliberate wording changes since the reference build. Applied to the baseline only, so behaviour still has to match exactly.
 const REWORD = [
-  ["You're the Mouse", 'You hit Rock Bottom'],
+  ["You're the Mouse", "You're the Shiphead"],
   ['Back to the shed.', 'Shuffle up and get revenge.'],
-  [/ is the Mouse this round\./g, ' hits Rock Bottom this round.'],
-  [/ is the Mouse\./g, ' hits Rock Bottom.'],
-  ['is the Mouse.', 'hits Rock Bottom.'],
+  [/ is the Mouse this round\./g, ' is the Shiphead this round.'],
+  [/ is the Mouse\./g, ' is the Shiphead.'],
+  ['is the Mouse.', 'is the Shiphead.'],
   // 6 Dec 2026: header stats use drawn icons, so only the numbers remain as text
   [/ · 1st (\d+) · Mouse (\d+)/g, ' $1 $2'],
   [/· Mouse (\d+)/g, '· 🪨 $1'],
   [/1ST (\d+) MOUSE/g, '1ST $1 🪨 LAST'],
-  ['🧀 Escape artist Avoid being the Mouse 5 games running', '😅 Escape artist Stay off Rock Bottom 5 games running'],
+  ['🧀 Escape artist Avoid being the Mouse 5 games running', '😅 Escape artist Never the Shiphead 5 games running'],
   [/Profile 🐭 /g, 'Profile 🦊 '],
   // 6 Dec 2026: avatar picker draws the avatars, so the emoji row has no text
   [/ Rename 🐭 🦊 🐸 🐙 🦉 🐢/g, ' Rename'],
