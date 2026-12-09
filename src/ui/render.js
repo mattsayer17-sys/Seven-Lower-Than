@@ -4,6 +4,7 @@ import { ordinal, store } from './state.js';
 import { allCards, findCard } from './cards.js';
 import { beatCheck } from './beat.js';
 import { syncMirror } from './access.js';
+import { dailyBar } from './dailyshow.js';
 
 // ---------- layout ----------
 function computeLayout() {
@@ -266,6 +267,7 @@ function render() {
   const canTapSwap = g.phase === 'swap' && !store.ui.busy && !store.ui.intro;
   const myTurn = g.phase === 'play' && g.turn === 0 && !store.ui.busy && !store.ui.intro;
   table.classList.toggle('blank', store.ui.intro === 'blank');
+  dailyBar(g);
   table.classList.toggle('hideui', !!store.ui.hideui);
   table.classList.toggle('wide', L.m >= 3);
   table.classList.toggle('flipping', !!store.ui.big);
@@ -339,7 +341,8 @@ function render() {
     av.textContent = (p.name || '?').trim().charAt(0).toUpperCase();
     av.style.setProperty('--h', (p.id * 67 + 20) % 360);
     const ct = l.querySelector('.ct');
-    ct.textContent = p.out ? 'out' : p.hand.length ? p.hand.length : '';
+    // "3 cards", not a bare 3 next to the name, which read as "CPU 3" (Matt, 9 Dec)
+    ct.textContent = p.out ? 'out' : p.hand.length ? p.hand.length + (p.hand.length === 1 ? ' card' : ' cards') : '';
     ct.style.display = ct.textContent === '' ? 'none' : '';
     l.classList.toggle('active', g.phase === 'play' && g.turn === p.id);
     l.classList.toggle('out', p.out);
