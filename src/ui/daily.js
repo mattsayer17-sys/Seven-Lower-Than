@@ -48,7 +48,7 @@ function shareText(day, d) {
   const line = d.res === 'win' ? 'Won in ' + d.turns + ' turns, picked up ' + (d.picked || 0)
     : d.res === 'mouse' ? 'Shiphead with ' + d.left + ' card' + (d.left === 1 ? '' : 's') + ' left'
     : 'Safe in ' + d.turns + ' turns, picked up ' + (d.picked || 0);
-  return 'Shiphead Daily #' + dailyNo(day) + '\n' + line + (st > 1 ? '\nStreak ' + st : '') + '\nplayshiphead.com';
+  return 'Shiphead Daily Deal #' + dailyNo(day) + '\n' + line + (st > 1 ? '\nStreak ' + st : '') + '\nplayshiphead.com';
 }
 
 // time to the next deal (a new one every midnight UTC, the same for everyone)
@@ -101,20 +101,24 @@ function wireShare(day) {
   if (b && day) b.onclick = () => shareResult(shareText(day, prof().daily[day]), b);
 }
 
+// The Daily Deal as a tile of its own, Wordle-style: what it is in one line and one big button.
+// Used on the opening card and at the top of the setup sheet (Matt, 9 Dec: "it should be its own thing").
+function dailyTile(btnId) {
+  const p = prof(), k = dayKey(), d = p.daily[k], used = dailyTried(k), st = dailyStreak(p);
+  const sub = d ? 'Done' + (st > 1 ? ' · ' + st + ' day streak' : '') + '. Next deal in ' + nextDealIn()
+    : used ? 'Today\'s go is used. Next deal in ' + nextDealIn()
+    : 'Same cards for the whole world. Fewest turns wins.' + (st > 1 ? ' · ' + st + ' day streak' : '');
+  const btn = d ? '<button class="btn primary" id="' + btnId + '">See how you ranked</button>'
+    : used ? '<button class="btn" id="' + btnId + '">Practise it</button>'
+    : '<button class="btn primary big" id="' + btnId + '">Play today\'s deal</button>';
+  return '<div class="row wdaily' + (d || used ? ' done' : '') + '"><div class="dfan sm" aria-hidden="true"><i></i><i></i><i></i></div>' +
+    '<small class="dk">No. ' + dailyNo(k) + ' · today\'s deal</small><b class="dn">Daily Deal</b><small class="ds">' + sub + '</small><div class="dbtn">' + btn + '</div></div>';
+}
+
 function topPanel() {
-  const p = prof(),
-    k = dayKey(),
-    d = p.daily[k],
-    st = dailyStreak(p),
-    streak = st > 1 ? ' · ' + st + ' day streak' : '';
-  const daily = d
-    ? '<div class="row"><span>Daily #' + dailyNo(k) + '<small>' + dailyLine(d) + streak + '. Next deal in ' + nextDealIn() + '</small></span><span class="ctl"><button class="btn sm primary" id="dShare">Share</button><button class="btn sm" id="dPlay">Practise</button></span></div>'
-    : dailyTried(k)
-      ? '<div class="row"><span>Daily #' + dailyNo(k) + '<small>Today\'s go is used up' + streak + '. Next deal in ' + nextDealIn() + '</small></span><span class="ctl"><button class="btn sm" id="dPlay">Practise</button></span></div>'
-      : '<div class="row"><span>Daily #' + dailyNo(k) + '<small>Same cards for everyone today. One go counts' + streak + '</small></span><span class="ctl"><button class="btn sm primary" id="dPlay">Play</button></span></div>';
-  return daily + '<div class="row"><span>How to play<small>Watch a short walkthrough or read it</small></span><span class="ctl"><button class="btn sm" id="tourBtn">Watch</button><button class="btn sm" id="primerBtn">Read</button></span></div>' + '<div class="row"><span>Practise a rules vote<small>See how a house-rules vote works before you play friends online</small></span><span class="ctl"><button class="btn sm" id="voteBtn">Try it</button></span></div>';
+  return dailyTile('dPlay') + '<div class="row"><span>How to play<small>Watch a short walkthrough or read it</small></span><span class="ctl"><button class="btn sm" id="tourBtn">Watch</button><button class="btn sm" id="primerBtn">Read</button></span></div>' + '<div class="row"><span>Practise a rules vote<small>See how a house-rules vote works before you play friends online</small></span><span class="ctl"><button class="btn sm" id="voteBtn">Try it</button></span></div>';
 }
 
 // ---------- effects: motion that explains play ----------
 
-export { copyText, dailyBlock, dailyNo, dailyStreak, dailyTried, dayKey, hashSeed, markDailyTry, nextDealIn, shareResult, shareText, topPanel, wireShare };
+export { copyText, dailyBlock, dailyTile, dailyNo, dailyStreak, dailyTried, dayKey, hashSeed, markDailyTry, nextDealIn, shareResult, shareText, topPanel, wireShare };

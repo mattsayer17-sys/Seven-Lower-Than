@@ -1,0 +1,140 @@
+// The Daily as its own game (Matt, 9 Dec: "think Wordle"). The intro (what it is, the locked rules, one go counts),
+// the in-game Daily bar, the Wordle-style result with today's leaderboard, and the header button with a dot when
+// today's deal is still waiting. Results go to the server board (shed_daily) once, for the counted go only.
+import CFG from '../online-config.js';
+import Names from '../names.js';
+import { $, esc } from './dom.js';
+import { prof } from './profile.js';
+import { store } from './state.js';
+import { anonId } from './feedback.js';
+import { dailyNo, dailyStreak, dailyTried, dayKey, nextDealIn, shareResult } from './daily.js';
+import { newGame } from './flow.js';
+import { hideModal, showModal } from './sheets.js';
+
+const RULES = [['2', 'resets the pile'], ['7', 'next card must be 7 or lower'], ['8', 'skips the next player'], ['10', 'burns the pile'], ['4×', 'four of a kind burns'], ['A', 'is high']];
+const dry = () => location.protocol === 'file:';
+
+// a name for the board: the profile's name if it is a real one, else a friendly made-up name that stays the same
+function boardName() {
+  const p = prof(), n = p && p.name;
+  if (n && !/^(you|player\s*\d*)$/i.test(n.trim())) { const c = Names.check(n); if (c.ok) return c.name; }
+  let h = 0; const a = anonId(); for (let i = 0; i < a.length; i++) h = (h * 31 + a.charCodeAt(i)) >>> 0;
+  let s = h || 1; const rnd = () => { s = (s * 1103515245 + 12345) >>> 0; return (s >>> 8) / 16777216; };
+  return Names.suggest(rnd);
+}
+
+export function submitDaily(day, rec) {
+  if (!rec || !CFG.url) return;
+  const row = { day, anon: anonId(), name: boardName(), res: rec.res, turns: Math.max(1, rec.turns | 0), picked: rec.picked | 0, left_cards: Math.min(60, rec.left | 0) };
+  if (window.__dailyLog) window.__dailyLog.push(row);
+  if (dry()) return;
+  try { fetch(CFG.url + '/rest/v1/shed_daily', { method: 'POST', keepalive: true, headers: { apikey: CFG.key, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify(row) }).catch(() => {}); } catch (e) { /* offline */ }
+}
+
+export async function fetchBoard(day) {
+  if (dry()) return window.__fakeBoard || null;
+  try {
+    const r = await fetch(CFG.url + '/rest/v1/rpc/shed_daily_board', { method: 'POST', headers: { apikey: CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_day: day, p_anon: anonId() }) });
+    return r.ok ? await r.json() : null;
+  } catch (e) { return null; }
+}
+
+// ---------- the intro: what the Daily is, before the deal ----------
+export function showDailyIntro(showModal, hideModal, start) {
+  const k = dayKey(), p = prof(), rec = p.daily[k], used = dailyTried(k), st = dailyStreak(p);
+  if (rec) return showDailyResult(showModal, hideModal, start, k, true);
+  const fan = '<div class="dfan" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>';
+  showModal('<div class="dintro">' + fan + '<p class="dkick">No. ' + dailyNo(k) + ' · today\'s deal</p><h2 class="dtitle">Daily Deal</h2>' +
+    '<p class="dlede">Everyone in the world gets the <b>same cards</b> today. Beat the computer in <b>as few turns as you can</b> and see where you rank.</p>' +
+    '<div class="dfacts"><div><b>1</b><small>go counts</small></div><div><b>' + (st || 0) + '</b><small>day streak</small></div><div><b>' + nextDealIn() + '</b><small>until the next deal</small></div></div>' +
+    '<h3 class="dlock"><span aria-hidden="true">🔒</span> Standard rules, the same for everyone</h3><ul class="drules">' +
+    RULES.map(r => '<li><b>' + r[0] + '</b> ' + r[1] + '</li>').join('') + '</ul>' +
+    (used ? '<p class="dnote">You\'ve already used today\'s go, so this one is practice.</p>' : '') +
+    '<div class="btns"><button class="btn" id="dBack">Not now</button><button class="btn primary big" id="dDeal">' + (used ? 'Practise' : 'Deal') + '</button></div></div>');
+  $('#dBack').onclick = hideModal;
+  $('#dDeal').onclick = () => { hideModal(); curtain(k, used); start(); };
+}
+
+// a short title card as the deal starts. It is only a picture over the felt (no taps are caught), gone in 1.4 s
+function curtain(k, practice) {
+  const old = $('#dcurtain'); if (old) old.remove();
+  const c = document.createElement('div');
+  c.id = 'dcurtain';
+  c.setAttribute('aria-hidden', 'true');
+  c.innerHTML = '<div><small>' + (practice ? 'Practice' : 'Today\'s deal') + ' · No. ' + dailyNo(k) + '</small><b>Daily Deal</b><span>Fewest turns wins</span></div>';
+  (document.getElementById('table') || document.body).appendChild(c);
+  setTimeout(() => c.remove(), store.settings && store.settings.motion === 'off' ? 600 : 1400);
+}
+
+// ---------- the in-game bar ----------
+export function dailyBar(g) {
+  let b = $('#dailyBar');
+  const on = g && g.meta && g.meta.daily && g.phase !== 'over';
+  if (!on) { if (b) b.classList.add('hidden'); return; }
+  if (!b) { b = document.createElement('div'); b.id = 'dailyBar'; (document.getElementById('table') || document.body).appendChild(b); }
+  b.classList.remove('hidden');
+  b.innerHTML = '<b>Daily Deal ' + dailyNo(g.meta.daily) + '</b><span>' + (g.meta.counted ? 'Turn ' + (g.turns + 1) : 'Practice') + '</span>';
+}
+
+// ---------- the result: Wordle-style ----------
+const resLine = d => d.res === 'win' ? 'Won in ' + d.turns + ' turns' : d.res === 'mouse' ? 'The Shiphead, ' + d.left + ' card' + (d.left === 1 ? '' : 's') + ' left' : 'Safe in ' + d.turns + ' turns';
+const resIcon = d => d.res === 'win' ? '🏆' : d.res === 'mouse' ? '🪨' : '😅';
+
+export function resultHTML(day, counted) {
+  const p = prof(), d = p.daily[day], st = dailyStreak(p);
+  if (!d) return '<div class="dres"><p class="dkick">Daily Deal No. ' + dailyNo(day) + ' · practice</p><p>Practice games don\'t count. Your go today stays on the board. Next deal in ' + nextDealIn() + '.</p></div>';
+  return '<div class="dres" id="dRes"><p class="dkick">Daily Deal No. ' + dailyNo(day) + (counted ? '' : ' · your go today') + '</p>' +
+    '<div class="dbig"><span class="dicon">' + resIcon(d) + '</span><b>' + esc(resLine(d)) + '</b></div>' +
+    '<div class="dfacts"><div><b>' + d.turns + '</b><small>turns</small></div><div><b>' + (d.picked || 0) + '</b><small>picked up</small></div><div><b>' + st + '</b><small>day streak</small></div></div>' +
+    '<p class="drank" id="dRank">Checking how everyone else did…</p><div class="dhist" id="dHist"></div><ol class="dtop" id="dTop"></ol>' +
+    '<p class="dnext">Next deal in ' + nextDealIn() + '</p>' +
+    '<div class="btns" style="margin:4px 0 6px"><button class="btn primary big" id="dShare2">Share result</button></div></div>';
+}
+
+let lastBoard = null;
+export async function fillBoard(day) {
+  const b = await fetchBoard(day);
+  lastBoard = b;
+  const rank = $('#dRank'); if (!rank) return;
+  if (!b || !b.players) { rank.textContent = dry() ? '' : 'You\'re one of the first players today. Check back later to see your rank.'; return; }
+  rank.innerHTML = b.better != null ? 'Better than <b>' + b.better + '%</b> of ' + b.players + ' player' + (b.players === 1 ? '' : 's') + ' today' + (b.rank ? ' · #' + b.rank : '') : b.players + ' player' + (b.players === 1 ? '' : 's') + ' so far today';
+  const hist = (b.hist || []), max = Math.max(1, ...hist.map(h => h.n)), d = prof().daily[day];
+  const mine = d && d.res === 'win' ? Math.min(11, Math.floor(d.turns / 20) + 1) : -1;
+  const h = $('#dHist');
+  if (h && hist.length) h.innerHTML = '<small>Turns to win, everyone today</small><div class="bars">' + Array.from({ length: 11 }, (_, i) => { const x = hist.find(q => q.b === i + 1); const n = x ? x.n : 0; return '<i class="' + (i + 1 === mine ? 'me' : '') + '" style="height:' + Math.max(4, Math.round(44 * n / max)) + 'px" title="' + (i * 20) + '–' + (i * 20 + 19) + ' turns: ' + n + '"></i>'; }).join('') + '</div><div class="axis"><span>0</span><span>100</span><span>200+</span></div>';
+  const t = $('#dTop');
+  if (t && b.top && b.top.length) t.innerHTML = '<li class="hd">Today\'s top ' + b.top.length + '</li>' + b.top.map(r => '<li class="' + (r.me ? 'me' : '') + '"><span>' + r.rank + '</span><b>' + esc(r.name) + (r.me ? ' (you)' : '') + '</b><em>' + (r.res === 'win' ? r.turns + ' turns' : r.res === 'mouse' ? 'Shiphead' : 'safe') + '</em></li>').join('');
+}
+
+export function shareTextFor(day) {
+  const d = prof().daily[day];
+  if (!d) return '';
+  const st = dailyStreak(prof());
+  const better = lastBoard && lastBoard.better != null ? '\nBetter than ' + lastBoard.better + '% of players today' : '';
+  return 'Shiphead Daily Deal #' + dailyNo(day) + ' ' + resIcon(d) + '\n' + resLine(d) + better + (st > 1 ? '\n🔥 ' + st + ' day streak' : '') + '\nplayshiphead.com';
+}
+
+export function wireResult(day) {
+  const b = $('#dShare2');
+  if (b) b.onclick = () => shareResult(shareTextFor(day), b);
+  fillBoard(day);
+}
+
+// opened from the header or the opening card after today's go: the result on its own sheet
+export function showDailyResult(showModal, hideModal, start, day) {
+  showModal(resultHTML(day, true) + '<div class="btns"><button class="btn" id="dClose">Close</button><button class="btn" id="dPractise">Practise today\'s deal</button></div>');
+  $('#dClose').onclick = hideModal;
+  $('#dPractise').onclick = () => { hideModal(); curtain(day, true); start(); };
+  wireResult(day);
+}
+
+// the header button: a dot until today's go is played
+export function headerDot() {
+  const b = $('#bDaily'); if (!b) return;
+  b.classList.toggle('due', !dailyTried(dayKey()));
+}
+
+// one way in, from anywhere (header, opening card, setup): the intro, or today's result if already played
+export function openDaily() {
+  showDailyIntro(showModal, hideModal, () => newGame({ daily: dayKey() }));
+}
