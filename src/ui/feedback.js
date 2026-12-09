@@ -113,12 +113,11 @@ export function buttonHTML() {
   return off() ? '' : '<div class="btns"><button class="btn" id="fbOpen">Send feedback</button></div>';
 }
 
-export function wireButton(showModal, back) {
-  const b = $('#fbOpen');
-  if (!b) return;
-  b.onclick = () => {
-    showModal('<h2>Send feedback</h2><p>Anything at all: a bug, a rule we got wrong, something that felt slow or confusing, or what you loved. It goes straight to the person making Shiphead.</p>' +
+// Header button (one tap from any screen) and the Profile button both open the same form.
+export function openFeedback(show, back) {
+    show('<h2>Send feedback</h2><p>Anything at all: a bug, a rule we got wrong, something that felt slow or confusing, or what you loved. It goes straight to the person making Shiphead.</p>' +
       '<textarea id="fbBody" maxlength="2000" rows="5" placeholder="What happened, or what would make it better?"></textarea>' +
+      '<p class="note">Or email <a href="mailto:hello@playshiphead.com">hello@playshiphead.com</a>.</p>' +
       '<label class="row"><span>Email (optional)<small>Only if you would like a reply</small></span></label><input id="fbEmail" type="email" maxlength="200" autocomplete="email" placeholder="you@example.com">' +
       '<div class="btns"><button class="btn" id="fbCancel">Cancel</button><button class="btn primary" id="fbGo">Send</button></div>');
     $('#fbCancel').onclick = back;
@@ -129,7 +128,12 @@ export function wireButton(showModal, back) {
       showModal('<h2>Thank you</h2><p>Got it. Every message is read.</p><div class="btns"><button class="btn primary" id="fbDone">Done</button></div>');
       $('#fbDone').onclick = back;
     };
-  };
+}
+
+export function wireButton(showModal, back) {
+  const b = $('#fbOpen');
+  if (!b) return;
+  b.onclick = () => openFeedback(showModal, back);
 }
 
 export const __fbState = () => st;
