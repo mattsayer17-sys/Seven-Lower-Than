@@ -1,16 +1,17 @@
 // The last face-down card of the last two players. Nobody at the table knows what it is, so everyone watches it turn.
 // It lifts to the middle face down, hangs there while the heartbeat quickens, then turns over in slow motion.
-//   rise    0.0 s  lifts, grows and moves to the centre, still face down (1.1 s), the table dims
-//   hold    1.1 s  hangs face down, trembling, heartbeat speeds up
-//   turn    2.0 s  turns over in slow motion, slowest when edge-on (2.8 s)
-//   verdict 4.9 s  it hangs face up with a gold glow if it can go, red if it can't
-//   release 6.0 s  it plays or gets picked up
+//   rise    0.0 s  lifts, grows and moves to the centre, still face down (0.75 s), the table dims
+//   hold    0.75 s trembles, heartbeat speeds up
+//   turn    1.1 s  turns over, slowest when edge-on (1.8 s)
+//   verdict 3.0 s  it hangs face up with a gold glow if it can go, red if it can't
+//   release 4.0 s  it plays or gets picked up
 import { FAST, later, store } from './state.js';
 import { SFX, buzz } from './audio.js';
 import { fxOn } from './fx.js';
 import { setTempo } from './beat.js';
 
-const T = { hold: 1100, turn: 2000, verdict: 4900, release: 6000 };
+// Quicker than before (Matt, 9 Dec: it stayed face down too long): it starts to turn as soon as it lands
+const T = { hold: 750, turn: 1100, verdict: 3000, release: 4000 };
 
 // Is this face-down card the last card of one of the last two players?
 export function isFinalFlip(g, pi, id) {

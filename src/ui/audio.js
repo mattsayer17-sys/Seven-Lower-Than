@@ -78,22 +78,28 @@ const HAPTIC = {
   stung: { steps: [[0, 'warning'], [180, 'heavy']], web: [40, 30, 90] },
   pick: { steps: [[0, 'heavy'], [110, 'medium'], [210, 'light']], web: [70, 50, 120] },
   boom: { steps: [[0, 'heavy'], [90, 'heavy'], [200, 'medium'], [320, 'light']], web: [60, 40, 220] },
-  heartbeat: { steps: [[0, 'heavy'], [160, 'medium']], web: [35, 140, 25] },
+  // a real lub-dub: a short rumble (the phone's motor running, not a click), a gap, a softer second rumble (9 Dec)
+  heartbeat: { steps: [[0, 'vib:70'], [0, 'heavy'], [200, 'vib:40']], web: [70, 130, 40] },
+  // 10 or more picked up, by anyone: the OUCH gets a long rumble
+  bigpick: { steps: [[0, 'heavy'], [60, 'vib:700']], web: [700] },
   // the final face-down flip: a light lift, a tick as it turns, then the verdict
   lift: { steps: [[0, 'light']], web: 12 },
   turn: { steps: [[0, 'tick']], web: 6 },
   flipok: { steps: [[0, 'success'], [140, 'medium']], web: [25, 60, 25, 60, 60] },
   flipno: { steps: [[0, 'heavy'], [130, 'error']], web: [160, 60, 60] },
-  win: { steps: [[0, 'success']], web: [20, 60, 20] },
-  lose: { steps: [[0, 'heavy'], [180, 'heavy'], [360, 'warning']], web: [120, 60, 120, 60, 400] }
+  // game over, on every player's phone: five seconds of constant vibration (Matt, 9 Dec)
+  win: { steps: [[0, 'success'], [150, 'vib:5000']], web: [5000] },
+  lose: { steps: [[0, 'heavy'], [150, 'vib:5000']], web: [5000] }
 };
 function hapticStep(H, k) {
+  // continuous vibration for a set time (Core Haptics on iOS 13+, the vibrator on Android)
+  if (k.indexOf('vib:') === 0) return H.vibrate({ duration: +k.slice(4) });
   if (k === 'tick') return H.selectionChanged ? H.selectionChanged() : H.impact({ style: 'LIGHT' });
   if (k === 'success' || k === 'warning' || k === 'error') return H.notification({ type: k.toUpperCase() });
   return H.impact({ style: k.toUpperCase() });
 }
 function buzz(name) {
-  if (store.settings.haptic === false || FAST) return;
+  if (store.settings.haptic === false || FAST || name === 'none') return;
   const pat = HAPTIC[name] || HAPTIC.play;
   try {
     const H = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Haptics;
@@ -185,7 +191,7 @@ const SFX = {
       tone(80, .7, 'sine', .22, 28);
       tone(160, .4, 'sawtooth', .06, 50, .02);
     }
-    if (me) buzz('boom');
+    buzz(me === 'big' ? 'bigpick' : me ? 'boom' : 'none');
   },
   bad() {
     tone(120, .14, 'square', .08, 90);

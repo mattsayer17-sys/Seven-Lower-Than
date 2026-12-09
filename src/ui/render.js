@@ -187,6 +187,12 @@ function computeLayout() {
     // rows, the back row raised so its corners stay visible and tappable (launch review, 6 Dec: a 16-card hand at 375 wide
     // showed 33pt per card and taps landed on the neighbour)
     // A very big hand (a 24-card pick-up) takes a third row, so every card keeps its thumb-sized strip (8 Dec).
+    // Before splitting, try one row with the cards a little smaller (Matt, 9 Dec: 8 cards in two rows of 4 looked busy).
+    // A strip 38pt wide and a whole card tall is still an easy target; below that, rows as before.
+    if (isMe && split && n > 1 && maxSpread / (n - 1) < 44) {
+      const s1 = scale * .86, sp1 = maxW - store.cw * s1 - 8;
+      if (sp1 / (n - 1) >= 38) return fan(cards, cx, cy + store.ch * (scale - s1) * .5, s1, down, isMe, maxW, zBase, false);
+    }
     if (isMe && split && n > 1 && maxSpread / (n - 1) < 44) {
       const perRow = Math.max(2, Math.floor(maxSpread / 44) + 1);
       const rows = Math.min(3, Math.ceil(n / perRow)), each = Math.ceil(n / rows), lift = Math.max(store.ch * .46, 46);
@@ -392,16 +398,12 @@ function render() {
   $('#bReady').classList.toggle('hidden', !(g.phase === 'swap' && !store.ui.busy && !store.ui.intro));
   $('#bPlay').classList.toggle('hidden', !(myTurn && store.ui.sel.length));
   $('#ring').classList.toggle('target', !!(myTurn && store.ui.sel.length));
-  // with matching cards still to add, two plain choices side by side: play what's picked, or play them all
+  // a lifted group: two plain choices, play them all (the default, same as a second tap) or just one
   let all = 0;
   if (store.ui.sel.length) {
-    const c = findCard(store.ui.sel[0]),
-      n = store.ui.sel.length,
-      pool = z === 'up' ? me.up : me.hand;
-    all = pool.filter(o => o.rank === c.rank).length;
-    if (all <= n) all = 0;
-    const many = k => k + ' ' + c.rank + 's';
-    $('#bPlay').textContent = all ? (n === 1 ? 'Play one ' + c.rank : 'Play ' + many(n)) : 'Play ' + (n > 1 ? many(n) : c.rank);
+    const c = findCard(store.ui.sel[0]), n = store.ui.sel.length;
+    all = n > 1 ? n : 0;
+    $('#bPlay').textContent = all ? 'Just one ' + c.rank : 'Play ' + c.rank;
     $('#bPlay').classList.toggle('primary', !all);
     if (all) $('#bAll').textContent = all === 2 ? 'Play both' : 'Play all ' + all;
   }
