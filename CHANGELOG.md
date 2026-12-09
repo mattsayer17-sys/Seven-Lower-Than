@@ -3,6 +3,7 @@
 Newest first. One line per change. Every session adds its lines here in the same commit as the work.
 
 ## 2026-12-09
+- Feedback: a Feedback button now sits in the header, next to Profile, so testers can send a note from any screen. The form also shows hello@playshiphead.com as an email fallback.
 - Pairs: the first tap on any card of a pair (or more) lifts them all, a second tap plays them all, "Just one" keeps the rest. It used to depend on which card you tapped first.
 - Last-card moments can't be skipped by a tap any more. A tap on your cards during one is kept and played when it's your go.
 - The final face-down card turns over sooner and quicker (about 4 s in all, was 6 s).
