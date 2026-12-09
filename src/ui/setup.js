@@ -396,7 +396,7 @@ function showSetup(tab) {
     $('#seg').classList.toggle('hidden', on);
     $('#segHead').classList.toggle('hidden', on);
     $('#segHead').textContent = 'How many players, and how good the CPUs are';
-    $('#modeBlurb').textContent = on ? 'Make a table with these rules and share the code, or join a friend\'s. Last one holding cards hits Rock Bottom.' : 'You against 1 to 4 CPUs. Last one holding cards hits Rock Bottom.';
+    $('#modeBlurb').textContent = on ? 'Make a table with these rules and share the code, or join a friend\'s. Last one holding cards is the Shiphead.' : 'You against 1 to 4 CPUs. Last one holding cards is the Shiphead.';
     $('#rNew').textContent = on ? 'Next: online table' : 'Start';
   };
   document.querySelectorAll('#mode button').forEach(b => b.onclick = () => {
