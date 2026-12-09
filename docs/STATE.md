@@ -148,6 +148,12 @@ Site key set in src/online-config.js. net.js now signs in without a token if the
 - Still needed: AdMob account (see decision below), its blocking controls (sensitive categories off, General rating), app-ads.txt on playshiphead.com with the publisher id, the IAP product in App Store Connect, Paid Apps Agreement (Matt), App Privacy answers updated for ads (identifiers, usage data, tracking) before 1.1 is submitted, then trader status switches to trader.
 - Decision pending (Matt): AdMob under his existing individual AdSense publisher (pub-4388417593156379, old Balham address) or a new business Google account for Sayer Studios Ltd once Companies House confirms. Recommended: business account, plus a registered office service address and D-U-N-S so App Store shows Sayer Studios Ltd.
 
+## Tester feedback routes (9 Dec, branch feedback-button)
+- Header Feedback button (id bFb) opens the same form as Profile's Send feedback (openFeedback in src/ui/feedback.js).
+- Form shows hello@playshiphead.com (forwards to Matt's Gmail) as the fallback.
+- Still to do: paste a "What to test" note on each TestFlight build in App Store Connect (Tap Feedback at the top right, or screenshot and use TestFlight feedback).
+- Build 11 (commit 35efb60) started on Codemagic 9 Dec, index 11. It does NOT include the header button; that ships in the next build after merge.
+
 ## Tester feedback and play counts (8 Dec, branch feedback)
 - src/ui/feedback.js: anonymous id per device; events open/start/end/quit/share/feedback_prompt to shed_events; ratings and text to shed_feedback (source after_game or button). Insert-only tables (server/sql/2026-12-08-feedback.sql, applied to production 8 Dec). Nothing is sent from file:// (tests).
 - Read them with SQL in the Supabase dashboard (exclude anon like 'test-claude%', two test rows from setup). Useful: daily players (distinct anon on open), games finished per player, quit rate (quit / start), average rating, latest comments.
