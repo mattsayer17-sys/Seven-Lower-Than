@@ -698,3 +698,18 @@ test('save your progress: put, get, size cap, marketing record, no name needed',
   assert.equal(db.t.shed_consents.find(r => r.user_id === 'u9').marketing, true);
   assert.equal(db.t.shed_consents.find(r => r.user_id === 'u9').wording, 'Send me news');
 });
+
+// Last-card hold (9 Dec): the final face-down card is recognised only when two players are left, the draw pile is empty
+// and that card is the player's last one.
+test('finalFlipOn: only the last face-down card with two players left and an empty draw pile', () => {
+  const T = require('../server/table.js');
+  const card = (id) => ({ id, rank: 5, suit: 'S' });
+  const g = { phase: 'play', draw: [], players: [
+    { hand: [], up: [], down: [card('a')], out: false },
+    { hand: [card('x')], up: [], down: [card('y')], out: false },
+  ] };
+  assert.equal(T.finalFlipOn(g, 0, 'a'), true);
+  assert.equal(T.finalFlipOn(g, 0, 'zz'), false);
+  assert.equal(T.finalFlipOn(Object.assign({}, g, { draw: [card('d')] }), 0, 'a'), false);
+  assert.equal(T.finalFlipOn(Object.assign({}, g, { players: [g.players[0], Object.assign({}, g.players[1], { out: true })] }), 0, 'a'), false);
+});
