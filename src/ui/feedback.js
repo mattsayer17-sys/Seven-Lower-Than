@@ -14,7 +14,8 @@ import { $ } from './dom.js';
 const KEY = 'ms.fb';
 let st = { anon: '', games: 0, asked: 0, askedDay: '', opened: '', sent: 0 };
 try { st = Object.assign(st, JSON.parse(localStorage.getItem(KEY) || 'null') || {}); } catch (e) { /* fresh */ }
-if (!st.anon) st.anon = 'a' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36).slice(-6);
+// crypto, not Math.random: the game's own randomness must not shift because of this (tools/compare.js replays seeds)
+if (!st.anon) { let r = ''; try { const a = new Uint32Array(2); crypto.getRandomValues(a); r = a[0].toString(36) + a[1].toString(36); } catch (e) { r = String(performance.now()).replace('.', ''); } st.anon = 'a' + r.slice(0, 12) + Date.now().toString(36).slice(-6); }
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* private mode */ } };
 keep();
 
