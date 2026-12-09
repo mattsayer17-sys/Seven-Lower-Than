@@ -372,9 +372,9 @@ html[data-fx=off] #table.beating.beat::after{animation:none}
 /* the final face-down card: rises and grows, hovers and rocks, turns slowly, then glows with the verdict */
 #dim{position:absolute;inset:0;z-index:2900;pointer-events:none;opacity:0;transition:opacity .7s;background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,.15) 0,rgba(0,0,0,.72) 75%)}
 #table.flipping #dim{opacity:1}
-.card.big{transition-duration:1.1s,1.1s,1.1s,.3s;transition-timing-function:cubic-bezier(.3,0,.2,1);filter:drop-shadow(0 22px 30px rgba(0,0,0,.65))}
+.card.big{transition-duration:.75s,.75s,.75s,.3s;transition-timing-function:cubic-bezier(.3,0,.2,1);filter:drop-shadow(0 22px 30px rgba(0,0,0,.65))}
 /* slow motion turn: quick off the mark, then crawls through edge-on before the face lands */
-.card.big .inner{transition:transform 2.8s cubic-bezier(.12,.72,.88,.28)}
+.card.big .inner{transition:transform 1.8s cubic-bezier(.3,.62,.7,.38)}
 .card.big.tease{animation:tease .75s ease-in-out infinite alternate}
 /* position uses the translate/rotate/scale properties, so the rocking goes on transform, which adds to them */
 @keyframes tease{0%{transform:rotate(-2.5deg) translateY(0)}100%{transform:rotate(2.5deg) translateY(-6px)}}
