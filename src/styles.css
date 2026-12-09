@@ -542,7 +542,7 @@ header .hbtn::after,header #bProf::after{content:"";position:absolute;inset:-7px
 #coach .wdaily{margin:-2px -26px 12px -2px}
 .wdaily{display:block!important;padding:10px 10px 12px;text-align:center;border-radius:12px;background:linear-gradient(170deg,#24396f,#162a57);border:1px solid rgba(227,197,142,.75);box-shadow:0 4px 14px rgba(0,0,0,.35)}
 .wdaily .dk{display:block;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#c9c5b8}
-.wdaily .dn{font-family:"Archivo Narrow","Archivo Condensed",Impact,sans-serif;font-size:28px;letter-spacing:.05em;color:var(--brass2)}
+#coach .wdaily .dn,.sheet .wdaily .dn,.wdaily .dn{display:block;line-height:1.1;font-family:"Archivo Narrow","Archivo Condensed",Impact,sans-serif;font-size:28px;letter-spacing:.05em;color:var(--brass2)}
 .wdaily .ds{display:block;font-size:13px;color:var(--bone);margin:2px 0 8px}
 .wdaily .dbtn{display:flex;justify-content:center}
 .wdaily.done{background:#162a57}
