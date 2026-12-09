@@ -23,7 +23,7 @@ Sh*thead, also known as Shed, played your way. Pick your house rules, deal, and 
 ## Description
 Shiphead is Sh*thead, also known as Shed: the card game everyone knows by one name or the other (some tables say palace or karma). And every group plays it differently. So Shiphead lets you set the rules.
 
-Play the same or higher. Get rid of every card. The last one holding cards hits Rock Bottom.
+Play the same or higher. Get rid of every card. The last one holding cards is the Shiphead.
 
 YOUR HOUSE RULES
 Twos reset, tens burn, four of a kind clears the pile. Then switch on your own: Lower than, Skip a go, Invisible card, Stinger, face-down follow-ups, and more. Pick which card does what. Save your rules and share them as a code.

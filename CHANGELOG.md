@@ -2,7 +2,12 @@
 
 Newest first. One line per change. Every session adds its lines here in the same commit as the work.
 
+## 2026-12-09
+- The Daily is now at the top of the opening card (Play, or Share once played). Matt could not find it.
+- Rock Bottom renamed everywhere players see it: the loser is now "the Shiphead" (decided 6 Dec, missed in the build).
+
 ## 2026-12-08
+- Tester feedback: after-game "How was that game?" (one tap, optional text, from the 2nd game, at most once a day and 6 times in all), Send feedback in Profile, and anonymous play counts (open, start, finish, quit part-way, share). New tables shed_events and shed_feedback (insert only). Privacy page updated.
 - Copy rule: always name the game as Sh*thead or Shed (asterisk, never the swear word). App Store description and promotional text, BetaList listing and tester posts updated.
 - Privacy and terms pages now name Sayer Studios Ltd (company 17621154) instead of Matt personally. App Store copyright set to Sayer Studios Ltd.
 - Ads merged but switched off (ads-config enabled:false) so builds from main show no ads until 1.1.

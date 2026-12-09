@@ -1,3 +1,4 @@
+import { trackStart } from './feedback.js';
 import Shed from '../engine.js';
 import { $, cardsEl, table } from './dom.js';
 import { SKILL, applyCB, applyFelt, applySkill, label, later, ordinal, store, who } from './state.js';
@@ -56,6 +57,7 @@ function newGame(o) {
     n = Math.min(5, Math.max(2, store.settings.players | 0 || 2));
   }
   const lv = o.daily || o.tour ? ['normal'] : store.settings.cpu.slice(0, n - 1);
+  const prevGame = store.game;
   store.game = o.remote ? o.remote.game : Shed.newGame({
     rules,
     players: n,
@@ -74,6 +76,7 @@ function newGame(o) {
     keys: lv.map(k => 'cpu-' + k),
     online: !!o.remote
   };
+  trackStart(store.game, prevGame); // anonymous play counts (8 Dec): a new deal, and a quit if the last game was unfinished
   if (o.daily) { markDailyTry(o.daily); hideWelcome(); hideTableRules(); } // the daily has fixed rules, so no house-rule card
   chatSync();
   if (!o.remote) applySkill();
