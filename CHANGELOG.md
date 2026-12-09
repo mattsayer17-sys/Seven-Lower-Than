@@ -3,6 +3,11 @@
 Newest first. One line per change. Every session adds its lines here in the same commit as the work.
 
 ## 2026-12-09
+- Pairs: the first tap on any card of a pair (or more) lifts them all, a second tap plays them all, "Just one" keeps the rest. It used to depend on which card you tapped first.
+- Last-card moments can't be skipped by a tap any more. A tap on your cards during one is kept and played when it's your go.
+- The final face-down card turns over sooner and quicker (about 4 s in all, was 6 s).
+- Haptics: the heartbeat is a lub-dub rumble, every player feels a 10+ pick-up, and every phone vibrates for 5 seconds at game over.
+- The hand stays in one row longer (slightly smaller cards) before it splits into rows.
 - Daily Deal overhaul: its own tile on the opening card and setup, a header button with a dot, an intro with the locked rules, a title card, a turn counter, and a Wordle-style result with your global rank, a histogram and today's top 10.
 - Global Daily Deal leaderboard on the server (shed_daily, shed_daily_board).
 - Opponent card counts read "3 cards", not a bare 3 next to the name.
