@@ -4,12 +4,14 @@ import { later, store, who } from './state.js';
 import { SFX, buzz } from './audio.js';
 import { findCard } from './cards.js';
 import { hint, humanLegal, render, setMsg } from './render.js';
-import { advance, afterAction, hurry, hurryOwn } from './flow.js';
+import { advance, afterAction, dramaLocked, hurry, hurryOwn } from './flow.js';
 import { finalFlip, isFinalFlip } from './reveal.js';
 
 // ---------- input: tap and drag ----------
 function humanTap(id) {
   if (store.ui.busy && !store.tour) hurryOwn();
+  // mid last-card moment: keep the tap and play it the moment the go is yours (the law: taps are queued, not lost)
+  if (store.ui.busy && !store.tour && store.game && store.game.phase === 'play' && dramaLocked()) { store.ui.queued = id; return; }
   if (!store.game || store.ui.busy || store.ui.intro || store.tour) return;
   const g = store.game,
     me = g.players[0],
@@ -47,25 +49,18 @@ function humanTap(id) {
     return;
   }
   buzz('tick');
-  // a picked card tapped again plays everything picked
+  // One rule, whichever card you tap (Matt, 9 Dec: tapping the right-hand card of a pair sometimes played both, sometimes
+  // one). The first tap lifts every card of that rank; a second tap on any of them plays them all. "Just one" keeps the rest.
   if (store.ui.sel.includes(id)) return humanPlay();
   const pool = z === 'hand' ? me.hand : me.up;
-  const first = store.ui.sel.length ? findCard(store.ui.sel[0]) : null;
-  if (first && first.rank === c.rank) {
-    store.ui.sel.push(id);
-    // every matching card picked: nothing left to choose, so they go straight on
-    const left = pool.filter(o => o.rank === c.rank && !store.ui.sel.includes(o.id)).length;
-    if (!left) return humanPlay();
-    hint('Play these ' + store.ui.sel.length + ', or add another ' + c.rank);
-    return render();
-  }
-  const twins = pool.filter(o => o.id !== id && o.rank === c.rank).length;
-  if (store.settings.oneTap && !twins) {
+  const twins = pool.filter(o => o.id !== id && o.rank === c.rank);
+  if (store.settings.oneTap && !twins.length) {
     store.ui.sel = [];
     return humanPlay([id]);
   }
-  store.ui.sel = [id];
-  if (twins) hint(twins === 1 ? 'Play one ' + c.rank + ' or both' : 'Play one ' + c.rank + ', or all ' + (twins + 1));
+  store.ui.sel = [id].concat(twins.map(o => o.id));
+  store.ui.one = id;
+  if (twins.length) hint('Tap again to play ' + (twins.length === 1 ? 'both' : 'all ' + (twins.length + 1)) + ', or play just one');
   render();
 }
 
@@ -198,16 +193,9 @@ window.addEventListener('pointermove', e => {
 });
 window.addEventListener('pointerup', e => endDrag(e, false));
 window.addEventListener('pointercancel', e => endDrag(e, true));
-$('#bPlay').onclick = () => humanPlay();
-// play every matching card held, not just the ones picked
-$('#bAll').onclick = () => {
-  const g = store.game;
-  if (!g || !store.ui.sel.length) return;
-  const me = g.players[0],
-    c = findCard(store.ui.sel[0]),
-    pool = Shed.zone(g, me) === 'up' ? me.up : me.hand;
-  humanPlay(pool.filter(o => o.rank === c.rank).map(o => o.id));
-};
+// with a group lifted, Play is "just one" (the card you tapped) and Play all is the whole group
+$('#bPlay').onclick = () => humanPlay(store.ui.sel.length > 1 ? [store.ui.sel.includes(store.ui.one) ? store.ui.one : store.ui.sel[0]] : undefined);
+$('#bAll').onclick = () => humanPlay();
 // the pot outline takes a tap too, for when the pile is empty
 $('#ring').onclick = () => {
   if (store.ui.sel.length) humanPlay();
@@ -278,5 +266,7 @@ $('#table').addEventListener('pointerdown', () => {
 // ---------- profiles, records, achievements ----------
 }
 
+
+store.tapHook = humanTap;
 
 export { humanPlay, humanTap, onDown, shake };

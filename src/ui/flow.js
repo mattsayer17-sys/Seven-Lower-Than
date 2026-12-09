@@ -326,11 +326,11 @@ function afterAction(r) {
     // a face-down follow-up try is quick: everyone is waiting on it
     if (ev.type === 'follow') delay = ev.matched ? 650 : Math.min(delay, 1100);
     else if (g.players.length > 2) delay = Math.round(delay * .85);
-    return schedule(advance, delay);
+    return schedule(advance, delay, false, slow);
   }
   // your own move: the effect still plays out in full, but if the go comes straight back to you (a burn, a skip, go again)
   // your next tap cuts the wait and counts at once (CLAUDE.md law: taps on your cards are never dropped)
-  schedule(advance, delay, true);
+  schedule(advance, delay, true, slow);
 }
 
 const pickPause = (n, base) => (n >= 10 ? 2600 : n > 1 ? base : Math.min(base, 1100));
@@ -338,17 +338,20 @@ const lastIs = (ev, e) => { const c = ev.cards && ev.cards[ev.cards.length - 1];
 
 // The next CPU step waits here so a tap on the table can run it straight away.
 let pend = null;
-function schedule(fn, ms, own) {
+// locked: a last-card moment (heartbeat, slow motion). A tap can't fast-forward it, so the drama plays out the same for
+// everyone; a tap on your own cards made during it waits and counts the moment it's your go (Matt, 9 Dec)
+function schedule(fn, ms, own, locked) {
   if (pend) clearTimeout(pend.t);
-  const p = { fn, own: !!own };
+  const p = { fn, own: !!own, locked: !!locked };
   p.t = later(() => {
     if (pend === p) pend = null;
     fn();
   }, ms);
   pend = p;
 }
+const dramaLocked = () => !!(store.ui.big || pend && pend.locked);
 function hurry() {
-  if (!pend || store.tour || store.remote && !pend.own) return false;
+  if (!pend || pend.locked || store.tour || store.remote && !pend.own) return false;
   const p = pend;
   pend = null;
   clearTimeout(p.t);
@@ -415,11 +418,14 @@ function advance() {
     // three or more players means more CPUs to wait for, so each one thinks a little quicker
     const busy = g.players.length > 2;
     // its last card on the line: let the heartbeat run a little before it plays
-    schedule(cpuStep, (g.players[0].out ? 350 : busy ? 450 : 750) + Math.random() * (busy ? 250 : 350) + (store.ui.beat === g.turn && fxOn() ? 1600 : 0));
+    const onLine = store.ui.beat === g.turn && fxOn();
+    schedule(cpuStep, (g.players[0].out ? 350 : busy ? 450 : 750) + Math.random() * (busy ? 250 : 350) + (onLine ? 1200 : 0), false, onLine);
   } else {
     store.ui.busy = false;
     render();
     if (g.phase === 'play' && !g.players[0].out) SFX.turn();
+    // a tap made while a last-card moment was playing out counts now
+    if (store.ui.queued != null) { const q = store.ui.queued; store.ui.queued = null; if (store.tapHook && g.turn === 0) store.tapHook(q); }
   }
 }
 
@@ -447,4 +453,4 @@ function cpuStep() {
 
 // ---------- input: tap and drag ----------
 
-export { advance, afterAction, cpuStep, hurry, hurryOwn, isSting, newGame };
+export { dramaLocked, advance, afterAction, cpuStep, hurry, hurryOwn, isSting, newGame };

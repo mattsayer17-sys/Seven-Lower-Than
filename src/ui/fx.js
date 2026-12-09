@@ -173,7 +173,7 @@ function bigPick(i, n, p) {
   const word = 'OUCH';
   const d = addFx('bigtag', (p.x + L.pileX) / 2, (p.y + L.centerCy) / 2, '', 1600);
   d.innerHTML = '<b>+' + n + '</b><small>' + word + '</small>';
-  SFX.boom(i === 0);
+  SFX.boom('big'); // every player feels a big pick-up, not just the one picking up
 }
 
 function lockFx() {
