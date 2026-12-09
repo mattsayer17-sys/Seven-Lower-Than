@@ -57,7 +57,7 @@ const assert = require('node:assert/strict');
   // a replay: same deal, practice, the record does not change
   await ev(() => { const x = document.querySelector('.sheet .btn#setup'); if (x) x.click(); });
   const b = await playDaily();
-  assert.match(b.row, /Practise/);
+  assert.match(b.row, /Done\. Next deal/);
   assert.match(b.intro, /Practise|practice/);
   assert.equal(await ev(() => window.__dailyLog.length), 1, 'practice sent a board row');
   assert.equal(b.deal, a.deal, 'the daily deal is the same cards every time today');
