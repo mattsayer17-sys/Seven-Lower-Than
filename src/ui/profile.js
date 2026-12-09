@@ -100,7 +100,7 @@ const ACH = [{
 }, {
   id: 'safe5',
   n: 'Escape artist',
-  d: 'Stay off Rock Bottom 5 games running',
+  d: 'Never the Shiphead 5 games running',
   i: '😅'
 }, {
   id: 'daily1',

@@ -9,6 +9,8 @@ import { prof, updateStats } from './profile.js';
 import { hideModal, showModal } from './sheets.js';
 import { startDemo } from './tour.js';
 import { showSetup } from './setup.js';
+import { dailyNo, dailyTried, dayKey, nextDealIn, shareResult, shareText } from './daily.js';
+import { newGame } from './flow.js';
 
 // First launch: nothing stands between opening the app and playing. The cards are already dealt.
 // Once the deal settles, a small card on the felt (not a pop-up) offers the rules. Ignoring it is fine:
@@ -134,8 +136,13 @@ export function showWelcome(opts) {
     document.addEventListener('keydown', coachKeys);
     return;
   }
-  c.innerHTML = '<button class="x" id="wPlay" aria-label="Just play">×</button>' +
-    '<b>Get rid of all your cards</b><span>Play the same or higher. Whoever\'s left holding cards hits Rock Bottom. <button class="lnk" id="wWatch">Show me (30 s)</button></span>' +
+  // the Daily on the opening card, so it is the first thing people see (Matt, 9 Dec: "cannot see daily deal")
+  const dk = dayKey(), dRec = (prof().daily || {})[dk], dUsed = dailyTried(dk);
+  const dailyRow = '<div class="wdaily"><span><b>Daily #' + dailyNo(dk) + '</b><small>' +
+    (dRec ? 'Done today. Next deal in ' + nextDealIn() : dUsed ? 'Today\'s go is used up. Next deal in ' + nextDealIn() : 'Same cards for everyone today. One go counts') + '</small></span>' +
+    (dRec ? '<button class="btn sm" id="wDailyShare">Share</button>' : dUsed ? '' : '<button class="btn sm primary" id="wDaily">Play</button>') + '</div>';
+  c.innerHTML = '<button class="x" id="wPlay" aria-label="Just play">×</button>' + dailyRow +
+    '<b>Get rid of all your cards</b><span>Play the same or higher. Whoever\'s left holding cards is the Shiphead. <button class="lnk" id="wWatch">Show me (30 s)</button></span>' +
     '<h4>Your house rules</h4><p class="qfixed">Always on: 2 resets, 10 burns, ace high</p>' +
     '<div id="qrows">' + quickRows() + '</div>' +
     '<div class="cbtns"><button class="btn sm" id="wRead">How to play</button><button class="btn sm primary" id="wGo">Play</button></div>' +
@@ -144,6 +151,9 @@ export function showWelcome(opts) {
   void c.offsetWidth;
   c.classList.add('on');
   wireQuick();
+  const wd = $('#wDaily'), ws = $('#wDailyShare');
+  if (wd) wd.onclick = () => { hideWelcome(); newGame({ daily: dayKey() }); };
+  if (ws) ws.onclick = () => shareResult(shareText(dk, dRec), ws);
   $('#wWatch').onclick = () => { hideWelcome(); startDemo(); };
   $('#wRead').onclick = () => { hideWelcome(); showPrimer(); };
   $('#wPlay').onclick = hideWelcome;
@@ -161,7 +171,7 @@ export function showPrimer() {
     '<li><b>Special cards at this table.</b><ul>' + specials + '</ul></li>' +
     '<li><b>Stuck?</b> Pick up the pile. While the draw pile lasts, your hand refills to three after you play.</li>' +
     '<li><b>Running low.</b> When your hand is gone, play your face-up cards. After those, flip face-down cards without looking. If one cannot be played, you pick up the pile.</li>' +
-    '<li><b>Winning.</b> Get rid of everything and you are out. The last player holding cards hits Rock Bottom.</li></ol>' +
+    '<li><b>Winning.</b> Get rid of everything and you are out. The last player holding cards is the Shiphead.</li></ol>' +
     '<div class="btns"><button class="btn" id="pmWatch">Watch the walkthrough</button><button class="btn primary" id="pmDone">Got it</button></div>');
   $('#pmWatch').onclick = () => { hideModal(); startDemo(); };
   $('#pmDone').onclick = hideModal;

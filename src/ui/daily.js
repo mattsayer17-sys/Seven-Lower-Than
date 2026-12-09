@@ -40,13 +40,13 @@ const tries = () => { const p = prof(); return (p.dailyTry = p.dailyTry || {}); 
 const dailyTried = day => !!tries()[day] || !!prof().daily[day];
 function markDailyTry(day) { tries()[day] = 1; }
 
-const dailyLine = d => (d.res === 'win' ? 'Won' : d.res === 'mouse' ? 'Hit Rock Bottom' : 'Safe') + ' in ' + d.turns + ' turns' + (d.picked != null ? ', picked up ' + d.picked : '');
+const dailyLine = d => (d.res === 'win' ? 'Won' : d.res === 'mouse' ? 'Shiphead' : 'Safe') + ' in ' + d.turns + ' turns' + (d.picked != null ? ', picked up ' + d.picked : '');
 
 function shareText(day, d) {
   if (!d) return '';
   const st = dailyStreak(prof());
   const line = d.res === 'win' ? 'Won in ' + d.turns + ' turns, picked up ' + (d.picked || 0)
-    : d.res === 'mouse' ? 'Hit Rock Bottom with ' + d.left + ' card' + (d.left === 1 ? '' : 's') + ' left'
+    : d.res === 'mouse' ? 'Shiphead with ' + d.left + ' card' + (d.left === 1 ? '' : 's') + ' left'
     : 'Safe in ' + d.turns + ' turns, picked up ' + (d.picked || 0);
   return 'Shiphead Daily #' + dailyNo(day) + '\n' + line + (st > 1 ? '\nStreak ' + st : '') + '\nplayshiphead.com';
 }

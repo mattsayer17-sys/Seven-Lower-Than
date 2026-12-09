@@ -487,3 +487,8 @@ header .hbtn::after,header #bProf::after{content:"";position:absolute;inset:-7px
 .fbmore textarea{flex:1;font:inherit;font-size:14px;border-radius:10px;padding:8px;background:rgba(0,0,0,.25);color:inherit;border:1px solid rgba(255,255,255,.15)}
 .fbthanks{color:var(--gold,#e3c58e);font-size:14px}
 #fbBody,#fbEmail{width:100%;box-sizing:border-box;font:inherit;font-size:15px;border-radius:10px;padding:10px;background:rgba(0,0,0,.25);color:inherit;border:1px solid rgba(255,255,255,.15);margin:6px 0}
+
+/* the Daily row at the top of the opening card (9 Dec) */
+#coach .wdaily{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 28px 10px 0;padding:8px 10px;border-radius:12px;background:rgba(227,197,142,.12);border:1px solid rgba(227,197,142,.35)}
+#coach .wdaily b{display:block;color:var(--gold,#e3c58e)}
+#coach .wdaily small{display:block;font-size:12px;color:#c9c5b8}
