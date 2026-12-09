@@ -125,7 +125,7 @@ export function openFeedback(show, back) {
       const body = ($('#fbBody').value || '').trim(), email = ($('#fbEmail').value || '').trim();
       if (!body) { $('#fbBody').focus(); return; }
       send({ body, email: /.+@.+\..+/.test(email) ? email : null, source: 'button', context: { games: st.games } });
-      showModal('<h2>Thank you</h2><p>Got it. Every message is read.</p><div class="btns"><button class="btn primary" id="fbDone">Done</button></div>');
+      show('<h2>Thank you</h2><p>Got it. Every message is read.</p><div class="btns"><button class="btn primary" id="fbDone">Done</button></div>');
       $('#fbDone').onclick = back;
     };
 }
