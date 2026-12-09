@@ -7,6 +7,7 @@ import { render } from './render.js';
 import { newGame } from './flow.js';
 import { prof, unlock } from './profile.js';
 import { copyText, dayKey, shareResult, shareText, topPanel } from './daily.js';
+import { openDaily } from './dailyshow.js';
 import { showOnline } from './online.js';
 import { showTable } from './vote.js';
 import { startDemo } from './tour.js';
@@ -407,10 +408,7 @@ function showSetup(tab) {
   drawMode();
   const dp = $('#dPlay');
   if (dp) dp.onclick = () => {
-    hideModal();
-    newGame({
-      daily: dayKey()
-    });
+    openDaily();
   };
   const ds = $('#dShare');
   if (ds) ds.onclick = () => shareResult(shareText(dayKey(), prof().daily[dayKey()]), ds);

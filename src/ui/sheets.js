@@ -7,7 +7,7 @@ import { SFX } from './audio.js';
 import { newGame } from './flow.js';
 import { prof, recordGame, rivalryHTML, syncRivals } from './profile.js';
 import { saveNudgeHTML, wireSaveNudge } from './saveprogress.js';
-import { dailyBlock, wireShare } from './daily.js';
+import { headerDot, resultHTML, submitDaily, wireResult } from './dailyshow.js';
 import { showSetup } from './setup.js';
 import { showOnline, wireRematch } from './online.js';
 import { showWelcome } from './welcome.js';
@@ -85,6 +85,7 @@ function showOver() {
     meIdx = g.finished.indexOf(0),
     youMouse = g.loser === 0;
   recordGame(g, meIdx, youMouse);
+  if (g.meta && g.meta.daily && g.meta.counted && !g._dailySent) { g._dailySent = 1; submitDaily(g.meta.daily, prof().daily[g.meta.daily]); headerDot(); }
   gameEnded(g);
   trackEnd(g);
   (youMouse ? SFX.lose : SFX.win)();
@@ -93,13 +94,15 @@ function showOver() {
   if (g.stalemate) sub = 'This one ran long, so the most cards left decided it. ' + sub;
   const rows = g.finished.map((id, i) => '<div class="place' + (id === 0 ? ' me' : '') + '"><span>' + (i === g.finished.length - 1 ? 'Last' : ordinal(i + 1)) + '</span><b>' + g.players[id].name + '</b></div>').join('');
   later(() => {
-    const dh = g.meta && g.meta.daily ? dailyBlock(g.meta.daily, g.meta.counted) : '';
+    const dh = g.meta && g.meta.daily ? resultHTML(g.meta.daily, g.meta.counted) : '';
     // fairness, after a solo game: see the cards the computer players were holding (decision 6 Dec)
     const SUIT = { S: '♠', H: '♥', D: '♦', C: '♣' };
     const nm = c => c.rank + (SUIT[c.suit] || '');
     const left = g.online ? [] : g.players.map((p, i) => ({ p, i, cards: p.hand.concat(p.up, p.down) })).filter(x => x.i > 0 && x.cards.length);
     const hands = left.length ? '<details class="fold hands"><summary>Show hands</summary>' + left.map(x => '<div class="row"><span><b>' + esc(x.p.name) + '</b><small>' + x.cards.map(nm).join('  ') + '</small></span></div>').join('') + '</details>' : '';
-    showModal('<h2>' + head + '</h2><p>' + sub + '</p>' + rows + hands + rivalryHTML(g) + dh + saveNudgeHTML(prof()) + askHTML(g) + endLineHTML(g) + '<div class="btns"><button class="btn" id="setup">Setup</button><button class="btn primary" id="again">' + (g.online ? 'Back to online' : g.meta && g.meta.daily ? 'New game' : 'Play again') + '</button></div>');
+    // the Daily leads with its own result (Wordle-style), not the ordinary end-of-game sheet
+    const body = dh ? dh + hands : '<h2>' + head + '</h2><p>' + sub + '</p>' + rows + hands + rivalryHTML(g);
+    showModal(body + saveNudgeHTML(prof()) + askHTML(g) + endLineHTML(g) + '<div class="btns"><button class="btn" id="setup">Setup</button><button class="btn primary" id="again">' + (g.online ? 'Back to online' : g.meta && g.meta.daily ? 'New game' : 'Play again') + '</button></div>');
     // an ad break, when one is due, comes here: after the tap on Play again and before the deal, so it never meets a card tap
     $('#again').onclick = g.online ? showOnline : async ev => { const b = ev.currentTarget; if (b.dataset.busy) return; b.dataset.busy = '1'; await beforeNextDeal(); newGame(); };
     $('#setup').onclick = showSetup;
@@ -113,7 +116,7 @@ function showOver() {
       if (old) old.outerHTML = html || '';
       else if (html && $('#modal .btns')) $('#modal .btns').insertAdjacentHTML('beforebegin', html);
     });
-    wireShare(g.meta && g.meta.daily);
+    if (g.meta && g.meta.daily) wireResult(g.meta.daily);
   }, 500);
 }
 
