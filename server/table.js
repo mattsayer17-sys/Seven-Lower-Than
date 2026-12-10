@@ -85,6 +85,15 @@ function projectView(g, pi) {
 const isId = v => Number.isInteger(v) && v >= 0 && v < 1000;
 
 // One action from one user. Returns the engine's result, or { ok: false, err }.
+// The last-card moment: two players left, the draw pile is empty, and this player's only card left is the face-down one
+// being turned. Mirrors isFinalFlip in src/ui/reveal.js. The server holds other players' moves for a few seconds after it.
+function finalFlipOn(g, pi, id) {
+  if (!g || g.phase !== 'play' || (g.draw || []).length) return false;
+  if (g.players.filter(p => !p.out).length !== 2) return false;
+  const p = g.players[pi];
+  return !!p && !p.hand.length && !p.up.length && p.down.length === 1 && p.down[0].id === id;
+}
+
 function applyAction(g, userId, a) {
   const pi = seatOf(g, userId);
   if (pi < 0) return { ok: false, err: 'not at this table' };
@@ -114,4 +123,4 @@ function applyAction(g, userId, a) {
   }
 }
 
-module.exports = { cleanRules, createTable, projectView, applyAction, seatOf, actor, isBot, cpuMove, places };
+module.exports = { cleanRules, createTable, projectView, applyAction, finalFlipOn, seatOf, actor, isBot, cpuMove, places };
