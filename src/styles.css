@@ -547,3 +547,8 @@ header .hbtn::after,header #bProf::after{content:"";position:absolute;inset:-7px
 .wdaily .dbtn{display:flex;justify-content:center}
 .wdaily.done{background:#162a57}
 @media(prefers-reduced-motion:reduce){.dfan i,.dbig .dicon,.dhist .bars i,.hbtn.daily.due::after{animation:none}#dcurtain{animation-duration:.6s}}
+
+/* Daily header button: icon plus a word, so new players can find it (10 Dec) */
+.hbtn.daily{display:flex;align-items:center;gap:5px;padding:5px 9px;height:30px}
+.hbtn.daily svg{width:18px;height:18px;display:block}
+.hbtn .dlab{font-size:12px;font-weight:700;letter-spacing:.02em;color:var(--brass2);white-space:nowrap}

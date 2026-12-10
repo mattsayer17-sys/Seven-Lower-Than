@@ -47,7 +47,7 @@ const assert = require('node:assert/strict');
   const rec = await ev(d => window.__ms.prof().daily[d], today);
   assert.ok(rec && rec.res && rec.turns > 0 && rec.picked >= 0, 'first go recorded: ' + JSON.stringify(rec));
   assert.match(a.over, /Daily Deal No\. \d+/i);
-  assert.match(a.intro, /same cards/i); assert.match(a.intro, /Standard rules/); assert.match(a.intro, /10 burns the pile/);
+  assert.match(a.intro, /same cards/i); assert.match(a.intro, /Same rules for everyone/); assert.match(a.intro, /10 burns the pile/);
   assert.match(a.over, /Better than 83% of 42 players today/); assert.match(a.over, /Brave Otter/);
   const sent = await ev(() => window.__dailyLog);
   assert.equal(sent.length, 1, 'one board row for the counted go'); assert.equal(sent[0].day, today); assert.equal(sent[0].turns, rec.turns); assert.ok(sent[0].anon && sent[0].name);

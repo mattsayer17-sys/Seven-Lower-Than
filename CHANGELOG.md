@@ -1,5 +1,7 @@
 # Changelog
 
+- 10 Dec: Daily Deal modal simplified (one kicker, streak and next-deal tiles, "Same rules for everyone", "Play today's deal" button); header Daily button has a visible label; swap-phase line says what to tap; Feedback modal lint fix (showModal to show).
+
 Newest first. One line per change. Every session adds its lines here in the same commit as the work.
 
 ## 2026-12-09

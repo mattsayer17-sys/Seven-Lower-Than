@@ -44,13 +44,13 @@ export function showDailyIntro(showModal, hideModal, start) {
   const k = dayKey(), p = prof(), rec = p.daily[k], used = dailyTried(k), st = dailyStreak(p);
   if (rec) return showDailyResult(showModal, hideModal, start, k, true);
   const fan = '<div class="dfan" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>';
-  showModal('<div class="dintro">' + fan + '<p class="dkick">No. ' + dailyNo(k) + ' · today\'s deal</p><h2 class="dtitle">Daily Deal</h2>' +
+  showModal('<div class="dintro">' + fan + '<p class="dkick">Today\'s deal · No. ' + dailyNo(k) + '</p><h2 class="dtitle">Daily Deal</h2>' +
     '<p class="dlede">Everyone in the world gets the <b>same cards</b> today. Beat the computer in <b>as few turns as you can</b> and see where you rank.</p>' +
-    '<div class="dfacts"><div><b>1</b><small>go counts</small></div><div><b>' + (st || 0) + '</b><small>day streak</small></div><div><b>' + nextDealIn() + '</b><small>until the next deal</small></div></div>' +
-    '<h3 class="dlock"><span aria-hidden="true">🔒</span> Standard rules, the same for everyone</h3><ul class="drules">' +
+    '<div class="dfacts"><div><b>' + (st || 0) + '</b><small>day streak</small></div><div><b>' + nextDealIn() + '</b><small>next deal</small></div></div>' +
+    '<h3 class="dlock"><span aria-hidden="true">🔒</span> Same rules for everyone</h3><ul class="drules">' +
     RULES.map(r => '<li><b>' + r[0] + '</b> ' + r[1] + '</li>').join('') + '</ul>' +
     (used ? '<p class="dnote">You\'ve already used today\'s go, so this one is practice.</p>' : '') +
-    '<div class="btns"><button class="btn" id="dBack">Not now</button><button class="btn primary big" id="dDeal">' + (used ? 'Practise' : 'Deal') + '</button></div></div>');
+    '<div class="btns"><button class="btn" id="dBack">Not now</button><button class="btn primary big" id="dDeal">' + (used ? 'Practise (does not count)' : 'Play today\'s deal') + '</button></div></div>');
   $('#dBack').onclick = hideModal;
   $('#dDeal').onclick = () => { hideModal(); curtain(k, used); start(); };
 }
