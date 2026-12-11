@@ -1,3 +1,4 @@
+- 11 Dec: tutorial cards (the opening card and the rules card) now sit below the iPhone status bar and notch, so their top lines are no longer cut off (reported by Tom on an iPhone 15).
 - 11 Dec: next-build (PR #48, draft): card symbols on the face (10 flame, 7 down arrow, 2 reset, 3 stinger, 4 invisible, 8 skip), drawn only when the table's rules use that effect; Sideways table setting (Setup > Look and feel) turns the table to landscape, and holds it sideways on a phone kept upright; the Daily clears the opening card and house-rule cards so no editable rules sit under its intro; tools/symbols-shot.js takes the review screenshots. Merged: ten-on-seven, ux-decisions, rules-ux, ux-polish, visual-polish, launch-fixes, launch-review, daily-v2, play-feel, server-freeze.
 # Changelog
 
