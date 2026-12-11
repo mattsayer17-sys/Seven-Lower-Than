@@ -73,7 +73,7 @@ function humanTap(id) {
   }
   store.ui.sel = [id].concat(twins.map(o => o.id));
   store.ui.one = id;
-  if (twins.length) hint('Tap a card to keep it back, or play all ' + (twins.length + 1));
+  if (twins.length) hint('Tap a card to keep it back. Play sends the rest.');
   render();
 }
 

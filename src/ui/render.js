@@ -407,7 +407,10 @@ function render() {
   // a lifted group: Play sends exactly the lifted cards (keep any back by tapping them)
   if (store.ui.sel.length) {
     const c = findCard(store.ui.sel[0]), n = store.ui.sel.length;
-    $('#bPlay').textContent = n > 1 ? 'Play ' + n + ' ' + c.rank + 's' : 'Play ' + c.rank;
+    // how many of this rank stay in hand, so the button says what happens to them (Matt, 11 Dec)
+    const g0 = store.game, all = g0.players[0].hand.concat(g0.players[0].up);
+    const held = all.filter(o => o.rank === c.rank && !store.ui.sel.includes(o.id)).length;
+    $('#bPlay').textContent = (n > 1 ? 'Play ' + n + ' ' + c.rank + 's' : 'Play ' + c.rank) + (held ? ', keep ' + held : '');
     $('#bPlay').classList.toggle('primary', true);
   }
   $('#bAll').classList.add('hidden');
