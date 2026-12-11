@@ -17,6 +17,22 @@ const PIPS = {
 
 const sv = (s, cls) => '<svg' + (cls ? ' class="' + cls + '"' : '') + ' viewBox="0 0 100 100"><use href="#s-' + s + '"/></svg>';
 
+// Symbols on the card face, one per rule (Matt, 11 Dec). Shown only when the table's rules give that rank the effect.
+const RSYM = {
+  burn: '🔥',
+  lower: '<svg viewBox="0 0 100 100"><path d="M50 16V80M28 58L50 80L72 58" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  reset: '<svg viewBox="0 0 100 100"><path d="M78 50A28 28 0 1 1 68 28" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/><path d="M66 12L70 30L52 34" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  stinger: '🐝',
+  transparent: '👻',
+  skip: '<svg viewBox="0 0 100 100"><path d="M8 74A42 42 0 0 1 92 74" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/><path d="M80 62L93 74L80 86" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+};
+
+function ruleSym(c) {
+  const r = store.game && store.game.rules;
+  const eff = r && r.ranks && r.ranks[c.rank] && r.ranks[c.rank].effect;
+  return eff && RSYM[eff] ? '<div class="rsym ' + eff + '" aria-hidden="true">' + RSYM[eff] + '</div>' : '';
+}
+
 function faceHTML(c) {
   if (c.hidden) return '<div class="front"></div>';
   const red = Shed.RED[c.suit] ? ' red' : '';
@@ -26,7 +42,7 @@ function faceHTML(c) {
     art = '<div class="art" style="left:26%;right:26%;top:8%;bottom:8%"><div class="court"><div class="plate">' + cr + '<span class="L">' + c.rank + '</span>' + sv(c.suit, 'cs') + '</div></div></div>';
   }
   const idx = '<b>' + c.rank + '</b>' + sv(c.suit);
-  return '<div class="front s' + c.suit + red + '"><div class="idx tl">' + idx + '</div><div class="idx br">' + idx + '</div>' + art + '</div>';
+  return '<div class="front s' + c.suit + red + '"><div class="idx tl">' + idx + '</div><div class="idx br">' + idx + '</div>' + art + ruleSym(c) + '</div>';
 }
 
 function buildCard(c) {

@@ -404,16 +404,13 @@ function render() {
   $('#bReady').classList.toggle('hidden', !(g.phase === 'swap' && !store.ui.busy && !store.ui.intro));
   $('#bPlay').classList.toggle('hidden', !(myTurn && store.ui.sel.length));
   $('#ring').classList.toggle('target', !!(myTurn && store.ui.sel.length));
-  // a lifted group: two plain choices, play them all (the default, same as a second tap) or just one
-  let all = 0;
+  // a lifted group: Play sends exactly the lifted cards (keep any back by tapping them)
   if (store.ui.sel.length) {
     const c = findCard(store.ui.sel[0]), n = store.ui.sel.length;
-    all = n > 1 ? n : 0;
-    $('#bPlay').textContent = all ? 'Just one ' + c.rank : 'Play ' + c.rank;
-    $('#bPlay').classList.toggle('primary', !all);
-    if (all) $('#bAll').textContent = all === 2 ? 'Play both' : 'Play all ' + all;
+    $('#bPlay').textContent = n > 1 ? 'Play ' + n + ' ' + c.rank + 's' : 'Play ' + c.rank;
+    $('#bPlay').classList.toggle('primary', true);
   }
-  $('#bAll').classList.toggle('hidden', !(myTurn && all));
+  $('#bAll').classList.add('hidden');
   const mustPick = myTurn && z !== 'down' && !Shed.canAnyPlay(g, 0);
   $('#bPick').classList.toggle('hidden', !mustPick);
   $('#bDone').classList.toggle('hidden', !(myTurn && g.follow && g.follow.pi === 0));

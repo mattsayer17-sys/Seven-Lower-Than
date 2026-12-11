@@ -136,5 +136,7 @@ export function headerDot() {
 
 // one way in, from anywhere (header, opening card, setup): the intro, or today's result if already played
 export function openDaily() {
+  // the Daily is its own game (Tally, 11 Dec): clear the opening card and any house-rule card, so no editable rules sit under the intro
+  ['#coach', '#trules', '#trules-gone', '#rhint'].forEach(s => { const e = document.querySelector(s); if (e) e.remove(); });
   showDailyIntro(showModal, hideModal, () => newGame({ daily: dayKey() }));
 }

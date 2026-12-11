@@ -161,6 +161,7 @@ if (!Array.isArray(store.settings.cpu) || store.settings.cpu.length < 4) store.s
 store.settings.cpu = store.settings.cpu.map(k => k in SKILL ? k : 'normal');
 store.settings.custom = Shed.validateCustom(store.settings.custom).rules;
 if (!['normal', 'fast', 'off'].includes(store.settings.motion)) store.settings.motion = 'normal';
+if (typeof document !== 'undefined') document.documentElement.classList.toggle('land', !!store.settings.landscape);
 if (store.settings.mode !== 'online') store.settings.mode = 'cpu';
 if (!Array.isArray(store.settings.saved)) store.settings.saved = [];
 
