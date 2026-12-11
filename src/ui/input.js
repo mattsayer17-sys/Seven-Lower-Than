@@ -49,10 +49,23 @@ function humanTap(id) {
     return;
   }
   buzz('tick');
-  // One rule, whichever card you tap (Matt, 9 Dec: tapping the right-hand card of a pair sometimes played both, sometimes
-  // one). The first tap lifts every card of that rank; a second tap on any of them plays them all. "Just one" keeps the rest.
-  if (store.ui.sel.includes(id)) return humanPlay();
+  // Pairs (Matt, 11 Dec): the first tap lifts every card of that rank. Tap a lifted card to keep it back, or tap a kept
+  // card to add it again. Play sends whatever is lifted, so you can play 1, 2, 3 or all of a rank.
   const pool = z === 'hand' ? me.hand : me.up;
+  const sel = store.ui.sel;
+  if (sel.length && sel.includes(id)) {
+    if (sel.length === 1) return humanPlay();
+    store.ui.sel = sel.filter(x => x !== id);
+    hint('Kept one back. Play ' + store.ui.sel.length + ' ' + c.rank + (store.ui.sel.length > 1 ? 's' : ''));
+    render();
+    return;
+  }
+  if (sel.length && pool.includes(findCard(sel[0])) && findCard(sel[0]).rank === c.rank) {
+    store.ui.sel = sel.concat(id);
+    hint('Play ' + store.ui.sel.length + ' ' + c.rank + 's');
+    render();
+    return;
+  }
   const twins = pool.filter(o => o.id !== id && o.rank === c.rank);
   if (store.settings.oneTap && !twins.length) {
     store.ui.sel = [];
@@ -60,7 +73,7 @@ function humanTap(id) {
   }
   store.ui.sel = [id].concat(twins.map(o => o.id));
   store.ui.one = id;
-  if (twins.length) hint('Tap again to play ' + (twins.length === 1 ? 'both' : 'all ' + (twins.length + 1)) + ', or play just one');
+  if (twins.length) hint('Tap a card to keep it back, or play all ' + (twins.length + 1));
   render();
 }
 
@@ -194,7 +207,7 @@ window.addEventListener('pointermove', e => {
 window.addEventListener('pointerup', e => endDrag(e, false));
 window.addEventListener('pointercancel', e => endDrag(e, true));
 // with a group lifted, Play is "just one" (the card you tapped) and Play all is the whole group
-$('#bPlay').onclick = () => humanPlay(store.ui.sel.length > 1 ? [store.ui.sel.includes(store.ui.one) ? store.ui.one : store.ui.sel[0]] : undefined);
+$('#bPlay').onclick = () => humanPlay();
 $('#bAll').onclick = () => humanPlay();
 // the pot outline takes a tap too, for when the pile is empty
 $('#ring').onclick = () => {

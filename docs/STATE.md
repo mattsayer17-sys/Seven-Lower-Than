@@ -22,6 +22,7 @@ Last updated: 6 Dec 2026 15:30
 ## In flight: next-build (PR #48, draft, 11 Dec)
 - Integration of ten-on-seven, ux-decisions, rules-ux, ux-polish, visual-polish, launch-fixes, launch-review, daily-v2, play-feel and server-freeze on one branch. Conflicts were settled in favour of the main-side decisions (standard rules, blind follow-up on, Daily on the opening card). npm run verify passes (lint, 244 unit tests, drive tests, compare: 3 seeds, 0 differences).
 - Added 11 Dec: card symbols (S1 to S6 in claude/pending-repo-changes.md; the stinger uses a bee emoji for the wasp, the invisible card a ghost emoji, both to be swapped for final art); Sideways table setting; Daily clears the rule cards under its intro.
+- Pairs changed 11 Dec (Matt): tap a lifted card to keep it back, Play sends the rest. tools/compare.js now FAILS on seed 2026 because it replays the old second-tap rule; the reference needs re-baselining once Matt approves the new pair rule.
 - Not yet done: real-phone test of several quick cards, the sound check, the heartbeat pattern, the rules panel redesign (R4), and the TestFlight build. Not merged: waiting for Matt.
 
 ## In flight (not in main)
