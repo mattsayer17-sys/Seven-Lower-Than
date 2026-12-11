@@ -1,5 +1,7 @@
 import UIKit
 import Capacitor
+import AVFoundation
+import CoreHaptics
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -49,5 +51,82 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
                                           sessionRole: connectingSceneSession.role)
         config.delegateClass = SceneDelegate.self
         return config
+    }
+}
+
+// MARK: - Shiphead native sound and heartbeat
+
+/// Plugin "ShipNative": keeps game sound on through the silent switch, and plays a real lub-dub with Core Haptics.
+@objc(ShipNativePlugin)
+public class ShipNativePlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "ShipNativePlugin"
+    public let jsName = "ShipNative"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "setAudioSession", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "heartbeat", returnType: CAPPluginReturnPromise)
+    ]
+
+    private var engine: CHHapticEngine?
+
+    // Playback category: the card sounds play even with the ring/silent switch on, and music elsewhere keeps playing.
+    @objc func setAudioSession(_ call: CAPPluginCall) {
+        do {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+            try session.setActive(true)
+            call.resolve()
+        } catch {
+            call.reject("audio session: \(error.localizedDescription)")
+        }
+    }
+
+    // One lub-dub: a firm tap with a short rumble, then a softer tap 0.28 s later.
+    @objc func heartbeat(_ call: CAPPluginCall) {
+        guard CHHapticEngine.capabilitiesForHardware().supportsHaptics else {
+            call.resolve(["haptics": false])
+            return
+        }
+        do {
+            if engine == nil {
+                let e = try CHHapticEngine()
+                e.isAutoShutdownEnabled = true
+                e.resetHandler = { [weak self] in try? self?.engine?.start() }
+                engine = e
+            }
+            try engine?.start()
+            let events: [CHHapticEvent] = [
+                tap(at: 0, intensity: 1.0, sharpness: 0.9),
+                rumble(at: 0, length: 0.14, intensity: 1.0),
+                tap(at: 0.28, intensity: 1.0, sharpness: 0.8),
+                rumble(at: 0.28, length: 0.12, intensity: 0.9)
+            ]
+            let pattern = try CHHapticPattern(events: events, parameters: [])
+            let player = try engine?.makePlayer(with: pattern)
+            try player?.start(atTime: CHHapticTimeImmediate)
+            call.resolve(["haptics": true])
+        } catch {
+            call.reject("haptics: \(error.localizedDescription)")
+        }
+    }
+
+    private func tap(at t: TimeInterval, intensity: Float, sharpness: Float) -> CHHapticEvent {
+        CHHapticEvent(eventType: .hapticTransient, parameters: [
+            CHHapticEventParameter(parameterID: .hapticIntensity, value: intensity),
+            CHHapticEventParameter(parameterID: .hapticSharpness, value: sharpness)
+        ], relativeTime: t)
+    }
+
+    private func rumble(at t: TimeInterval, length: TimeInterval, intensity: Float) -> CHHapticEvent {
+        CHHapticEvent(eventType: .hapticContinuous, parameters: [
+            CHHapticEventParameter(parameterID: .hapticIntensity, value: intensity),
+            CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.2)
+        ], relativeTime: t, duration: length)
+    }
+}
+
+/// The app's root view: a Capacitor bridge view that also registers ShipNative.
+class ShipViewController: CAPBridgeViewController {
+    override open func capacitorDidLoad() {
+        bridge?.registerPluginInstance(ShipNativePlugin())
     }
 }
