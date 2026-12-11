@@ -50,8 +50,10 @@ export function showDailyIntro(showModal, hideModal, start) {
     '<h3 class="dlock"><span aria-hidden="true">🔒</span> Same rules for everyone</h3><ul class="drules">' +
     RULES.map(r => '<li><b>' + r[0] + '</b> ' + r[1] + '</li>').join('') + '</ul>' +
     (used ? '<p class="dnote">You\'ve already used today\'s go, so this one is practice.</p>' : '') +
-    '<div class="btns"><button class="btn" id="dBack">Not now</button><button class="btn primary big" id="dDeal">' + (used ? 'Practise (does not count)' : 'Play today\'s deal') + '</button></div></div>');
+    '<div class="btns"><button class="btn" id="dBack">Not now</button><button class="btn" id="dNormal">Normal game</button><button class="btn primary big" id="dDeal">' + (used ? 'Practise (does not count)' : 'Play today\'s deal') + '</button></div></div>');
   $('#dBack').onclick = hideModal;
+  // the Daily never traps you: a normal game is one tap away (Matt, 11 Dec)
+  $('#dNormal').onclick = () => { hideModal(); newGame(); };
   $('#dDeal').onclick = () => { hideModal(); curtain(k, used); start(); };
 }
 
