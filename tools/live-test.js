@@ -10,11 +10,16 @@ const Net = require('../src/net.js');
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 const cfg = { url: process.env.MS_URL || 'https://fmgyzabdkityfyakmqhg.supabase.co', key: process.env.MS_KEY || 'sb_publishable_i67wYdkcK7HxkGIBnCHbjw_-6ry88QV' };
 if (SERVICE) cfg.testSignIn = async () => {
+  // password sign-in is also behind captcha, so: make the account, make a one-time login link, and trade it for a session
   const base = cfg.url.replace(/\/$/, ''), tag = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-  const email = 'live-test-' + tag + '@example.test', password = 'Lt-' + tag + '-Aa1!';
-  const mk = await fetch(base + '/auth/v1/admin/users', { method: 'POST', headers: { apikey: SERVICE, Authorization: 'Bearer ' + SERVICE, 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password, email_confirm: true }) });
+  const email = 'live-test-' + tag + '@example.test';
+  const H = { apikey: SERVICE, Authorization: 'Bearer ' + SERVICE, 'Content-Type': 'application/json' };
+  const mk = await fetch(base + '/auth/v1/admin/users', { method: 'POST', headers: H, body: JSON.stringify({ email, email_confirm: true }) });
   if (!mk.ok) throw new Error('Could not make a test account (' + mk.status + ')');
-  const r = await fetch(base + '/auth/v1/token?grant_type=password', { method: 'POST', headers: { apikey: cfg.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) });
+  const link = await fetch(base + '/auth/v1/admin/generate_link', { method: 'POST', headers: H, body: JSON.stringify({ type: 'magiclink', email }) });
+  const lj = await link.json();
+  if (!link.ok || !lj.hashed_token) throw new Error('Could not make a test login (' + link.status + ')');
+  const r = await fetch(base + '/auth/v1/verify', { method: 'POST', headers: { apikey: cfg.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'magiclink', token_hash: lj.hashed_token }) });
   if (!r.ok) throw new Error('Could not sign in the test account (' + r.status + ')');
   return r.json();
 };
@@ -64,7 +69,7 @@ function decide(g) {
     if (k === 0) { const rx = await cs[1].react('\u{1F602}'); await new Promise(r => setTimeout(r, 1400)); const go = await cs[1].t.call({ op: 'react', code, text: 'Your go!' }); if (go.status !== 200) throw new Error('Your go! refused: ' + JSON.stringify(go)); await new Promise(r => setTimeout(r, 1400)); const bad = await cs[1].t.call({ op: 'react', code, text: 'hello' }); if (!rx.ok || bad.status !== 400) throw new Error('react: ' + JSON.stringify(bad)); console.log('  reaction relayed, free text refused'); }
     const G = [];
     for (let i = 0; i < players; i++) { const r = await cs[i].t.view(code); G[i] = Online.fromView(r.view); G[i].version = r.version; }
-    let steps = 0, resyncs = 0, follows = 0;
+    let steps = 0, resyncs = 0, follows = 0, hiddenMisses = 0; // a hidden missed try is caught up from the snapshot by design
     for (let guard = 0; guard < 3000; guard++) {
       let moved = false;
       for (let i = 0; i < players; i++) {
@@ -80,7 +85,7 @@ function decide(g) {
         for (let j = 0; j < players; j++) {
           const r = await cs[j].t.view(code); const was = G[j].phase;
           const out = Online.reconcile(G[j], r.view, r.version);
-          if (out.mode === 'resync') { if (was === 'play') resyncs++; G[j] = out.game; } else if (out.mode === 'step') steps++;
+          if (out.mode === 'resync') { if (out.extra && String(out.extra).includes('"hidden":true')) hiddenMisses++; else if (was === 'play') resyncs++; G[j] = out.game; } else if (out.mode === 'step') steps++;
         }
         moved = true; break;
       }
@@ -88,7 +93,7 @@ function decide(g) {
       if (G[0].phase === 'over') break;
     }
     const lob2 = await cs[0].t.lobby(code);
-    console.log('game ' + (k + 1) + ': ' + players + ' players, code ' + code + ', status ' + lob2.status + ', loser seat ' + G[0].loser + ', replayed ' + steps + ' moves, resyncs in play ' + resyncs + ', face-down follow-ups ' + follows);
+    console.log('game ' + (k + 1) + ': ' + players + ' players, code ' + code + ', status ' + lob2.status + ', loser seat ' + G[0].loser + ', replayed ' + steps + ' moves, resyncs in play ' + resyncs + ', face-down follow-ups ' + follows + ', hidden misses caught up ' + hiddenMisses);
     if (lob2.status !== 'over' || resyncs) process.exitCode = 1;
     // v9: head to head from the results table. Fresh users, so one game against each opponent, wins and losses add up.
     const hh = await cs[0].t.call({ op: 'h2h', with: cs.slice(1).map(c => c.t.uid) });
