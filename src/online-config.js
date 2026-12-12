@@ -8,4 +8,4 @@ module.exports = { url: 'https://fmgyzabdkityfyakmqhg.supabase.co', key: 'sb_pub
   saveProgress: true,
   // Google and Apple sign-in (12 Dec). Off until the providers are set up in Supabase (Google client, Apple secret
   // and Client IDs) and the app's return address is on the redirect list. Switch on in one place.
-  socialSignIn: false };
+  socialSignIn: true };

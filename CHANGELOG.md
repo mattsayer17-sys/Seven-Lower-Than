@@ -1,3 +1,4 @@
+- 12 Dec: Continue with Google and Continue with Apple on the save-progress screen. Opens the provider in the system browser on iPhone and comes back through com.playshiphead.app://callback; the account is linked to this phone's anonymous account so progress stays.
 - 12 Dec: Google and Apple sign-in groundwork in src/net.js: oauthUrl links a provider to the anonymous account on this phone (so head to head and streaks stay with it) or signs in to an existing one; finishOAuth reads the tokens the provider returns. Off until socialSignIn is set true in src/online-config.js (no buttons yet).
 - 12 Dec: the rules sheet (This table) is visual: three steps, special cards as card tiles with their symbols, the rank order as chips, shorter pairs and face-down text.
 - 12 Dec: card faces never show through the back (visibility guard), so symbols don't flash while cards are dealt face down.

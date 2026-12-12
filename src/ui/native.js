@@ -2,6 +2,7 @@
 // Plugins are reached through window.Capacitor.Plugins, so the web bundle carries no native code.
 const cap = () => window.Capacitor;
 const plug = name => { const c = cap(); return c && c.Plugins ? c.Plugins[name] : null; };
+export const plugin = plug;
 export const isNative = () => { const c = cap(); return !!(c && c.isNativePlatform && c.isNativePlatform()); };
 
 // A ?join=CODE from an invite link opened in the app (universal link or shiphead:// link).
@@ -10,7 +11,7 @@ export function joinCodeFrom(url) {
 }
 
 // Start-up: status bar over the felt, hide the splash once the table is drawn, and route invite links into the lobby.
-export function initNative({ onJoin }) {
+export function initNative({ onJoin, onAuth }) {
   if (!isNative()) return;
   document.documentElement.classList.add('native');
   // game sound on through the silent switch (ShipNative, iOS); a no-op where the plugin isn't there
@@ -22,7 +23,12 @@ export function initNative({ onJoin }) {
   if (SS) setTimeout(() => { try { SS.hide({ fadeOutDuration: 250 }); } catch (e) { /* already hidden */ } }, 350);
   const App = plug('App');
   if (App) {
-    App.addListener('appUrlOpen', ev => { const c = joinCodeFrom(ev && ev.url); if (c) onJoin(c); });
+    App.addListener('appUrlOpen', ev => {
+      const u = (ev && ev.url) || '';
+      // Google or Apple sign-in comes back here with the tokens in the fragment (Google and Apple, 12 Dec)
+      if (u.indexOf('com.playshiphead.app://callback') === 0) { const B = plug('Browser'); if (B) B.close().catch(() => {}); if (onAuth) onAuth(u.slice(u.indexOf('#'))); return; }
+      const c = joinCodeFrom(u); if (c) onJoin(c);
+    });
     // a cold start from a link: the launch URL carries the code
     if (App.getLaunchUrl) App.getLaunchUrl().then(r => { const c = joinCodeFrom(r && r.url); if (c) onJoin(c); }).catch(() => {});
   }

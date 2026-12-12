@@ -5,6 +5,7 @@ import { $, esc } from './dom.js';
 import { hideModal, showModal } from './sheets.js';
 import { getTransport } from './online.js';
 import CFG from '../online-config.js';
+import { plugin, isNative } from './native.js';
 
 const SAVED = 'ms.saved'; // '1' once this device's progress is tied to an email
 const NUDGE_OFF = 'ms.saveNudgeOff';
@@ -70,9 +71,13 @@ export function showSaveFlow(mode, back) {
   const signin = mode === 'signin';
   showModal('<h2>' + (signin ? 'Sign in' : 'Save your progress') + '</h2><p>' + (signin ? 'Enter the email you saved with. We will send a 6-digit code.' : 'Add your email and we will send a 6-digit code. No password. Your email is only used to save your progress unless you tick the box.') + '</p>'
     + '<div class="inp"><input id="svEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" aria-label="Email"></div>'
+    + (CFG.socialSignIn ? '<div class="btns socials"><button class="btn" id="svGoogle">Continue with Google</button><button class="btn" id="svApple">Continue with Apple</button></div><p class="note" style="text-align:center">or use your email</p>' : '')
     + (signin ? '' : '<label class="row optin"><input type="checkbox" id="svOpt"><span>' + esc(OPT_IN) + '</span></label>')
     + '<div class="note err" id="svNote" role="status"></div><div class="btns"><button class="btn" id="svBack">Not now</button><button class="btn primary" id="svSend">Send code</button></div>'
     + '<p class="legal">See our <a href="https://playshiphead.com/privacy" target="_blank" rel="noopener">privacy policy</a>.</p>');
+  const gg = $('#svGoogle'), ap = $('#svApple');
+  if (gg) gg.onclick = () => socialSignInStart('google', done);
+  if (ap) ap.onclick = () => socialSignInStart('apple', done);
   $('#svBack').onclick = done;
   $('#svSend').onclick = async () => {
     const email = $('#svEmail').value.trim().toLowerCase();
@@ -124,4 +129,27 @@ async function afterSignIn(done) {
   showModal('<h2>Use your saved progress?</h2><p>This replaces the records and profiles on this phone with the ones you saved.</p><div class="btns"><button class="btn" id="svKeep">Keep this phone\'s</button><button class="btn primary" id="svUse">Use saved</button></div>');
   $('#svKeep').onclick = () => { set(SAVED, '1'); backupSoon(); done(); };
   $('#svUse').onclick = () => { restore(save); location.reload(); };
+}
+
+// Google or Apple (12 Dec). A phone that already has an anonymous account links the provider to it, so the progress
+// stays. The provider page opens in the system browser on iPhone and comes back through the app's link; on the web
+// it comes back to this page.
+export async function socialSignInStart(provider, done) {
+  const t = getTransport();
+  const native = isNative();
+  const redirect = native ? 'com.playshiphead.app://callback' : location.origin + location.pathname;
+  let url = null;
+  try { url = await t.oauthUrl(provider, redirect, true); } catch (e) { url = null; }
+  if (!url) { showModal('<h2>Not available</h2><p>Sign-in could not start. Check your connection and try again.</p><div class="btns"><button class="btn primary" id="svDone">OK</button></div>'); $('#svDone').onclick = done || hideModal; return; }
+  const B = plugin('Browser');
+  if (native && B) await B.open({ url, presentationStyle: 'popover' });
+  else location.href = url;
+}
+
+// Back from the provider with the tokens in the fragment (#access_token=...).
+export async function finishSocialReturn(fragment, done) {
+  const t = getTransport();
+  const r = await t.finishOAuth(fragment).catch(() => ({ ok: false, error: "Can't reach the server. Check your connection" }));
+  if (!r.ok) { showModal('<h2>Sign-in</h2><p>' + esc(r.error) + '</p><div class="btns"><button class="btn primary" id="svDone">OK</button></div>'); $('#svDone').onclick = done || hideModal; return; }
+  await afterSignIn(done || hideModal);
 }
