@@ -124,4 +124,4 @@ function findCard(id) {
   return null;
 }
 
-export { adoptElements, allCards, buildCard, findCard, rekeyCard };
+export { adoptElements, allCards, buildCard, findCard, RSYM, rekeyCard };

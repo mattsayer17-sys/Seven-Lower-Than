@@ -1,3 +1,4 @@
+- 12 Dec: the rules sheet (This table) is visual: three steps, special cards as card tiles with their symbols, the rank order as chips, shorter pairs and face-down text.
 - 12 Dec: card faces never show through the back (visibility guard), so symbols don't flash while cards are dealt face down.
 - 12 Dec: rule badges (2 reset, 7 lower, 8 skip, 10 burn) are brass discs, distinct from the navy card back.
 - 12 Dec: a burn by four of a kind shows "4 OF A KIND" and says so in the log.
