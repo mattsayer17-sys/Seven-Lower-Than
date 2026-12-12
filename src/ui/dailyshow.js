@@ -71,7 +71,8 @@ export function dailyBar(g) {
   let b = $('#dailyBar');
   const on = g && g.meta && g.meta.daily && g.phase !== 'over';
   if (!on) { if (b) b.classList.add('hidden'); return; }
-  if (!b) { b = document.createElement('div'); b.id = 'dailyBar'; (document.getElementById('table') || document.body).appendChild(b); }
+  // a strip of its own above the table, not a float over it (it covered names and table controls, 11 Dec)
+  if (!b) { b = document.createElement('div'); b.id = 'dailyBar'; const t = document.getElementById('table'); if (t) t.before(b); else document.body.appendChild(b); }
   b.classList.remove('hidden');
   b.innerHTML = '<b>Daily Deal ' + dailyNo(g.meta.daily) + '</b><span>' + (g.meta.counted ? 'Turn ' + (g.turns + 1) : 'Practice') + '</span>';
 }

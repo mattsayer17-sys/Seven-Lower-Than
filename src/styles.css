@@ -562,3 +562,6 @@ header .hbtn::after,header #bProf::after{content:"";position:absolute;inset:-7px
 /* sideways table (11 Dec): the whole app turns a quarter, so the table reads landscape on a phone held sideways too */
 html.land #app{max-width:none}
 @media (orientation:portrait){html.land body{overflow:hidden}html.land #app{position:fixed;top:0;left:0;width:100vh;height:100vw;transform:translateX(100vw) rotate(90deg);transform-origin:0 0}}
+
+/* Daily bar: a strip above the table in the normal layout, so it never covers the table (11 Dec) */
+#dailyBar{position:static;flex:none;top:auto;right:auto;z-index:auto;width:100%;box-sizing:border-box;flex-direction:row;justify-content:space-between;align-items:center;gap:8px;border-radius:0;border:0;border-bottom:1px solid rgba(227,197,142,.5);padding:5px 12px;background:#0f1d40}
