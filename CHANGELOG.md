@@ -1,3 +1,4 @@
+- 12 Dec: Continue with Google and Continue with Apple on the save-progress screen. Opens the provider in the system browser on iPhone and comes back through com.playshiphead.app://callback; the account is linked to this phone's anonymous account so progress stays.
 - 12 Dec: symbols show only on the special cards in use: 2, 7, 8 and 10 in standard, and stinger or invisible when a table has them. The ace has no symbol (the ace symbol was added and reverted the same day).
 - 12 Dec: the rules card shows at the start of every game, the Daily included, with the symbol for each special card and any house changes under it. It replaces the opening card when a game is dealt.
 - 12 Dec: every special card has a symbol: reverse, again, pickup, red next and black next were missing and now have one. The same symbol is on the card, the rules card, the Daily rules and the caption.

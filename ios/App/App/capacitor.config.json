@@ -30,6 +30,7 @@
 	"packageClassList": [
 		"AdMobPlugin",
 		"AppPlugin",
+		"CAPBrowserPlugin",
 		"HapticsPlugin",
 		"PushNotificationsPlugin",
 		"SplashScreenPlugin",

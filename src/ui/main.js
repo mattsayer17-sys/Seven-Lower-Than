@@ -18,6 +18,7 @@ import { tableForTest } from './vote.js';
 import Online from '../online.js';
 import { initNative, onPushOpen } from './native.js';
 import { initAds } from './ads.js';
+import { finishSocialReturn } from './saveprogress.js';
 import { maybeDailyPrompt } from './dailyshow.js';
 import { trackOpen } from './feedback.js';
 import { initShowcase } from './showcase.js';
@@ -79,7 +80,8 @@ initShowcase();
   } else if (p && (p.flags.welcomed || p.flags.offer || p.g > 0) && (!FAST || window.__MS_START)) showSetup('game');
 }
 // the iPhone app: invite links and notification taps open the table
-initNative({ onJoin: join => showOnline({ join }) });
+initNative({ onJoin: join => showOnline({ join }), onAuth: frag => finishSocialReturn(frag) });
+if (location.hash.indexOf('access_token=') > -1) { const f = location.hash; history.replaceState(null, '', location.pathname + location.search); finishSocialReturn(f); }
 initAds();
 trackOpen();
 onPushOpen(join => showOnline({ join }));
