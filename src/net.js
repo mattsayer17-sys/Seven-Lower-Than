@@ -25,6 +25,8 @@
     const keep = j => save({ access: j.access_token, refresh: j.refresh_token, uid: j.user.id, exp: Date.now() + (j.expires_in || 3600) * 1000 - 60000 });
 
     async function signIn() {
+      // a test harness may supply its own sign-in (live-test uses confirmed accounts, so no captcha is needed); the app never sets this
+      if (cfg.testSignIn) { keep(await cfg.testSignIn()); return; }
       // With captcha switched on in Supabase Auth, a new anonymous account needs a Turnstile token (cfg.captcha supplies it)
       const body = { data: {} };
       // If the check itself fails (script blocked, widget error), try without it: that works while captcha is off in

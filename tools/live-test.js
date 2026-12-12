@@ -5,7 +5,20 @@
 const Shed = require('../src/engine.js');
 const Online = require('../src/online.js');
 const Net = require('../src/net.js');
+// Test accounts are made by the service-role key (never in the app, never in the repo). Supabase Auth has captcha on for
+// anonymous sign-ups, so the test makes confirmed accounts instead. Set SUPABASE_SERVICE_ROLE_KEY in the environment.
+const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 const cfg = { url: process.env.MS_URL || 'https://fmgyzabdkityfyakmqhg.supabase.co', key: process.env.MS_KEY || 'sb_publishable_i67wYdkcK7HxkGIBnCHbjw_-6ry88QV' };
+if (SERVICE) cfg.testSignIn = async () => {
+  const base = cfg.url.replace(/\/$/, ''), tag = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const email = 'live-test-' + tag + '@example.test', password = 'Lt-' + tag + '-Aa1!';
+  const mk = await fetch(base + '/auth/v1/admin/users', { method: 'POST', headers: { apikey: SERVICE, Authorization: 'Bearer ' + SERVICE, 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password, email_confirm: true }) });
+  if (!mk.ok) throw new Error('Could not make a test account (' + mk.status + ')');
+  const r = await fetch(base + '/auth/v1/token?grant_type=password', { method: 'POST', headers: { apikey: cfg.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) });
+  if (!r.ok) throw new Error('Could not sign in the test account (' + r.status + ')');
+  return r.json();
+};
+if (!SERVICE) { console.error('Set SUPABASE_SERVICE_ROLE_KEY to run the live test (the key is never stored in the repo).'); process.exit(2); }
 
 function decide(g) {
   const p = g.players[0];
