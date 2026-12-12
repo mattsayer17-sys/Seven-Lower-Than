@@ -42,6 +42,14 @@ header{height:44px;flex:none;display:flex;align-items:center;justify-content:spa
 .card.dragging,.card.dragging .inner{transition:none!important}
 .inner{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .4s cubic-bezier(.2,.85,.25,1)}
 .card.down .inner{transform:rotateY(180deg)}
+/* a face-down card never shows its face, and a face-up card never shows its back (Matt, 12 Dec: symbols showed through on phones).
+   Belt and braces for WebKit, where 3D backface-visibility can fail. The hidden side switches off after the card has half turned. */
+.front{transition:visibility 0s linear .2s}
+.back{transition:visibility 0s linear .2s}
+.card.down .front{visibility:hidden}
+.card:not(.down) .back{visibility:hidden}
+.card:not(.down) .front{visibility:visible;transition-delay:0s}
+.card.down .back{visibility:visible;transition-delay:0s}
 .front,.back{position:absolute;inset:0;border-radius:calc(var(--cw)*.1);backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 1px 2px rgba(0,0,0,.5),0 4px 10px rgba(0,0,0,.28)}
 .front{background:#fdfdfc;color:var(--ink);overflow:hidden;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;box-shadow:inset 0 0 0 1px rgba(0,0,0,.14),0 1px 1.5px rgba(0,0,0,.45),0 3px 8px rgba(0,0,0,.25)}
 .front.red{color:var(--red)}
