@@ -370,17 +370,46 @@
     }
     p.hand.push(c);
     sortHand(g.rules, p.hand);
-    const ev = { type: 'follow', pi, card: c, matched: false, count: f.count };
+    // a miss goes into the tapper's hand, hidden from everyone else (Matt, 12 Dec). The server strips `card` for other seats.
+    const ev = { type: 'follow', pi, card: c, matched: false, hidden: true, count: f.count };
     g.lastEvent = ev;
     closeFollow(g, pi, false, ev);
     return { ok: true, event: ev, over: g.phase === 'over' };
   }
+  // Matt (12 Dec): no Done button. The chain runs until a try misses. Kept only so old saved games and tests still load.
   function followDone(g, pi) {
     if (g.phase !== 'play' || g.turn !== pi || !followOpen(g, pi)) return { ok: false, err: 'nothing to finish' };
     const ev = { type: 'follow', pi, done: true, count: g.follow.count };
     g.lastEvent = ev;
     closeFollow(g, pi, false, ev);
     return { ok: true, event: ev, over: g.phase === 'over' };
+  }
+
+  // Race (Matt, 12 Dec): while a face-down go is open, any other player may tap one of their own face-down cards.
+  // If it is legal on the pile it goes on, the open go ends, and that player's card is their play. Illegal taps do nothing.
+  // Online the server takes the first legal tap it receives.
+  function raceTap(g, pi, cardId) {
+    if (g.phase !== 'play' || !g.follow || g.follow.pi === pi) return { ok: false, err: 'no race' };
+    const p = g.players[pi];
+    const c = p.down.find(x => x.id === cardId);
+    if (!c) return { ok: false, err: 'no card' };
+    if (!canPlayCard(g.rules, c, g.pile)) return { ok: false, err: 'illegal' };
+    const f = g.follow, owner = f.pi;
+    // the owner's chain ends first: its cards already on the pile take their effect
+    g.follow = null;
+    const ownerEv = { type: 'follow', pi: owner, interrupted: true, count: f.count };
+    afterPlay(g, owner, f.last, false, ownerEv, f.count);
+    p.down = p.down.filter(y => y.id !== c.id);
+    if (p.known) p.known = p.known.filter(id => id !== c.id);
+    g.turn = pi;
+    g.turns++;
+    const burned = applyPlayedCards(g, pi, [c]);
+    const ev = { type: 'race', pi, cards: [c], burned, interrupted: owner, count: f.count };
+    g.lastEvent = ev;
+    const out = checkOut(g, pi);
+    afterPlay(g, pi, c, burned, ev, 1);
+    checkStalemate(g);
+    return { ok: true, burned, event: ev, out, over: g.phase === 'over' };
   }
 
   function playBlind(g, pi, cardId) {
@@ -452,7 +481,8 @@
   function cpuChoose(g, pi) {
     const p = g.players[pi], r = g.rules, z = zone(g, p);
     if (followOpen(g, pi)) {
-      if (p.down.length && g.rng() < 0.35) return { kind: 'blind', id: p.down[Math.floor(g.rng() * p.down.length)].id };
+      // no Done (Matt, 12 Dec): the computer keeps trying while it has face-down cards
+      if (p.down.length) return { kind: 'blind', id: p.down[Math.floor(g.rng() * p.down.length)].id };
       return { kind: 'done' };
     }
     if (z === 'down') {
@@ -488,6 +518,6 @@
     return play(g, pi, d.ids);
   }
 
-  const api = { sortHand, SUITS, RED, EFFECTS, EFFECT_INFO, RANK_LIST, validateCustom, describeRule, makeRuleset, newGame, swap, cpuSwap, startPlay, zone, legalGroups, canAnyPlay, canPlayCard, play, playBlind, followDone, pickUp, cpuChoose, cpuTurn, effectiveTop, power, effect, mulberry32 };
+  const api = { sortHand, SUITS, RED, EFFECTS, EFFECT_INFO, RANK_LIST, validateCustom, describeRule, makeRuleset, newGame, swap, cpuSwap, startPlay, zone, legalGroups, canAnyPlay, canPlayCard, play, playBlind, raceTap, followDone, pickUp, cpuChoose, cpuTurn, effectiveTop, power, effect, mulberry32 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Shed = api;
 })(typeof window !== 'undefined' ? window : globalThis);

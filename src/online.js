@@ -98,9 +98,16 @@
       if (!bindInto(p.down, ev.cards[0], rekeys)) return null;
       return Shed.playBlind(g, pi, ev.cards[0].id);
     }
+    // a race: another player's legal face-down tap that ends the open go (Matt, 12 Dec)
+    if (ev.type === 'race') {
+      if (!bindInto(p.down, ev.cards[0], rekeys)) return null;
+      return Shed.raceTap(g, pi, ev.cards[0].id);
+    }
     // a face-down follow-up try (the card turned for everyone) or Done
     if (ev.type === 'follow') {
       if (ev.done) return Shed.followDone(g, pi);
+      // a missed try is hidden from the other seats: they cannot mirror it, so they catch up from the server's snapshot
+      if (ev.hidden || !ev.card) return null;
       if (!bindInto(p.down, ev.card, rekeys)) return null;
       return Shed.playBlind(g, pi, ev.card.id);
     }
