@@ -7,7 +7,7 @@ import { $, esc } from './dom.js';
 import { prof } from './profile.js';
 import { store } from './state.js';
 import { anonId } from './feedback.js';
-import { dailyNo, dailyStreak, dailyTried, dayKey, nextDealIn, shareResult } from './daily.js';
+import { dailyDate, dailyNo, dailyStreak, dailyTried, dayKey, nextDealIn, shareResult } from './daily.js';
 import { newGame } from './flow.js';
 import { hideModal, showModal } from './sheets.js';
 
@@ -44,7 +44,7 @@ export function showDailyIntro(showModal, hideModal, start) {
   const k = dayKey(), p = prof(), rec = p.daily[k], used = dailyTried(k), st = dailyStreak(p);
   if (rec) return showDailyResult(showModal, hideModal, start, k, true);
   const fan = '<div class="dfan" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>';
-  showModal('<div class="dintro">' + fan + '<p class="dkick">Today\'s deal · No. ' + dailyNo(k) + '</p><h2 class="dtitle">Daily Deal</h2>' +
+  showModal('<div class="dintro">' + fan + '<p class="dkick">Today\'s deal · ' + dailyDate(k) + '</p><h2 class="dtitle">Daily Deal</h2>' +
     '<p class="dlede">Everyone in the world gets the <b>same cards</b> today. Beat the computer in <b>as few turns as you can</b> and see where you rank.</p>' +
     '<div class="dfacts"><div><b>' + (st || 0) + '</b><small>day streak</small></div><div><b>' + nextDealIn() + '</b><small>next deal</small></div></div>' +
     '<h3 class="dlock"><span aria-hidden="true">🔒</span> Same rules for everyone</h3><ul class="drules">' +
@@ -61,7 +61,7 @@ function curtain(k, practice) {
   const c = document.createElement('div');
   c.id = 'dcurtain';
   c.setAttribute('aria-hidden', 'true');
-  c.innerHTML = '<div><small>' + (practice ? 'Practice' : 'Today\'s deal') + ' · No. ' + dailyNo(k) + '</small><b>Daily Deal</b><span>Fewest turns wins</span></div>';
+  c.innerHTML = '<div><small>' + (practice ? 'Practice' : 'Today\'s deal') + ' · ' + dailyDate(k) + '</small><b>Daily Deal</b><span>Fewest turns wins</span></div>';
   (document.getElementById('table') || document.body).appendChild(c);
   setTimeout(() => c.remove(), store.settings && store.settings.motion === 'off' ? 600 : 1400);
 }
@@ -74,7 +74,7 @@ export function dailyBar(g) {
   // a strip of its own above the table, not a float over it (it covered names and table controls, 11 Dec)
   if (!b) { b = document.createElement('div'); b.id = 'dailyBar'; const t = document.getElementById('table'); if (t) t.before(b); else document.body.appendChild(b); }
   b.classList.remove('hidden');
-  b.innerHTML = '<b>Daily Deal ' + dailyNo(g.meta.daily) + '</b><span>' + (g.meta.counted ? 'Turn ' + (g.turns + 1) : 'Practice') + '</span>';
+  b.innerHTML = '<b>Daily Deal ' + dailyDate(g.meta.daily) + '</b><span>' + (g.meta.counted ? 'Turn ' + (g.turns + 1) : 'Practice') + '</span>';
 }
 
 // ---------- the result: Wordle-style ----------
@@ -83,8 +83,8 @@ const resIcon = d => d.res === 'win' ? '🏆' : d.res === 'mouse' ? '🪨' : '�
 
 export function resultHTML(day, counted) {
   const p = prof(), d = p.daily[day], st = dailyStreak(p);
-  if (!d) return '<div class="dres"><p class="dkick">Daily Deal No. ' + dailyNo(day) + ' · practice</p><p>Practice games don\'t count. Your go today stays on the board. Next deal in ' + nextDealIn() + '.</p></div>';
-  return '<div class="dres" id="dRes"><p class="dkick">Daily Deal No. ' + dailyNo(day) + (counted ? '' : ' · your go today') + '</p>' +
+  if (!d) return '<div class="dres"><p class="dkick">Daily Deal ' + dailyDate(day) + ' · practice</p><p>Practice games don\'t count. Your go today stays on the board. Next deal in ' + nextDealIn() + '.</p></div>';
+  return '<div class="dres" id="dRes"><p class="dkick">Daily Deal ' + dailyDate(day) + (counted ? '' : ' · your go today') + '</p>' +
     '<div class="dbig"><span class="dicon">' + resIcon(d) + '</span><b>' + esc(resLine(d)) + '</b></div>' +
     '<div class="dfacts"><div><b>' + d.turns + '</b><small>turns</small></div><div><b>' + (d.picked || 0) + '</b><small>picked up</small></div><div><b>' + st + '</b><small>day streak</small></div></div>' +
     '<p class="drank" id="dRank">Checking how everyone else did…</p><div class="dhist" id="dHist"></div><ol class="dtop" id="dTop"></ol>' +
@@ -112,7 +112,7 @@ export function shareTextFor(day) {
   if (!d) return '';
   const st = dailyStreak(prof());
   const better = lastBoard && lastBoard.better != null ? '\nBetter than ' + lastBoard.better + '% of players today' : '';
-  return 'Shiphead Daily Deal #' + dailyNo(day) + ' ' + resIcon(d) + '\n' + resLine(d) + better + (st > 1 ? '\n🔥 ' + st + ' day streak' : '') + '\nplayshiphead.com';
+  return 'Shiphead Daily Deal ' + dailyDate(day) + ' ' + resIcon(d) + '\n' + resLine(d) + better + (st > 1 ? '\n🔥 ' + st + ' day streak' : '') + '\nplayshiphead.com';
 }
 
 export function wireResult(day) {

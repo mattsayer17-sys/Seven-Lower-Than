@@ -35,6 +35,8 @@ function dailyStreak(p) {
 }
 
 // Daily #1 was 1 Dec 2026
+// the Daily shows its date, not a number (Matt, 12 Dec): e.g. Sat 12 Dec
+const dailyDate = day => new Date(day + 'T00:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 const dailyNo = day => Math.round((Date.parse(day + 'T00:00:00Z') - Date.parse('2026-12-01T00:00:00Z')) / 864e5) + 1;
 const tries = () => { const p = prof(); return (p.dailyTry = p.dailyTry || {}); };
 const dailyTried = day => !!tries()[day] || !!prof().daily[day];
@@ -48,7 +50,7 @@ function shareText(day, d) {
   const line = d.res === 'win' ? 'Won in ' + d.turns + ' turns, picked up ' + (d.picked || 0)
     : d.res === 'mouse' ? 'Shiphead with ' + d.left + ' card' + (d.left === 1 ? '' : 's') + ' left'
     : 'Safe in ' + d.turns + ' turns, picked up ' + (d.picked || 0);
-  return 'Shiphead Daily Deal #' + dailyNo(day) + '\n' + line + (st > 1 ? '\nStreak ' + st : '') + '\nplayshiphead.com';
+  return 'Shiphead Daily Deal ' + dailyDate(day) + '\n' + line + (st > 1 ? '\nStreak ' + st : '') + '\nplayshiphead.com';
 }
 
 // time to the next deal (a new one every midnight UTC, the same for everyone)
@@ -84,9 +86,9 @@ function dailyBlock(day, counted) {
   const p = prof(),
     d = p.daily[day];
   const practice = counted ? '' : 'Practice game, not counted. ';
-  if (!d) return '<h3>Daily #' + dailyNo(day) + '</h3><p style="margin-bottom:8px">' + practice + 'Next deal in ' + nextDealIn() + '</p>';
+  if (!d) return '<h3>Daily ' + dailyDate(day) + '</h3><p style="margin-bottom:8px">' + practice + 'Next deal in ' + nextDealIn() + '</p>';
   const st = dailyStreak(p);
-  return '<h3>Daily #' + dailyNo(day) + '</h3><p style="margin-bottom:8px">' + practice + (counted ? '' : 'Your go today: ') + dailyLine(d) + (st > 1 ? ' · ' + st + ' day streak' : '') + '. Next deal in ' + nextDealIn() + '</p><div class="btns" style="margin:0 0 6px"><button class="btn primary" id="dShare2">Share result</button></div>';
+  return '<h3>Daily ' + dailyDate(day) + '</h3><p style="margin-bottom:8px">' + practice + (counted ? '' : 'Your go today: ') + dailyLine(d) + (st > 1 ? ' · ' + st + ' day streak' : '') + '. Next deal in ' + nextDealIn() + '</p><div class="btns" style="margin:0 0 6px"><button class="btn primary" id="dShare2">Share result</button></div>';
 }
 
 // The phone's own share sheet where there is one (WhatsApp, Messages), otherwise copy to the clipboard
@@ -112,7 +114,7 @@ function dailyTile(btnId) {
     : used ? '<button class="btn" id="' + btnId + '">Practise it</button>'
     : '<button class="btn primary big" id="' + btnId + '">Play today\'s deal</button>';
   return '<div class="row wdaily' + (d || used ? ' done' : '') + '"><div class="dfan sm" aria-hidden="true"><i></i><i></i><i></i></div>' +
-    '<small class="dk">No. ' + dailyNo(k) + ' · today\'s deal</small><b class="dn">Daily Deal</b><small class="ds">' + sub + '</small><div class="dbtn">' + btn + '</div></div>';
+    '<small class="dk">' + dailyDate(k) + ' · today\'s deal</small><b class="dn">Daily Deal</b><small class="ds">' + sub + '</small><div class="dbtn">' + btn + '</div></div>';
 }
 
 function topPanel() {
@@ -121,4 +123,4 @@ function topPanel() {
 
 // ---------- effects: motion that explains play ----------
 
-export { copyText, dailyBlock, dailyTile, dailyNo, dailyStreak, dailyTried, dayKey, hashSeed, markDailyTry, nextDealIn, shareResult, shareText, topPanel, wireShare };
+export { copyText, dailyBlock, dailyDate, dailyTile, dailyNo, dailyStreak, dailyTried, dayKey, hashSeed, markDailyTry, nextDealIn, shareResult, shareText, topPanel, wireShare };
