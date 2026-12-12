@@ -5,7 +5,7 @@ import CFG from '../online-config.js';
 import Names from '../names.js';
 import { $, esc } from './dom.js';
 import { prof } from './profile.js';
-import { store } from './state.js';
+import { FAST, save, store } from './state.js';
 import { anonId } from './feedback.js';
 import { dailyDate, dailyNo, dailyStreak, dailyTried, dayKey, nextDealIn, shareResult } from './daily.js';
 import { newGame } from './flow.js';
@@ -44,7 +44,7 @@ export function showDailyIntro(showModal, hideModal, start) {
   const k = dayKey(), p = prof(), rec = p.daily[k], used = dailyTried(k), st = dailyStreak(p);
   if (rec) return showDailyResult(showModal, hideModal, start, k, true);
   const fan = '<div class="dfan" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>';
-  showModal('<div class="dintro">' + fan + '<p class="dkick">Today\'s deal · ' + dailyDate(k) + '</p><h2 class="dtitle">Daily Deal</h2>' +
+  showModal('<div class="dintro"><button class="x" id="dX" aria-label="Close">×</button>' + fan + '<p class="dkick">Today\'s deal · ' + dailyDate(k) + '</p><h2 class="dtitle">Daily Deal</h2>' +
     '<p class="dlede">Everyone in the world gets the <b>same cards</b> today. Beat the computer in <b>as few turns as you can</b> and see where you rank.</p>' +
     '<div class="dfacts"><div><b>' + (st || 0) + '</b><small>day streak</small></div><div><b>' + nextDealIn() + '</b><small>next deal</small></div></div>' +
     '<h3 class="dlock"><span aria-hidden="true">🔒</span> Same rules for everyone</h3><ul class="drules">' +
@@ -52,6 +52,7 @@ export function showDailyIntro(showModal, hideModal, start) {
     (used ? '<p class="dnote">You\'ve already used today\'s go, so this one is practice.</p>' : '') +
     '<div class="btns"><button class="btn" id="dBack">Not now</button><button class="btn primary big" id="dDeal">' + (used ? 'Practise (does not count)' : 'Play today\'s deal') + '</button></div></div>');
   $('#dBack').onclick = hideModal;
+  $('#dX').onclick = hideModal;
   $('#dDeal').onclick = () => { hideModal(); curtain(k, used); start(); };
 }
 
@@ -140,4 +141,20 @@ export function openDaily() {
   // the Daily is its own game (Tally, 11 Dec): clear the opening card and any house-rule card, so no editable rules sit under the intro
   ['#coach', '#trules', '#trules-gone', '#rhint'].forEach(s => { const e = document.querySelector(s); if (e) e.remove(); });
   showDailyIntro(showModal, hideModal, () => newGame({ daily: dayKey() }));
+}
+
+// First open of each day: the Daily is offered once, with an X. Pressing X (or anything else) shows it no more today.
+// After that it stays in the header and on the home card, so it never gets in the way of a normal game.
+export function maybeDailyPrompt() {
+  const p = prof();
+  if (!p || (FAST && !window.__MS_DAILYPOP)) return false;
+  const k = dayKey();
+  if (p.dailyPromptDay === k || dailyTried(k)) return false;
+  // never over a game that is under way
+  if (store.game && store.game.turns > 0 && store.game.phase !== 'over' && !store.game.meta?.daily) return false;
+  if (store.tour || store.demo || store.ui.busy || !$('#modal').classList.contains('hidden')) return false;
+  p.dailyPromptDay = k;
+  save();
+  showDailyIntro(showModal, hideModal, () => newGame({ daily: k }));
+  return true;
 }

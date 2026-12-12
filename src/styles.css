@@ -565,3 +565,5 @@ html.land #app{max-width:none}
 
 /* Daily bar: a strip above the table in the normal layout, so it never covers the table (11 Dec) */
 #dailyBar{position:static;flex:none;top:auto;right:auto;z-index:auto;width:100%;box-sizing:border-box;flex-direction:row;justify-content:space-between;align-items:center;gap:8px;border-radius:0;border:0;border-bottom:1px solid rgba(227,197,142,.5);padding:5px 12px;background:#0f1d40}
+.dintro{position:relative}
+.dintro .x{position:absolute;right:4px;top:4px;width:34px;height:34px;border-radius:50%;border:0;background:transparent;color:var(--bone);font-size:24px;line-height:1;cursor:pointer}
