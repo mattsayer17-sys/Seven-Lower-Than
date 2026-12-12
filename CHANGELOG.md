@@ -1,3 +1,6 @@
+- 12 Dec: last-card moment no longer holds other players' moves on the server; the last card commits at once and a late tap gets a quiet "Too late, they were first".
+- 12 Dec: Play friends button on the home card. Daily rules are locked in Setup while a Daily is on the table.
+- 12 Dec: server handler build d0af7cf9 deployed as edge function shed v22.
 - 12 Dec: the rules button works on the home screen too, opening How to play. The rules sheet explains pairs and face-down tries and the race.
 - 12 Dec: the race tap works on the phone: tap a legal face-down card while another player's try is open. The computer no longer stops a try with Done.
 - 12 Dec: face-down race (engine and server): while a face-down try is open, any other player may tap a legal face-down card; it stops the try. Missed tries are hidden from other players. No Done button: the try runs until it misses.
