@@ -4,7 +4,7 @@ import { $, esc } from './dom.js';
 import { later, ordinal, save, store } from './state.js';
 import { render } from './render.js';
 import { SFX } from './audio.js';
-import { RSYM } from './cards.js';
+import { RSYM, aceTop } from './cards.js';
 import { newGame } from './flow.js';
 import { prof, recordGame, rivalryHTML, syncRivals } from './profile.js';
 import { saveNudgeHTML, wireSaveNudge } from './saveprogress.js';
@@ -129,7 +129,7 @@ function showLegend() {
   const tiles = sp.map(k => {
     const e = r.ranks[k].effect, h = !!Meta.nonStandardHint(r, k);
     return '<div class="rl-tile' + (h ? ' house' : '') + '"><div class="rl-card' + (Shed.RANK_LIST.indexOf(k) > 9 ? ' court' : '') + '"><b>' + k + '</b>' + (RSYM[e] ? '<span class="rl-sym ' + e + '">' + RSYM[e] + '</span>' : '') + '</div><div class="rl-txt">' + esc(Shed.EFFECT_INFO[e]) + (h ? '<span class="htag">HOUSE</span>' : '') + '</div></div>';
-  }).join('') || '<p class="legend-std">No special cards on this table.</p>';
+  }).join('') + (aceTop(r) ? '<div class="rl-tile"><div class="rl-card court"><b>A</b><span class="rl-sym high">' + RSYM.high + '</span></div><div class="rl-txt">Highest card</div></div>' : '') || '<p class="legend-std">No special cards on this table.</p>';
   const std = Meta.isStandard(r);
   const off = Meta.houseLines(r).filter(l => / is a plain card here$| does not burn$/.test(l));
   const steps = '<div class="rl-steps"><div><span>1</span>Lowest card starts</div><div><span>2</span>Play equal or higher</div><div><span>3</span>' + (r.fourOfAKindBurns ? 'Four in a row burns the pile' : 'Burn cards clear the pile') + '</div></div>';

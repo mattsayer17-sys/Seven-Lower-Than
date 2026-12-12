@@ -13,7 +13,7 @@ import { hideModal, showModal } from './sheets.js';
 import { RSYM } from './cards.js';
 
 // the third value is the card's symbol (the same one the cards wear), so the rules and the cards match (Matt, 12 Dec)
-const RULES = [['2', 'resets the pile', 'reset'], ['7', 'next card must be 7 or lower', 'lower'], ['8', 'skips the next player', 'skip'], ['10', 'burns the pile', 'burn'], ['4×', 'four of a kind burns', 'burn'], ['A', 'is high', null]];
+const RULES = [['2', 'resets the pile', 'reset'], ['7', 'next card must be 7 or lower', 'lower'], ['8', 'skips the next player', 'skip'], ['10', 'burns the pile', 'burn'], ['4×', 'four of a kind burns', 'burn'], ['A', 'is high', 'high']];
 const dry = () => location.protocol === 'file:';
 
 // a name for the board: the profile's name if it is a real one, else a friendly made-up name that stays the same
