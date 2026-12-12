@@ -19,6 +19,11 @@ Last updated: 12 Dec 2026 18:30
 - Lower than (live 23 Nov, PR #7): "Lower than" (was "Seven lower than") picks its card like Skip and Invisible, default 7, never 2 or 10. Option `lowerRank`; codes keep the short form for 7 and carry the card otherwise; votes can move it ("Move Lower than to 6s"). No card moves onto one that a rule which is on already holds. Welcome card footer is a button that opens the full Rules tab.
 - Pacing (live 23 Nov, PR #8, Matt's playtest 22 Nov): effects run 1.4x longer on Normal (Fast 0.7x); the table waits for a burn (2.2 s), pick-ups (1.3 s, 2.6 s for 10+ with the OUCH) and forced pick-ups; a CPU's face-down follow-up try is quick (0.65 s on a match); achievement toast sits at the top, clear of cards; invisible card lands showing itself, goes see-through to show the card beneath, then back; last-card reveal is one move, turning over slowly while it grows to the centre (about 3.3 s). "Invisible card" is the name everywhere (was "Transparent card" in the Rules tab and votes).
 
+## In flight: first-ten-seconds (12 Dec, branch first-ten-seconds, not merged)
+- Walkthrough (Teach me, and Watch) is now played by the player: tap the glowing card, then Play. Only the glowing card takes a tap during a lesson; a 20 second nudge appears if stuck. Caption moved below the header.
+- Checks: npm run verify exit 0 (250 unit tests, all drive scripts, compare 0 differences on seeds 42, 7, 2026). tools/drive.js now plays the lesson moves as a person would.
+- Not yet done: a novice on a real phone (time to first card, questions asked); the new-player New game path (one Play button); offline and Daily entry review.
+
 ## Merged 12 Dec (Matt said both): PR #54 table-ux and PR #53 sign-in, into main at 8f4c9ae. Waiting on Matt: real-iPhone test of several quick cards and sign-in (Google and Apple) on the new TestFlight build.
 
 ## Done in table-ux (merged)

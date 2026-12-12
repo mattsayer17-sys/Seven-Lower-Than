@@ -204,7 +204,7 @@ input,textarea{user-select:text;-webkit-user-select:text}
 .achs{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ach{display:flex;gap:8px;align-items:center;background:#0e1938;border:1px solid #233a70;border-radius:12px;padding:8px;opacity:.42}.ach.on{opacity:1;border-color:#5b4a2a}.ach i{font-style:normal;font-size:20px}.ach b{display:block;font-size:12px;color:var(--bone)}.ach small{display:block;font-size:10.5px;color:#aaa79b;line-height:1.25}
 .copyta{width:100%;height:96px;margin-top:10px;background:#0d1836;border:1px solid #34508f;border-radius:10px;color:var(--bone);font:inherit;font-size:13px;padding:8px}
 /* walkthrough */
-#cap{z-index:2600}
+#cap{z-index:2600;top:calc(env(safe-area-inset-top) + 56px)}
 #cap b{display:block;color:var(--brass2);margin-bottom:3px;font-size:12px;}
 #finger{position:absolute;left:0;top:0;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:var(--brass2);box-shadow:0 0 0 4px rgba(227,197,142,.22),0 2px 8px rgba(0,0,0,.5);z-index:2700;pointer-events:none;transition:transform .55s cubic-bezier(.45,0,.2,1)}
 #finger.tap{animation:none}
