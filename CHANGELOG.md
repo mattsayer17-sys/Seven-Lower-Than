@@ -1,3 +1,4 @@
+- 12 Dec: symbols show only on the special cards in use: 2, 7, 8 and 10 in standard, and stinger or invisible when a table has them. The ace has no symbol (the ace symbol was added and reverted the same day).
 - 12 Dec: the rules card shows at the start of every game, the Daily included, with the symbol for each special card and any house changes under it. It replaces the opening card when a game is dealt.
 - 12 Dec: every special card has a symbol: reverse, again, pickup, red next and black next were missing and now have one. The same symbol is on the card, the rules card, the Daily rules and the caption.
 - 12 Dec: a one-line caption with its symbol appears the first time each special card lands in a game, standard ones too (2, 7, 8, 10), not only house rules.
