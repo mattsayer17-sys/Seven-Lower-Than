@@ -138,11 +138,10 @@ function computeLayout() {
     pos[c.id] = {
       cx: burnX + (c.id * 7 % 5 - 2),
       cy: L.centerCy + (c.id * 11 % 5 - 2),
-      rot: c.id * 31 % 40 - 20,
+      rot: c.id * 31 % 13 - 6,
       s: .62,
       z: i,
       down: true,
-      op: .55,
       nosh: true
     };
   });

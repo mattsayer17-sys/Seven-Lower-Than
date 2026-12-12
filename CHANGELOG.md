@@ -1,3 +1,7 @@
+- 12 Dec: card faces never show through the back (visibility guard), so symbols don't flash while cards are dealt face down.
+- 12 Dec: rule badges (2 reset, 7 lower, 8 skip, 10 burn) are brass discs, distinct from the navy card back.
+- 12 Dec: a burn by four of a kind shows "4 OF A KIND" and says so in the log.
+- 12 Dec: the burn pile is no longer faded; its cards sit in a tighter stack.
 - 12 Dec: big-hand layout check (tools/bighand-drive.js) now suppresses the Daily prompt like the other drivers; it had been failing at random when the prompt covered the hand.
 - 12 Dec: live-test accounts are confirmed through the service-role key path; compare reference re-baselined to the approved race and pair rules (src/reference.html = current build).
 - 12 Dec: online hidden-miss (a face-down try by another player) is counted apart from resyncs, so live test and online drive can tell them apart.
