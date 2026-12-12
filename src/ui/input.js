@@ -11,7 +11,8 @@ import { finalFlip, isFinalFlip } from './reveal.js';
 function humanTap(id) {
   if (store.ui.busy && !store.tour) hurryOwn();
   // mid last-card moment: keep the tap and play it the moment the go is yours (the law: taps are queued, not lost)
-  if (store.ui.busy && !store.tour && store.game && store.game.phase === 'play' && dramaLocked()) { store.ui.queued = id; return; }
+  // only your own go is queued during a last-card moment; someone else's slow motion never holds your taps (Matt, 12 Dec)
+  if (store.ui.busy && !store.tour && store.game && store.game.phase === 'play' && store.game.turn === 0 && dramaLocked()) { store.ui.queued = id; return; }
   if (!store.game || store.ui.busy || store.ui.intro || store.tour) return;
   const g = store.game,
     me = g.players[0],

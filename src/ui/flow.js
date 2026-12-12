@@ -244,11 +244,12 @@ function afterAction(r) {
     render();
     return;
   }
-  if (store.remote) store.remote.busy = true;
   const ev = r.event,
     mine = ev.pi === 0;
   // the last card of the last two players: this play runs in slow motion, then a breath before anything else
   const slow = store.ui.beat === ev.pi && fxOn();
+  // slow motion is theatre only: it must not hold the online game, so updates and other players' moves keep coming in (Matt, 12 Dec)
+  if (store.remote && !slow) store.remote.busy = true;
   if (slow) {
     table.classList.add('slowmo');
     later(() => table.classList.remove('slowmo'), 1800);

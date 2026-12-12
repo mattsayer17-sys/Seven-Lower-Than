@@ -1,3 +1,4 @@
+- 12 Dec: last-card slow motion is presentation only. It no longer holds online updates, and it only queues your own taps during your own go, so other players are never blocked while it plays.
 - 12 Dec: the Daily is offered once a day on first open, as a card with an X. Once closed it stays out of the way until the next day. It stays in the header button and the home card.
 - 12 Dec: the Daily shows its date (e.g. Sat 12 Dec) instead of a number everywhere it appeared.
 - 12 Dec: the Daily bar is a strip above the table, not a float over it, so it no longer covers names and table controls. The Normal game button from 11 Dec was removed (not needed).
