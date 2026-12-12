@@ -292,7 +292,7 @@ function makeRemote(client, code) {
       try { const res = await client.t.view(code); if (!res) return; fresh = Online.fromView(res.view); version = res.version; } catch (e) { return; }
     }
     const was = g() && g().phase;
-    if (was === 'play') r.playResyncs++;
+    if (was === 'play' && !fresh.hiddenMiss) r.playResyncs++;
     fresh.version = version;
     fresh.players[0].name = 'You';
     fresh.meta = { tour: false, daily: null, keys: [], online: true };

@@ -130,7 +130,8 @@
     } else {
       if (g.pending) return resync('their move while mine pending');
       try { result = replay(g, ev, rekeys); } catch (e) { return resync('replay threw', e.message); }
-      if (!result || !result.ok) return resync('replay refused', JSON.stringify([ev, result && result.err]));
+      // a hidden missed try is caught up from the snapshot by design: not a sync problem (Matt, 12 Dec)
+      if (!result || !result.ok) { if (ev.type === 'follow' && ev.hidden) snap.hiddenMiss = true; return resync('replay refused', JSON.stringify([ev, result && result.err])); }
       mode = 'step';
     }
     // face-down cards I have turned over for myself: their faces, and which ones they are

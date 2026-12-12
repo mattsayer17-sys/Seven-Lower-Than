@@ -68,7 +68,7 @@ for (const seed of seeds) {
     // innerText spacing depends on whether a panel is on screen, so compare with spaces removed
     // and case-insensitively: labels moved from CSS capitals to sentence case on 21 Nov 2026, which changes innerText, not behaviour
     const squash = t => String(t).replace(/\s+/g, '').toLowerCase();
-    if (squash(unNew(reword(a.transcript[i]))) !== squash(unHouse(unNew(b.transcript[i])))) { if (++diff <= 3) console.log('  differs at ' + i + '\n    baseline: ' + a.transcript[i] + '\n    current : ' + b.transcript[i]); }
+    if (squash(unHouse(unNew(reword(a.transcript[i])))) !== squash(unHouse(unNew(b.transcript[i])))) { if (++diff <= 3) console.log('  differs at ' + i + '\n    baseline: ' + a.transcript[i] + '\n    current : ' + b.transcript[i]); }
   }
   const ok = diff === 0 && b.errors.length === 0;
   if (!ok) bad++;

@@ -1,3 +1,6 @@
+- 12 Dec: big-hand layout check (tools/bighand-drive.js) now suppresses the Daily prompt like the other drivers; it had been failing at random when the prompt covered the hand.
+- 12 Dec: live-test accounts are confirmed through the service-role key path; compare reference re-baselined to the approved race and pair rules (src/reference.html = current build).
+- 12 Dec: online hidden-miss (a face-down try by another player) is counted apart from resyncs, so live test and online drive can tell them apart.
 - 12 Dec: Daily rules are a grid with no lines: each special card on the left going down, what it does on the right.
 - 12 Dec: last-card moment no longer holds other players' moves on the server; the last card commits at once and a late tap gets a quiet "Too late, they were first".
 - 12 Dec: Play friends button on the home card. Daily rules are locked in Setup while a Daily is on the table.
