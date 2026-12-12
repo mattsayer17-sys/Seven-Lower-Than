@@ -140,10 +140,13 @@ function showLegend() {
     + '<h3>Order, low to high</h3>' + ranks
     + '<h3>Pairs</h3><p class="rl-p">Tap a card, then tap a lifted card of the same rank to keep it back. Play sends the rest. Two queens, keep one: tap a queen, tap the other, then Play.</p>'
     + '<h3>Face-down tries</h3><p class="rl-p">After a face-down card goes on, tap another face-down card to try it. A match goes on and you try again. A miss goes into your hand and your go ends. Anyone can stop a try with a legal tap of their own face-down card. The first legal tap wins.</p>'
-    + '<label class="row"><span>Move hints<small>What you can play each turn. Your turn always shows</small></span><input type="checkbox" id="lTips"' + (store.settings.tips ? ' checked' : '') + '></label><div class="btns"><button class="btn" id="lClose">Close</button><button class="btn primary" id="lSetup">Change rules</button></div>');
+    + '<label class="row"><span>Move hints<small>What you can play each turn. Your turn always shows</small></span><input type="checkbox" id="lTips"' + (store.settings.tips ? ' checked' : '') + '></label>' + '<label class="row"><span>Card reminders<small>The first time a special card lands, say what it does</small></span><input type="checkbox" id="lHints"' + (store.settings.ruleHints !== false ? ' checked' : '') + '></label>' + '<label class="row"><span>Sound<small>Card sounds and effects</small></span><input type="checkbox" id="lSnd"' + (store.settings.sound ? ' checked' : '') + '></label>' + '<div class="btns"><button class="btn" id="lClose">Close</button><button class="btn primary" id="lSetup">Change rules</button></div>');
   $('#lClose').onclick = hideModal;
   // turn the move hints off or on mid-game, without leaving the table (Matt, 6 Dec)
   $('#lTips').onchange = () => { store.settings.tips = $('#lTips').checked; save(); render(); };
+  // the same switches as Setup, so sound and reminders can be turned off without leaving the table (Matt, 12 Dec)
+  $('#lHints').onchange = () => { store.settings.ruleHints = $('#lHints').checked; save(); };
+  $('#lSnd').onchange = () => { store.settings.sound = $('#lSnd').checked; save(); };
   // solo: the quick house-rules card on the felt; online the table's rules change by vote, in Setup
   $('#lSetup').onclick = () => { hideModal(); if (store.game && store.game.online) showSetup('rules'); else showWelcome(); };
 }
