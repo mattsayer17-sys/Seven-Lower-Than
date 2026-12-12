@@ -10,7 +10,7 @@ import Meta from '../rules-meta.js';
 import { $, esc } from './dom.js';
 import { FAST, store } from './state.js';
 import { hideWelcome } from './welcome.js';
-import { RSYM, aceTop } from './cards.js';
+import { RSYM } from './cards.js';
 
 let keys = null;
 
@@ -24,7 +24,6 @@ export function showTableRules() {
     const e = g.rules.ranks[k].effect;
     return '<li><span class="rl-sym ' + e + '">' + (RSYM[e] || '') + '</span><b>' + esc(k) + '</b> ' + esc(Shed.EFFECT_INFO[e]) + '</li>';
   });
-  if (aceTop(g.rules)) rows.push('<li><span class="rl-sym high">' + RSYM.high + '</span><b>A</b> Highest card</li>');
   // house changes that are not a card's job, e.g. "Four of a kind does not burn"
   const extra = Meta.houseLines(g.rules).filter(l => !/ = /.test(l));
   const c = document.createElement('section');
