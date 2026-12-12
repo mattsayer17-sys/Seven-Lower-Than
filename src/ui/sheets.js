@@ -4,6 +4,7 @@ import { $, esc } from './dom.js';
 import { later, ordinal, save, store } from './state.js';
 import { render } from './render.js';
 import { SFX } from './audio.js';
+import { RSYM } from './cards.js';
 import { newGame } from './flow.js';
 import { prof, recordGame, rivalryHTML, syncRivals } from './profile.js';
 import { saveNudgeHTML, wireSaveNudge } from './saveprogress.js';
@@ -124,11 +125,22 @@ function showLegend() {
   const r = store.game.rules;
   const order = Shed.RANK_LIST.slice().sort((a, b) => r.ranks[a].power - r.ranks[b].power || Shed.RANK_LIST.indexOf(a) - Shed.RANK_LIST.indexOf(b));
   const sp = Shed.RANK_LIST.filter(k => r.ranks[k].effect);
-  // house rules (anything that differs from the standard game) are tagged, so a player new to this table sees them first
-  const rows = sp.map(k => { const h = !!Meta.nonStandardHint(r, k); return '<div class="row' + (h ? ' house' : '') + '"><span><b style="color:var(--brass2)">' + k + '</b> &nbsp;' + esc(Shed.EFFECT_INFO[r.ranks[k].effect]) + (h ? '<span class="htag">HOUSE</span>' : '') + '</span></div>'; }).join('') || '<div class="row"><span>No special cards</span></div>';
+  // special cards as small card tiles: the rank, its symbol, and one short line; house rules are tagged
+  const tiles = sp.map(k => {
+    const e = r.ranks[k].effect, h = !!Meta.nonStandardHint(r, k);
+    return '<div class="rl-tile' + (h ? ' house' : '') + '"><div class="rl-card' + (Shed.RANK_LIST.indexOf(k) > 9 ? ' court' : '') + '"><b>' + k + '</b>' + (RSYM[e] ? '<span class="rl-sym ' + e + '">' + RSYM[e] + '</span>' : '') + '</div><div class="rl-txt">' + esc(Shed.EFFECT_INFO[e]) + (h ? '<span class="htag">HOUSE</span>' : '') + '</div></div>';
+  }).join('') || '<p class="legend-std">No special cards on this table.</p>';
   const std = Meta.isStandard(r);
   const off = Meta.houseLines(r).filter(l => / is a plain card here$| does not burn$/.test(l));
-  showModal('<h2>This table</h2><p class="legend-std">' + (std ? 'Standard rules.' : 'Standard rules, with the house rules marked.') + (off.length ? ' ' + esc(off.join('. ')) + '.' : '') + '</p><p><b>Pairs:</b> tap a card of a rank, then tap a lifted card to keep it back. Play sends the rest. For example, two queens and keep one: tap one queen, then Play.</p><p><b>Face-down tries:</b> after a face-down card goes on, tap another face-down card to try it. A match goes on and you try again. A miss goes into your hand and your go ends. Anyone can stop a try by tapping one of their own face-down cards that is legal. The first legal tap wins.</p><p>Lowest card starts. Play equal or higher than the pile.' + (r.fourOfAKindBurns ? ' Four of a kind in a row burns the pile.' : '') + '</p>' + '<h3>Special cards</h3>' + rows + '<h3>Order, low to high</h3><p>' + order.join(' › ') + '</p>' + '<label class="row"><span>Move hints<small>What you can play each turn. Your turn always shows</small></span><input type="checkbox" id="lTips"' + (store.settings.tips ? ' checked' : '') + '></label><div class="btns"><button class="btn" id="lClose">Close</button><button class="btn primary" id="lSetup">Change rules</button></div>');
+  const steps = '<div class="rl-steps"><div><span>1</span>Lowest card starts</div><div><span>2</span>Play equal or higher</div><div><span>3</span>' + (r.fourOfAKindBurns ? 'Four in a row burns the pile' : 'Burn cards clear the pile') + '</div></div>';
+  const ranks = '<div class="rl-order">' + order.map(k => '<span class="' + (r.ranks[k].effect ? 'sp' : '') + '">' + k + '</span>').join('') + '</div>';
+  showModal('<h2>This table</h2><p class="legend-std">' + (std ? 'Standard rules.' : 'Standard rules, with the house rules marked.') + (off.length ? ' ' + esc(off.join('. ')) + '.' : '') + '</p>'
+    + steps
+    + '<h3>Special cards</h3><div class="rl-grid">' + tiles + '</div>'
+    + '<h3>Order, low to high</h3>' + ranks
+    + '<h3>Pairs</h3><p class="rl-p">Tap a card, then tap a lifted card of the same rank to keep it back. Play sends the rest. Two queens, keep one: tap a queen, tap the other, then Play.</p>'
+    + '<h3>Face-down tries</h3><p class="rl-p">After a face-down card goes on, tap another face-down card to try it. A match goes on and you try again. A miss goes into your hand and your go ends. Anyone can stop a try with a legal tap of their own face-down card. The first legal tap wins.</p>'
+    + '<label class="row"><span>Move hints<small>What you can play each turn. Your turn always shows</small></span><input type="checkbox" id="lTips"' + (store.settings.tips ? ' checked' : '') + '></label><div class="btns"><button class="btn" id="lClose">Close</button><button class="btn primary" id="lSetup">Change rules</button></div>');
   $('#lClose').onclick = hideModal;
   // turn the move hints off or on mid-game, without leaving the table (Matt, 6 Dec)
   $('#lTips').onchange = () => { store.settings.tips = $('#lTips').checked; save(); render(); };
