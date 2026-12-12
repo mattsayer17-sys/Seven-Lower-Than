@@ -61,6 +61,14 @@ header{height:44px;flex:none;display:flex;align-items:center;justify-content:spa
 .card.dragging,.card.dragging .inner{transition:none!important}
 .inner{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .4s cubic-bezier(.2,.85,.25,1)}
 .card.down .inner{transform:rotateY(180deg)}
+/* a face-down card never shows its face, and a face-up card never shows its back (Matt, 12 Dec: symbols showed through on phones).
+   Belt and braces for WebKit, where 3D backface-visibility can fail. The hidden side switches off after the card has half turned. */
+.front{transition:visibility 0s linear .2s}
+.back{transition:visibility 0s linear .2s}
+.card.down .front{visibility:hidden}
+.card:not(.down) .back{visibility:hidden}
+.card:not(.down) .front{visibility:visible;transition-delay:0s}
+.card.down .back{visibility:visible;transition-delay:0s}
 .front,.back{position:absolute;inset:0;border-radius:calc(var(--cw)*.1);backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 1px 2px rgba(0,0,0,.5),0 4px 10px rgba(0,0,0,.28)}
 .front{background:#fdfdfc;color:var(--ink);overflow:hidden;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;box-shadow:inset 0 0 0 1px rgba(0,0,0,.14),0 1px 1.5px rgba(0,0,0,.45),0 3px 8px rgba(0,0,0,.25)}
 .front.red{color:var(--red)}
@@ -575,10 +583,10 @@ header .hbtn::after,header #bProf::after{content:"";position:absolute;inset:-7px
 .hbtn .dlab{font-size:12px;font-weight:700;letter-spacing:.02em;color:var(--brass2);white-space:nowrap}
 
 /* card symbols (11 Dec): one per rule, drawn in the middle of the face and shown only when the table's rules use that card */
-.rsym{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:44%;aspect-ratio:1;border-radius:50%;background:rgba(9,18,44,.94);box-shadow:0 0 0 2px #e3c58e,0 2px 6px rgba(0,0,0,.45);display:grid;place-items:center;font-size:clamp(14px,4.2vw,22px);line-height:1;color:#e3c58e;pointer-events:none;z-index:3}
+.rsym{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:44%;aspect-ratio:1;border-radius:50%;background:#e9d29a;box-shadow:0 0 0 2px #14244d,0 2px 5px rgba(0,0,0,.3);display:grid;place-items:center;font-size:clamp(14px,4.2vw,22px);line-height:1;color:#14244d;pointer-events:none;z-index:3}
 .rsym svg{width:62%;height:62%;display:block}
-.rsym.burn{color:#ffb347}
-.rsym.transparent{color:#f3ecdc}
+.rsym.burn{color:#b43c12}
+.rsym.transparent{color:#14244d}
 
 /* sideways table (11 Dec): the whole app turns a quarter, so the table reads landscape on a phone held sideways too */
 html.land #app{max-width:none}
@@ -591,6 +599,26 @@ html.land #app{max-width:none}
 
 /* race cue: a quiet outline on my face-down cards while a face-down try is open to any player (Matt, 12 Dec) */
 #table.race-open .card.mydown{outline:1px dashed rgba(255,226,140,.5);outline-offset:3px;border-radius:10px}
+
+/* visual rules sheet (Matt, 12 Dec: the rules read as long and dull) */
+.rl-steps{display:grid;grid-template-columns:1fr;gap:6px;margin:10px 0 4px}
+.rl-steps div{display:flex;align-items:center;gap:10px;background:#1d3370;border-radius:10px;padding:8px 10px;font-size:14px;font-weight:600}
+.rl-steps span{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--brass2);color:#1a1409;font-weight:800;font-size:13px;flex:none}
+.rl-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}
+.rl-tile{display:flex;flex-direction:column;align-items:flex-start;gap:6px;position:relative}
+.rl-tile.house{outline:1px solid var(--brass2);outline-offset:4px;border-radius:8px}
+.rl-card{width:58px;height:78px;border-radius:7px;background:#fbf8ef;color:#14244d;box-shadow:0 1px 3px rgba(0,0,0,.4);position:relative;display:flex;align-items:flex-start;justify-content:flex-start}
+.rl-card b{font-size:20px;font-weight:800;padding:3px 0 0 6px;line-height:1}
+.rl-card.court b{color:#7a1f1f}
+.rl-sym{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:30px;height:30px;border-radius:50%;background:#e9d29a;box-shadow:0 0 0 2px #14244d;display:grid;place-items:center;color:#14244d}
+.rl-sym svg{width:18px;height:18px}
+.rl-sym.burn{color:#b43c12}
+.rl-txt{font-size:12.5px;line-height:1.3;color:#f3efe2}
+.rl-tile .htag{margin-left:0}
+.rl-order{display:flex;flex-wrap:wrap;gap:4px}
+.rl-order span{min-width:26px;text-align:center;padding:4px 3px;border-radius:6px;background:#1d3370;font-size:13px;font-weight:700}
+.rl-order span.sp{background:var(--brass2);color:#1a1409}
+.rl-p{font-size:13.5px;line-height:1.4;color:#d8d4c6;margin:0 0 6px}
 
 </style>
 </head>
@@ -7482,13 +7510,15 @@ html.land #app{max-width:none}
     const r = store.game.rules;
     const order = import_engine5.default.RANK_LIST.slice().sort((a, b) => r.ranks[a].power - r.ranks[b].power || import_engine5.default.RANK_LIST.indexOf(a) - import_engine5.default.RANK_LIST.indexOf(b));
     const sp = import_engine5.default.RANK_LIST.filter((k) => r.ranks[k].effect);
-    const rows = sp.map((k) => {
-      const h = !!import_rules_meta4.default.nonStandardHint(r, k);
-      return '<div class="row' + (h ? " house" : "") + '"><span><b style="color:var(--brass2)">' + k + "</b> &nbsp;" + esc(import_engine5.default.EFFECT_INFO[r.ranks[k].effect]) + (h ? '<span class="htag">HOUSE</span>' : "") + "</span></div>";
-    }).join("") || '<div class="row"><span>No special cards</span></div>';
+    const tiles = sp.map((k) => {
+      const e = r.ranks[k].effect, h = !!import_rules_meta4.default.nonStandardHint(r, k);
+      return '<div class="rl-tile' + (h ? " house" : "") + '"><div class="rl-card' + (import_engine5.default.RANK_LIST.indexOf(k) > 9 ? " court" : "") + '"><b>' + k + "</b>" + (RSYM[e] ? '<span class="rl-sym ' + e + '">' + RSYM[e] + "</span>" : "") + '</div><div class="rl-txt">' + esc(import_engine5.default.EFFECT_INFO[e]) + (h ? '<span class="htag">HOUSE</span>' : "") + "</div></div>";
+    }).join("") || '<p class="legend-std">No special cards on this table.</p>';
     const std = import_rules_meta4.default.isStandard(r);
     const off2 = import_rules_meta4.default.houseLines(r).filter((l) => / is a plain card here$| does not burn$/.test(l));
-    showModal('<h2>This table</h2><p class="legend-std">' + (std ? "Standard rules." : "Standard rules, with the house rules marked.") + (off2.length ? " " + esc(off2.join(". ")) + "." : "") + "</p><p><b>Pairs:</b> tap a card of a rank, then tap a lifted card to keep it back. Play sends the rest. For example, two queens and keep one: tap one queen, then Play.</p><p><b>Face-down tries:</b> after a face-down card goes on, tap another face-down card to try it. A match goes on and you try again. A miss goes into your hand and your go ends. Anyone can stop a try by tapping one of their own face-down cards that is legal. The first legal tap wins.</p><p>Lowest card starts. Play equal or higher than the pile." + (r.fourOfAKindBurns ? " Four of a kind in a row burns the pile." : "") + "</p><h3>Special cards</h3>" + rows + "<h3>Order, low to high</h3><p>" + order.join(" › ") + '</p><label class="row"><span>Move hints<small>What you can play each turn. Your turn always shows</small></span><input type="checkbox" id="lTips"' + (store.settings.tips ? " checked" : "") + '></label><div class="btns"><button class="btn" id="lClose">Close</button><button class="btn primary" id="lSetup">Change rules</button></div>');
+    const steps = '<div class="rl-steps"><div><span>1</span>Lowest card starts</div><div><span>2</span>Play equal or higher</div><div><span>3</span>' + (r.fourOfAKindBurns ? "Four in a row burns the pile" : "Burn cards clear the pile") + "</div></div>";
+    const ranks = '<div class="rl-order">' + order.map((k) => '<span class="' + (r.ranks[k].effect ? "sp" : "") + '">' + k + "</span>").join("") + "</div>";
+    showModal('<h2>This table</h2><p class="legend-std">' + (std ? "Standard rules." : "Standard rules, with the house rules marked.") + (off2.length ? " " + esc(off2.join(". ")) + "." : "") + "</p>" + steps + '<h3>Special cards</h3><div class="rl-grid">' + tiles + "</div><h3>Order, low to high</h3>" + ranks + '<h3>Pairs</h3><p class="rl-p">Tap a card, then tap a lifted card of the same rank to keep it back. Play sends the rest. Two queens, keep one: tap a queen, tap the other, then Play.</p><h3>Face-down tries</h3><p class="rl-p">After a face-down card goes on, tap another face-down card to try it. A match goes on and you try again. A miss goes into your hand and your go ends. Anyone can stop a try with a legal tap of their own face-down card. The first legal tap wins.</p><label class="row"><span>Move hints<small>What you can play each turn. Your turn always shows</small></span><input type="checkbox" id="lTips"' + (store.settings.tips ? " checked" : "") + '></label><div class="btns"><button class="btn" id="lClose">Close</button><button class="btn primary" id="lSetup">Change rules</button></div>');
     $("#lClose").onclick = hideModal;
     $("#lTips").onchange = () => {
       store.settings.tips = $("#lTips").checked;
@@ -8233,7 +8263,7 @@ html.land #app{max-width:none}
       const c = ev.cards;
       t = n + " played " + (c.length > 1 ? c.length + " × " : "") + c[0].rank;
     }
-    if (ev.burned) t += " and burned the pile";
+    if (ev.burned) t += " and burned the pile" + (fourOfAKindBurn(ev) ? " (4 of a kind)" : "");
     if (ev.forced) t += ". " + who(ev.forced.pi) + " must pick up " + ev.forced.count + stingerNote(ev.forced.stingers);
     if (ev.skipped != null) t += ". " + (ev.skippedAll || [ev.skipped]).map(who).join(" and ") + (ev.skippedAll && ev.skippedAll.length > 1 ? " are skipped" : " is skipped");
     if (ev.reversed) t += ". Direction reversed";
@@ -8244,8 +8274,12 @@ html.land #app{max-width:none}
   function outNote(r) {
     return r.out ? " (" + who(r.event.pi) + (r.event.pi === 0 ? " are out, " : " is out, ") + ordinal(store.game.finished.indexOf(r.event.pi) + 1) + ")" : "";
   }
+  function fourOfAKindBurn(ev) {
+    const c = ev.cards ? ev.cards[ev.cards.length - 1] : ev.card;
+    return !!(ev.burned && c && store.game && import_engine7.default.effect(store.game.rules, c) !== "burn");
+  }
   function flashLabel(ev) {
-    if (ev.burned) return "BURN";
+    if (ev.burned) return fourOfAKindBurn(ev) ? "4 OF A KIND" : "BURN";
     if (ev.stung) return fxOn() ? "" : "STUNG";
     if (ev.forced) return "PICK UP!";
     if (ev.skipped != null) return "SKIP";
@@ -9000,11 +9034,10 @@ html.land #app{max-width:none}
       pos[c.id] = {
         cx: burnX + (c.id * 7 % 5 - 2),
         cy: L.centerCy + (c.id * 11 % 5 - 2),
-        rot: c.id * 31 % 40 - 20,
+        rot: c.id * 31 % 13 - 6,
         s: 0.62,
         z: i,
         down: true,
-        op: 0.55,
         nosh: true
       };
     });
