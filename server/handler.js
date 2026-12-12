@@ -372,21 +372,12 @@ async function handle(db, uid, b, ip, ctx) {
     let gr = gamePre;
     if (!gr || !gr.data) return reply({ error: 'No game' }, 404);
     let g = gr.data.state;
-    // Last-card hold: while the final face-down card is turning, the other player's move waits for it to finish, then
-    // is applied to the fresh game. The player who turned the card is never held.
+    // No last-card hold (Matt, 12 Dec): the server takes moves in the order they arrive. The last card commits at once,
+    // and another player's legal tap can still reach the server during the slow-motion moment (slow motion is theatre).
     const me = T.seatOf(g, uid);
-    if (g.hold && g.hold.until > Date.now() && g.hold.pi !== me) {
-      await new Promise(res => setTimeout(res, Math.min(g.hold.until - Date.now(), 4000)));
-      gr = await db.from('shed_games').select('state,version').eq('code', code).maybeSingle();
-      if (!gr || !gr.data) return reply({ error: 'No game' }, 404);
-      g = gr.data.state;
-    }
-    const a = b.action || {};
-    const finalNow = a.type === 'blind' && T.finalFlipOn(g, me, a.id);
     const r = T.applyAction(g, uid, b.action);
     if (!r.ok) return reply({ error: r.err || 'Not allowed' }, 400);
-    if (finalNow) g.hold = { pi: me, until: Date.now() + 3500 };
-    else if (g.hold && g.hold.until <= Date.now()) delete g.hold;
+    if (g.hold) delete g.hold;
     if (!await saveGame(db, code, g, gr.data.version)) return reply({ error: 'Out of date, try again' }, 409);
     return reply({ ok: true });
   }

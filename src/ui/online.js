@@ -218,6 +218,7 @@ function makeRemote(client, code) {
       const won = !!lev && lev.type === 'race' && lev.pi === 0;
       if (!won) {
         // someone else was first, or the card was not legal by the time it arrived: catch up from the server
+        setMsg('Too late, they were first');
         game.pending = false;
         r.inflight--;
         r.busy = false;
