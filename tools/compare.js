@@ -20,6 +20,8 @@ const REWORD = [
   [/ is the Mouse this round\./g, ' is the Shiphead this round.'],
   [/ is the Mouse\./g, ' is the Shiphead.'],
   ['is the Mouse.', 'is the Shiphead.'],
+  // 12 Dec 2026: This table has Card reminders and Sound switches (same as Setup)
+  [/Your turn always shows Close/, 'Your turn always shows Card reminders The first time a special card lands, say what it does Sound Card sounds and effects Close'],
   // 6 Dec 2026: header stats use drawn icons, so only the numbers remain as text
   [/ · 1st (\d+) · Mouse (\d+)/g, ' $1 $2'],
   [/· Mouse (\d+)/g, '· 🪨 $1'],
