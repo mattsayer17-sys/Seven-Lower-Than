@@ -126,6 +126,29 @@
         try { j = await r.json(); } catch (e) {}
         return { ok: false, error: authError(j, 'No saved progress uses that email') };
       },
+      // Google or Apple (12 Dec). From a phone that is already anonymous, `linking` attaches the provider to that same
+      // account, so head to head and streaks stay with it. Otherwise it signs in to whichever account the provider has.
+      // Returns the URL to open in a browser, or null if the server would not start it.
+      async oauthUrl(provider, redirectTo, linking) {
+        const q = 'provider=' + encodeURIComponent(provider) + '&redirect_to=' + encodeURIComponent(redirectTo);
+        if (!linking || !session) return base + '/auth/v1/authorize?' + q;
+        const r = await fetch(base + '/auth/v1/user/identities/authorize?' + q + '&skip_http_redirect=true', { headers: await auth() });
+        let j = {};
+        try { j = await r.json(); } catch (e) {}
+        return r.ok && j.url ? j.url : null;
+      },
+      // Back from the provider. The tokens arrive in the URL fragment (#access_token=...). Keeps the session they carry.
+      async finishOAuth(fragment) {
+        const p = new URLSearchParams(String(fragment || '').replace(/^#/, ''));
+        const access = p.get('access_token');
+        if (!access) return { ok: false, error: p.get('error_description') || 'Sign-in was cancelled' };
+        const r = await fetch(base + '/auth/v1/user', { headers: { apikey: cfg.key, Authorization: 'Bearer ' + access } });
+        let u = null;
+        try { u = await r.json(); } catch (e) {}
+        if (!r.ok || !u || !u.id) return { ok: false, error: 'Could not finish signing in. Try again' };
+        keep({ access_token: access, refresh_token: p.get('refresh_token'), expires_in: Number(p.get('expires_in')) || 3600, user: u });
+        return { ok: true, uid: u.id, email: u.email || null };
+      },
       // drop the saved session (after the account is deleted)
       forget() { session = null; try { kv.setItem(KEY, 'null'); } catch (e) {} },
       get token() { return session && session.access; },

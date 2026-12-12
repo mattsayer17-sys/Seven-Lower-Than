@@ -81,3 +81,35 @@ test('a missing table reads as null, and network failure is an error', async () 
   global.fetch = async () => { throw new TypeError('Failed to fetch'); };
   await assert.rejects(() => Net.supabaseTransport(cfg).call({}), /fetch/);
 });
+
+test('Google or Apple sign-in: a new phone goes to the provider, an anonymous phone links to its own account', async () => {
+  const mem = {};
+  const store = { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = v; } };
+  const { f, calls } = fakeFetch(url => (url.includes('/auth/v1/signup') ? login() : url.includes('identities/authorize') ? { status: 200, body: { url: 'https://accounts.google.com/o/oauth2/auth?x=1' } } : { status: 200, body: {} }));
+  global.fetch = f;
+  const t = Net.supabaseTransport(cfg, store);
+  const fresh = await t.oauthUrl('google', 'https://playshiphead.com/', false);
+  assert.equal(fresh, 'https://x.supabase.co/auth/v1/authorize?provider=google&redirect_to=https%3A%2F%2Fplayshiphead.com%2F');
+  assert.equal(calls.length, 0, 'no call before there is a session');
+  await t.call({ op: 'profile', name: 'A' });
+  const linked = await t.oauthUrl('apple', 'https://playshiphead.com/', true);
+  assert.equal(linked, 'https://accounts.google.com/o/oauth2/auth?x=1');
+  const c = calls.at(-1);
+  assert.ok(c.url.includes('/auth/v1/user/identities/authorize?provider=apple'));
+  assert.ok(c.url.includes('skip_http_redirect=true'));
+  assert.equal(c.opt.headers.Authorization, 'Bearer tok1');
+});
+
+test('finishing a provider sign-in keeps the tokens it returns; a cancelled one says why', async () => {
+  const mem = {};
+  const store = { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = v; } };
+  const { f } = fakeFetch(() => ({ status: 200, body: { id: 'g1', email: 'matt@example.com', is_anonymous: false } }));
+  global.fetch = f;
+  const t = Net.supabaseTransport(cfg, store);
+  const ok = await t.finishOAuth('#access_token=at9&refresh_token=rt9&expires_in=3600&token_type=bearer');
+  assert.deepEqual(ok, { ok: true, uid: 'g1', email: 'matt@example.com' });
+  assert.equal(JSON.parse(mem['ms.online.session']).access, 'at9');
+  const no = await t.finishOAuth('#error=access_denied&error_description=User+cancelled');
+  assert.equal(no.ok, false);
+  assert.equal(no.error, 'User cancelled');
+});
