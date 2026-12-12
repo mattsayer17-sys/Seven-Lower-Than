@@ -13,11 +13,17 @@ function humanTap(id) {
   // mid last-card moment: keep the tap and play it the moment the go is yours (the law: taps are queued, not lost)
   // only your own go is queued during a last-card moment; someone else's slow motion never holds your taps (Matt, 12 Dec)
   if (store.ui.busy && !store.tour && store.game && store.game.phase === 'play' && store.game.turn === 0 && dramaLocked()) { store.ui.queued = id; return; }
-  if (!store.game || store.ui.busy || store.ui.intro || store.tour) return;
+  if (!store.game || store.ui.busy || store.ui.intro || (store.tour && !store.tour.want)) return;
   const g = store.game,
     me = g.players[0],
     c = findCard(id);
   if (!c) return;
+  // walkthrough: only the glowing card takes a tap for this step
+  if (store.tour && +id !== store.tour.want) {
+    shake(id);
+    hint('Tap the glowing card for this step');
+    return;
+  }
   if (g.phase === 'swap') {
     if (me.hand.includes(c)) store.ui.swapSel = store.ui.swapSel === id ? null : id;else if (me.up.includes(c) && store.ui.swapSel != null) {
       if (Shed.swap(g, 0, store.ui.swapSel, id) && store.remote) store.remote.send({ type: 'swap', hand: store.ui.swapSel, up: id });

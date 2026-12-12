@@ -3,7 +3,6 @@ import { FAST, applyCB, applyFelt, applySkill, save, store } from './state.js';
 import { allCards } from './cards.js';
 import { render } from './render.js';
 import { cpuStep, newGame } from './flow.js';
-import { humanPlay } from './input.js';
 import { prof, unlock } from './profile.js';
 import { hideModal } from './sheets.js';
 import { showSetup } from './setup.js';
@@ -118,21 +117,28 @@ async function pointTap(el, act) {
   await sleep(450);
 }
 
+// The player makes this move: the glowing card is the only one that takes a tap (input.js), then Play sends it.
+// After 20 seconds with no move, the caption says what to do (nobody is left stuck on a step).
 async function tapCard(id) {
   const el = store.els[id];
   store.tour.glow = id;
+  store.tour.want = +id;
+  store.tour.waiting = false;
   render();
   fingerAt(el);
-  await sleep(850);
-  fingerTap();
-  await sleep(250);
-  store.ui.sel = [id];
-  render();
-  await sleep(450);
+  const t0 = Date.now();
+  let nudged = false;
+  await until(() => {
+    if (!nudged && Date.now() - t0 > 20000) {
+      nudged = true;
+      capShow('Stuck?', 'Tap the glowing card, then press Play.');
+    }
+    return store.tour.waiting;
+  }, 1e9);
   store.tour.glow = null;
-  store.tour.waiting = false;
-  humanPlay([id]);
-  await until(() => store.tour.waiting);
+  store.tour.want = null;
+  $('#finger').classList.add('hidden');
+  render();
   await sleep(500);
 }
 
@@ -219,27 +225,19 @@ async function startDemo(opts) {
     $('#app').classList.add('walk');
     const T = store.tour,
       ids = T.ids;
-    capShow('Your cards', 'Last one holding cards is the Shiphead. You play from your hand first, then your face-up cards, then the face-down ones.');
-    await sleep(600);
-    await capWait();
-    capShow('Equal or higher', 'The pile shows a 6. Play a card that is equal or higher. Here goes a 9.');
+    // learn by doing: every step is one move from you, with no Continue buttons in between
+    capShow('Your go', 'The pile shows a 6. Tap the glowing 9, then press Play. Equal or higher goes on.');
     await tapCard(ids.nine);
-    await capWait();
-    capShow('The CPU plays', 'Now the CPU takes its turn. Its King is high.');
+    capShow('The computer', 'Its King is high, so it plays that.');
     await cpuMove();
-    await capWait();
-    capShow('10 burns', 'Only an ace beats a King, and a 2 resets. A 10 is different: it burns the whole pile and you go again.');
+    capShow('10 burns', 'Tap the glowing 10, then Play. It burns the whole pile and you go again.');
     await tapCard(ids.ten);
-    await capWait();
-    capShow('Skip a go', 'This table has Skip a go on 8s. The next player misses a turn. With 2 players, that means you go again.');
+    capShow('Skip a go', 'An 8 skips the next player. With two players, you go again.');
     await tapCard(ids.eight);
-    await capWait();
-    capShow('Play again', 'You were given another go. A Queen beats the 8.');
+    capShow('Your go again', 'A Queen beats the 8. Tap the glowing Queen, then Play.');
     await tapCard(ids.queen);
-    await capWait();
-    capShow('No move? Pick up', 'A Queen needs a Queen or higher, or a 2 or a 10. When you cannot play, you pick up the whole pile. Watch the computer player.');
+    capShow('No move? Pick up', 'The computer cannot beat a Queen, so it picks up the pile.');
     await cpuMove();
-    await capWait();
     if (beginner) {
       capShow('The five cards to know', '2 resets: anything goes on it. 7: the next player plays 7 or lower. 8: the next player misses a go. 10 burns the pile. Aces are high.');
       await capWait();

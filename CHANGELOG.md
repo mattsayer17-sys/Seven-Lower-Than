@@ -1,3 +1,4 @@
+- 12 Dec: Walkthrough (Teach me) is now played by you: tap the glowing card, then Play, with no Continue buttons between moves; only the glowing card takes a tap in the lesson, and a nudge appears after 20 seconds. The caption sits below the header.
 - 12 Dec: This table (the i) has Card reminders and Sound switches, the same as Setup, so they can be turned off mid-game. The Sound switch is there on phones where the header button is hidden.
 - 12 Dec: Continue with Google and Continue with Apple on the save-progress screen. Opens the provider in the system browser on iPhone and comes back through com.playshiphead.app://callback; the account is linked to this phone's anonymous account so progress stays.
 - 12 Dec: symbols show only on the special cards in use: 2, 7, 8 and 10 in standard, and stinger or invisible when a table has them. The ace has no symbol (the ace symbol was added and reverted the same day).

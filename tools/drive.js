@@ -139,6 +139,8 @@ const HI = n => n % 2 === 1;
   while (await ev(() => !!document.querySelector('#cap:not(.hidden)') || !!window.__ms.tour())) {
     if (++guard > 3000) throw new Error('tour stuck');
     await ev(() => { const n = document.querySelector('#capNext'); if (n && !n.classList.contains('hidden')) n.click(); });
+    // walkthrough moves are the player's: tap the glowing card, then Play (as a person would)
+    await ev(() => { const gl = document.querySelector('.glow'); if (gl) gl.click(); const pb = document.querySelector('#bPlay'); if (pb && !pb.classList.contains('hidden')) pb.click(); });
     await wait(20);
   }
   await wait(200);

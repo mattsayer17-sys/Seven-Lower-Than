@@ -256,7 +256,6 @@ function computeLayout() {
 function humanLegal(c) {
   const g = store.game;
   if (g.phase !== 'play' || g.turn !== 0 || store.ui.busy) return false;
-  if (store.tour) return false;
   return Shed.canPlayCard(g.rules, c, g.pile);
 }
 
