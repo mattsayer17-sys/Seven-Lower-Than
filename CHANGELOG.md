@@ -1,3 +1,5 @@
+- 12 Dec: the rules button works on the home screen too, opening How to play. The rules sheet explains pairs and face-down tries and the race.
+- 12 Dec: the race tap works on the phone: tap a legal face-down card while another player's try is open. The computer no longer stops a try with Done.
 - 12 Dec: face-down race (engine and server): while a face-down try is open, any other player may tap a legal face-down card; it stops the try. Missed tries are hidden from other players. No Done button: the try runs until it misses.
 - 12 Dec: race cue: a quiet dashed outline on my face-down cards while a try is open. Rules text updated.
 - 12 Dec: last-card slow motion is presentation only. It no longer holds online updates, and it only queues your own taps during your own go, so other players are never blocked while it plays.

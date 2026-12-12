@@ -6,6 +6,7 @@ import { showProfile } from './profile.js';
 import { startDemo } from './tour.js';
 import { hideModal, showLegend, showModal } from './sheets.js';
 import { showSetup } from './setup.js';
+import { showWelcome } from './welcome.js';
 import { headerDot, openDaily } from './dailyshow.js';
 import { openFeedback } from './feedback.js';
 
@@ -53,8 +54,10 @@ $('#bSnd').onclick = () => {
   if (store.settings.sound) SFX.play();
 };
 sndIcon();
+// one tap, any screen: at a table it shows this table's rules; on the home screen it opens How to play (Matt, 12 Dec)
 $('#bRules').onclick = () => {
   if (store.game) showLegend();
+  else showWelcome({});
 };
 // Mid online game, New would quietly walk out on the others. Ask first, and say how to get back.
 $('#bNew').onclick = () => {
