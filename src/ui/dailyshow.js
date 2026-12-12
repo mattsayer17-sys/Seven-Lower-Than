@@ -47,8 +47,10 @@ export function showDailyIntro(showModal, hideModal, start) {
   showModal('<div class="dintro"><button class="x" id="dX" aria-label="Close">×</button>' + fan + '<p class="dkick">Today\'s deal · ' + dailyDate(k) + '</p><h2 class="dtitle">Daily Deal</h2>' +
     '<p class="dlede">Everyone in the world gets the <b>same cards</b> today. Beat the computer in <b>as few turns as you can</b> and see where you rank.</p>' +
     '<div class="dfacts"><div><b>' + (st || 0) + '</b><small>day streak</small></div><div><b>' + nextDealIn() + '</b><small>next deal</small></div></div>' +
-    '<h3 class="dlock"><span aria-hidden="true">🔒</span> Same rules for everyone</h3><ul class="drules">' +
-    RULES.map(r => '<li><b>' + r[0] + '</b> ' + r[1] + '</li>').join('') + '</ul>' +
+    '<h3 class="dlock"><span aria-hidden="true">🔒</span> Same rules for everyone</h3>' +
+    // a grid, no lines: each card on the left going down, what it does on the right (Matt, 12 Dec)
+    '<div class="drules" role="table" aria-label="Today\'s special cards">' +
+    RULES.map(r => '<span class="dc" role="cell" aria-hidden="true">' + r[0] + '</span><span class="dr" role="cell">' + r[1] + '</span>').join('') + '</div>' +
     (used ? '<p class="dnote">You\'ve already used today\'s go, so this one is practice.</p>' : '') +
     '<div class="btns"><button class="btn" id="dBack">Not now</button><button class="btn primary big" id="dDeal">' + (used ? 'Practise (does not count)' : 'Play today\'s deal') + '</button></div></div>');
   $('#dBack').onclick = hideModal;

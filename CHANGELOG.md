@@ -1,3 +1,4 @@
+- 12 Dec: Daily rules are a grid with no lines: each special card on the left going down, what it does on the right.
 - 12 Dec: last-card moment no longer holds other players' moves on the server; the last card commits at once and a late tap gets a quiet "Too late, they were first".
 - 12 Dec: Play friends button on the home card. Daily rules are locked in Setup while a Daily is on the table.
 - 12 Dec: server handler build d0af7cf9 deployed as edge function shed v22.
