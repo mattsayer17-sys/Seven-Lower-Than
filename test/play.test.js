@@ -588,3 +588,36 @@ test('follow-up: face-up cards still left, or a burn, close the go as normal', (
   assert.ok(!r.event.open);
   assert.equal(g.turn, 1);
 });
+
+// ---------- face-down race (Matt, 12 Dec): another player's legal face-down tap stops the try ----------
+test('race: a legal face-down tap by another player stops the open try and plays their card', () => {
+  const g = setup({ rules: BF, hands: [[], []], downs: [['9S', '3C'], ['JH', '4D']], pile: ['5D'] });
+  S.playBlind(g, 0, ids(g, 0, 'down', ['9S'])[0]);
+  assert.deepEqual(g.follow && [g.follow.pi, g.follow.rank], [0, '9']);
+  const r = S.raceTap(g, 1, ids(g, 1, 'down', ['JH'])[0]);
+  assert.equal(r.ok, true);
+  assert.equal(r.event.type, 'race');
+  assert.equal(g.follow, null);
+  assert.deepEqual(g.pile.map(c => c.rank + c.suit), ['5D', '9S', 'JH']);
+  assert.deepEqual(g.players[1].down.map(c => c.rank + c.suit), ['4D']);
+  assert.equal(g.turn, 0);
+});
+test('race: an illegal face-down tap does nothing and the try stays open', () => {
+  const g = setup({ rules: BF, hands: [[], []], downs: [['9S', '3C'], ['4D', 'JH']], pile: ['5D'] });
+  S.playBlind(g, 0, ids(g, 0, 'down', ['9S'])[0]);
+  const r = S.raceTap(g, 1, ids(g, 1, 'down', ['4D'])[0]);
+  assert.equal(r.ok, false);
+  assert.deepEqual(g.follow && [g.follow.pi, g.follow.rank], [0, '9']);
+  assert.equal(g.players[1].down.length, 2);
+});
+test('race: the player whose try is open cannot race their own try', () => {
+  const g = setup({ rules: BF, hands: [[], []], downs: [['9S', '3C'], ['10H']], pile: ['5D'] });
+  S.playBlind(g, 0, ids(g, 0, 'down', ['9S'])[0]);
+  assert.equal(S.raceTap(g, 0, ids(g, 0, 'down', ['3C'])[0]).ok, false);
+});
+test('no Done: the computer keeps trying while it has face-down cards', () => {
+  const g = setup({ rules: BF, hands: [[]], downs: [['9S', '9H', '3C']], pile: ['5D'] });
+  S.playBlind(g, 0, ids(g, 0, 'down', ['9S'])[0]);
+  const pick = S.cpuChoose(g, 0);
+  assert.equal(pick.kind, 'blind');
+});

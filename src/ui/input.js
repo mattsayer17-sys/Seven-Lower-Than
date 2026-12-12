@@ -26,6 +26,12 @@ function humanTap(id) {
     }
     return render();
   }
+  // race (Matt, 12 Dec): another player's face-down try is open and I tap one of my face-down cards that is legal on the pile
+  if (g.phase === 'play' && g.follow && g.follow.pi !== 0 && me.down.includes(c)) {
+    if (!Shed.canPlayCard(g.rules, c, g.pile)) return;
+    if (store.remote) return store.remote.race(id);
+    return;
+  }
   if (g.phase !== 'play' || g.turn !== 0) return;
   // cards picked: a tap on the pile plays them
   if (store.ui.sel.length && g.pile.includes(c)) return humanPlay();

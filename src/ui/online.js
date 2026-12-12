@@ -206,6 +206,33 @@ function makeRemote(client, code) {
     }, fail);
   };
 
+  // racing another player's face-down try (Matt, 12 Dec). The server takes the first legal tap it receives.
+  r.race = id => {
+    const game = g();
+    game.pending = true;
+    r.busy = true;
+    r.inflight++;
+    r.chain = r.chain.then(() => client.act({ type: 'race', id })).then(async () => {
+      const res = await client.t.view(code);
+      const lev = res.view.lastEvent;
+      const won = !!lev && lev.type === 'race' && lev.pi === 0;
+      if (!won) {
+        // someone else was first, or the card was not legal by the time it arrived: catch up from the server
+        game.pending = false;
+        r.inflight--;
+        r.busy = false;
+        return poll();
+      }
+      const rk = Online.revealMine(game, lev.cards[0]);
+      if (!rk) throw new Error('Out of step');
+      rekeyCard(rk.from, rk.to);
+      afterAction(Shed.raceTap(game, 0, id));
+      r.inflight--;
+      const out = Online.reconcile(game, res.view, res.version);
+      if (out.mode === 'resync') resync(out.game, res.version);
+    }, fail);
+  };
+
   // finishing a face-down follow-up go: nothing hidden, so it applies straight away
   r.done = () => {
     const game = g();
