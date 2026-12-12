@@ -24,7 +24,12 @@ const RSYM = {
   reset: '<svg viewBox="0 0 100 100"><path d="M78 50A28 28 0 1 1 68 28" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/><path d="M66 12L70 30L52 34" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   stinger: '🐝',
   transparent: '👻',
-  skip: '<svg viewBox="0 0 100 100"><path d="M8 74A42 42 0 0 1 92 74" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/><path d="M80 62L93 74L80 86" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  skip: '<svg viewBox="0 0 100 100"><path d="M12 50H64M46 32L66 50L46 68" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M82 30V70" stroke="currentColor" stroke-width="9" stroke-linecap="round"/></svg>',
+  reverse: '<svg viewBox="0 0 100 100"><path d="M14 36H84M66 20L84 36L66 52M86 64H16M34 48L16 64L34 80" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  again: '<svg viewBox="0 0 100 100"><path d="M18 26L48 50L18 74M52 26L82 50L52 74" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  pickup: '<svg viewBox="0 0 100 100"><path d="M50 12V56M32 40L50 58L68 40M18 82H82" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  redNext: '<svg viewBox="0 0 100 100"><path d="M50 86L16 52A18 18 0 0 1 50 30A18 18 0 0 1 84 52Z" fill="currentColor"/></svg>',
+  blackNext: '<svg viewBox="0 0 100 100"><path d="M50 12C40 34 18 46 18 64A18 18 0 0 0 54 70L46 86H54L62 70A18 18 0 0 0 82 64C82 46 60 34 50 12Z" fill="currentColor"/></svg>'
 };
 
 function ruleSym(c) {

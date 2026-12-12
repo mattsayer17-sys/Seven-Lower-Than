@@ -1,31 +1,39 @@
-// This table's rules, without stopping play (Matt, 6 Dec).
-// 1. When a game is dealt with rules that differ from the standard game, a small card on the felt lists only the
-//    differences. Closing it (or your first move) shrinks it into the ⓘ at the top right, so players know where it lives.
-// 2. The first time a non-standard card lands in a game, one short line shows by the pile for about two seconds.
-//    It never needs a tap, never takes a tap (pointer-events: none) and shows once per card per game.
+// This table's rules, without stopping play (Matt, 6 Dec; 12 Dec: shown at the start of every game).
+// 1. At the deal, a small card on the felt lists every special card with its symbol, the same symbols the cards wear
+//    and the This table sheet uses. House changes are added under it. Closing it (or your first move) shrinks it into
+//    the ⓘ at the top right, so players know where it lives.
+// 2. The first time a special card lands in a game, one short caption with its symbol shows by the pile for about
+//    two seconds. It never needs a tap, never takes a tap (pointer-events: none) and shows once per rank per game.
 // Neither ever sits over the player's own cards.
+import Shed from '../engine.js';
 import Meta from '../rules-meta.js';
 import { $, esc } from './dom.js';
 import { FAST, store } from './state.js';
-import { prof } from './profile.js';
+import { hideWelcome } from './welcome.js';
+import { RSYM } from './cards.js';
 
 let keys = null;
 
 export function showTableRules() {
   const g = store.game;
-  if (!g || !g.rules || store.tour || store.demo || $('#coach') || $('#trules')) return;
+  if (!g || !g.rules || store.tour || store.demo || $('#trules')) return;
   if (!(g.phase === 'swap' || g.turns === 0)) return; // a fresh deal only, not a reconnect mid-game
-  const p = prof();
-  // a first-time solo player gets the welcome card, which already shows the rules
-  if (!g.online && p && !p.flags.welcomed && !p.g) return;
-  const lines = Meta.houseLines(g.rules);
-  if (!lines.length) return;
+  hideWelcome(); // the opening card goes once a game is dealt; the rules card takes its place (Matt, 12 Dec)
+  const std = Meta.isStandard(g.rules);
+  const rows = Shed.RANK_LIST.filter(k => g.rules.ranks[k].effect).map(k => {
+    const e = g.rules.ranks[k].effect;
+    return '<li><span class="rl-sym ' + e + '">' + (RSYM[e] || '') + '</span><b>' + esc(k) + '</b> ' + esc(Shed.EFFECT_INFO[e]) + '</li>';
+  });
+  // house changes that are not a card's job, e.g. "Four of a kind does not burn"
+  const extra = Meta.houseLines(g.rules).filter(l => !/ = /.test(l));
   const c = document.createElement('section');
   c.id = 'trules';
   c.setAttribute('role', 'region');
-  c.setAttribute('aria-label', 'House rules at this table');
-  c.innerHTML = '<button class="x" id="trX" aria-label="Close">×</button><b>House rules at this table</b>' +
-    '<small>Changes from the standard rules:</small><ul>' + lines.map(l => '<li>' + esc(l) + '</li>').join('') + '</ul>' +
+  c.setAttribute('aria-label', std ? 'Rules at this table' : 'House rules at this table');
+  c.innerHTML = '<button class="x" id="trX" aria-label="Close">×</button><b>' + (std ? 'Standard rules' : 'House rules at this table') + '</b>' +
+    '<small>' + (std ? 'Each symbol on a card is what it does.' : 'Changes from the standard rules. Each symbol on a card is what it does.') + '</small>' +
+    (rows.length ? '<ul class="trl">' + rows.join('') + '</ul>' : '<p class="trnone">No special cards on this table.</p>') +
+    (extra.length ? '<small class="trx">' + esc(extra.join('. ')) + '.</small>' : '') +
     '<div class="cbtns"><button class="btn sm primary" id="trOk">Got it</button><span class="trnote">Find these any time under ⓘ</span></div>';
   $('#table').appendChild(c);
   void c.offsetWidth;
@@ -62,7 +70,7 @@ export function ruleHint(ev) {
   if (!ev || ev.type === 'pickup' || (ev.type === 'blind' && !ev.success)) return;
   const c = ev.cards && ev.cards[ev.cards.length - 1];
   if (!c) return;
-  const text = Meta.nonStandardHint(g.rules, c.rank);
+  const text = Meta.effectHint(g.rules, c.rank);
   if (!text) return;
   if (store.ui.hintGen !== store.gen) { store.ui.hintGen = store.gen; store.ui.hinted = {}; }
   if (store.ui.hinted[c.rank]) return;
@@ -76,7 +84,8 @@ export function ruleHint(ev) {
   }
   const ring = $('#ring');
   h.style.top = ring ? ring.offsetTop + ring.offsetHeight + 8 + 'px' : '52%';
-  h.textContent = text;
+  const e = g.rules.ranks[c.rank].effect;
+  h.innerHTML = (RSYM[e] ? '<span class="rl-sym ' + e + '">' + RSYM[e] + '</span>' : '') + '<span>' + esc(text) + '</span>';
   h.classList.remove('go');
   void h.offsetWidth;
   h.classList.add('go');

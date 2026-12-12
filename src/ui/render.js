@@ -363,7 +363,7 @@ function render() {
   const dc = $('#drawCount');
   dc.style.left = L.drawX + 'px';
   dc.style.top = L.centerCy + store.ch * .5 + 4 + 'px';
-  dc.textContent = g.draw.length ? g.draw.length + ' left' : '';
+  dc.textContent = g.draw.length ? 'Draw: ' + g.draw.length + ' left' : '';
   const dr = $('#dir');
   dr.style.left = L.pileX + store.cw * L.gap + 'px';
   dr.style.top = L.centerCy + store.ch * .5 - 2 + 'px';
@@ -378,6 +378,7 @@ function render() {
   ring.style.width = store.cw * 1.24 + 'px';
   ring.style.height = store.ch * 1.24 + 'px';
   const dragging = store.ui.drag && store.ui.drag.active;
+  if (g.pile.length) delete ring.dataset.empty; else ring.dataset.empty = '1';
   ring.classList.toggle('live', !!dragging && g.phase === 'play');
   ring.classList.toggle('hot', !!dragging && g.phase === 'play' && store.ui.drag.y < L.meTableCy - store.ch * .6);
   const wm = $('#wm');

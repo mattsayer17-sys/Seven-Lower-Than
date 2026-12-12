@@ -77,7 +77,7 @@ function newGame(o) {
     online: !!o.remote
   };
   trackStart(store.game, prevGame); // anonymous play counts (8 Dec): a new deal, and a quit if the last game was unfinished
-  if (o.daily) { markDailyTry(o.daily); hideWelcome(); hideTableRules(); } // the daily has fixed rules, so no house-rule card
+  if (o.daily) { markDailyTry(o.daily); hideWelcome(); } // the daily has fixed rules: its card says so, as every game's does (Matt, 12 Dec)
   chatSync();
   if (!o.remote) applySkill();
   if (o.daily || o.tour) store.game.players.slice(1).forEach(p => {

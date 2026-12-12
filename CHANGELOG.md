@@ -1,4 +1,10 @@
 - 12 Dec: Continue with Google and Continue with Apple on the save-progress screen. Opens the provider in the system browser on iPhone and comes back through com.playshiphead.app://callback; the account is linked to this phone's anonymous account so progress stays.
+- 12 Dec: symbols show only on the special cards in use: 2, 7, 8 and 10 in standard, and stinger or invisible when a table has them. The ace has no symbol (the ace symbol was added and reverted the same day).
+- 12 Dec: the rules card shows at the start of every game, the Daily included, with the symbol for each special card and any house changes under it. It replaces the opening card when a game is dealt.
+- 12 Dec: every special card has a symbol: reverse, again, pickup, red next and black next were missing and now have one. The same symbol is on the card, the rules card, the Daily rules and the caption.
+- 12 Dec: a one-line caption with its symbol appears the first time each special card lands in a game, standard ones too (2, 7, 8, 10), not only house rules.
+- 12 Dec: the empty pile says "Play here" and the draw pile says how many cards are left ("Draw: 34 left").
+- 12 Dec: the header fits a 375 to 414pt phone (checked at 360 to 414); Sound moved to Setup on phones under 440pt wide and the Daily label hides under 370pt. Tools/daily-drive.js allows the symbol in the Daily rules text.
 - 12 Dec: Google and Apple sign-in groundwork in src/net.js: oauthUrl links a provider to the anonymous account on this phone (so head to head and streaks stay with it) or signs in to an existing one; finishOAuth reads the tokens the provider returns. Off until socialSignIn is set true in src/online-config.js (no buttons yet).
 - 12 Dec: the rules sheet (This table) is visual: three steps, special cards as card tiles with their symbols, the rank order as chips, shorter pairs and face-down text.
 - 12 Dec: card faces never show through the back (visibility guard), so symbols don't flash while cards are dealt face down.

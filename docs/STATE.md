@@ -3,7 +3,7 @@
 The single source of truth for what is live, what is in flight and what is next. Every session reads this first and
 updates it before finishing (see CLAUDE.md). History is in CHANGELOG.md.
 
-Last updated: 6 Dec 2026 15:30
+Last updated: 12 Dec 2026 17:40
 
 ## Live
 - Site: https://playshiphead.com (bought 4 Dec on Vercel, $12.03/yr, auto-renew; www redirects to it). Also https://shiphead.vercel.app and https://seven-lower-than.vercel.app. Invite links and the iPhone app's universal links use playshiphead.com.
@@ -18,6 +18,12 @@ Last updated: 6 Dec 2026 15:30
 - Head to head (live 23 Nov, PR #6): counted on the server from shed_results, so both phones agree; the phone syncs on the game-over sheet and when the profile opens. Limit: several local profiles on one phone share one online record until accounts.
 - Lower than (live 23 Nov, PR #7): "Lower than" (was "Seven lower than") picks its card like Skip and Invisible, default 7, never 2 or 10. Option `lowerRank`; codes keep the short form for 7 and carry the card otherwise; votes can move it ("Move Lower than to 6s"). No card moves onto one that a rule which is on already holds. Welcome card footer is a button that opens the full Rules tab.
 - Pacing (live 23 Nov, PR #8, Matt's playtest 22 Nov): effects run 1.4x longer on Normal (Fast 0.7x); the table waits for a burn (2.2 s), pick-ups (1.3 s, 2.6 s for 10+ with the OUCH) and forced pick-ups; a CPU's face-down follow-up try is quick (0.65 s on a match); achievement toast sits at the top, clear of cards; invisible card lands showing itself, goes see-through to show the card beneath, then back; last-card reveal is one move, turning over slowly while it grows to the centre (about 3.3 s). "Invisible card" is the name everywhere (was "Transparent card" in the Rules tab and votes).
+
+## In flight: table-ux (12 Dec, branch table-ux, PR open, not merged)
+- Matt's UX fixes from the review: header fits 360 to 414pt (Sound in Setup on phones); every special card has a symbol and the same symbol is used on the card, the rules card, the Daily rules and the caption; the rules card shows at the start of every game (the Daily too); the first landing of each special card gets a one-line caption; empty pile says "Play here", draw pile says how many are left.
+- Hand overlap: checked at 3 cards (readable, no change). The 16-card overlap is still open; the row split in render.js covers it.
+- Checks: unit tests 250 pass; all drive scripts and compare (seeds 7 and 2026, 0 differences) pass. Onboarding drive fails 2 runs in 4 on this branch and 2 in 4 on main (the known flake), so it is not caused by this branch.
+- Not yet done: a real-phone test of several quick cards on this build; the sign-in branch (PR #53) is still waiting on Matt.
 
 ## In flight: next-build (PR #48, draft, 11 Dec)
 - Integration of ten-on-seven, ux-decisions, rules-ux, ux-polish, visual-polish, launch-fixes, launch-review, daily-v2, play-feel and server-freeze on one branch. Conflicts were settled in favour of the main-side decisions (standard rules, blind follow-up on, Daily on the opening card). npm run verify passes (lint, 244 unit tests, drive tests, compare: 3 seeds, 0 differences).

@@ -6,7 +6,8 @@ body{user-select:none;-webkit-user-select:none;touch-action:manipulation}
 header{height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px;background:#0b1530;border-bottom:1px solid #22386e;position:relative;z-index:5}
 .brand{display:flex;align-items:center;gap:7px;white-space:nowrap;font-family:"Archivo Narrow","Archivo Condensed","Arial Narrow",Impact,sans-serif;font-weight:700;letter-spacing:.1em;font-size:13px;color:var(--brass2)}
 .brand .word{height:22px;width:auto}#wm .wmword{display:block;height:44px;width:auto;margin:0 auto;color:currentColor}
-@media(max-width:440px){.brand{font-size:12px;letter-spacing:.06em}.stats{display:none}}
+@media(max-width:440px){.brand{font-size:12px;letter-spacing:.06em}.stats{display:none}#bSnd{display:none}}
+@media(max-width:370px){.hbtn.daily .dlab{display:none}}
 .hbtns{display:flex;gap:8px;align-items:center}
 .stats{white-space:nowrap;font-size:11px;color:#aaa79b;margin-right:4px}
 .hbtn{white-space:nowrap;background:none;border:1px solid #34508f;color:var(--bone);border-radius:8px;padding:6px 12px;font:inherit;font-size:13px;font-weight:500;cursor:pointer;transition:background-color .15s}
@@ -424,6 +425,15 @@ html[data-fx=off] #table.beating.beat::after{animation:none}
 #trules small,#trules-gone small{display:block;font-size:12px;color:#c9c5b8;margin-top:2px}
 #trules ul,#trules-gone ul{margin:6px 0 0;padding-left:18px;font-size:14px;line-height:1.45}
 #trules li::marker{color:var(--brass2)}
+#trules ul.trl{list-style:none;padding-left:0;margin:8px 0 0;display:grid;gap:5px;font-size:13px;line-height:1.3}
+#trules ul.trl li{display:flex;align-items:center;gap:8px}
+#trules ul.trl .rl-sym{position:static;transform:none;flex:none;width:24px;height:24px}
+#trules ul.trl .rl-sym svg{width:14px;height:14px}
+#trules .trx{display:block;margin-top:6px;color:#c9c5b8}
+#trules .trnone{margin:6px 0 0;font-size:13px}
+#rhint{display:flex;align-items:center;gap:6px}
+#rhint .rl-sym{position:static;transform:none;flex:none;width:20px;height:20px}
+#rhint .rl-sym svg{width:12px;height:12px}
 #trules .cbtns,#trules-gone .cbtns{display:flex;gap:10px;align-items:center;margin-top:10px}
 .trnote{font-size:11px;color:#aaa79b}
 #trules .x{position:absolute;right:6px;top:6px;width:32px;height:32px;border-radius:50%;border:0;background:transparent;color:var(--bone);font-size:22px;line-height:1;cursor:pointer}
@@ -461,6 +471,7 @@ header .hbtn,header #bProf{position:relative}
 header .hbtn::after,header #bProf::after{content:"";position:absolute;inset:-7px -3px}
 #msg{color:rgba(255,255,255,.86)}
 #drawCount{color:rgba(255,255,255,.85);font-size:12px}
+#ring[data-empty]::after{content:"Play here";position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;font-size:12px;letter-spacing:.04em;color:rgba(243,236,220,.6);pointer-events:none}
 .ach{opacity:1}.ach:not(.on){color:#aaa79b}.ach:not(.on)>:first-child{filter:grayscale(1);opacity:.55}
 ::placeholder{color:#aaa79b;opacity:1}
 /* drawn avatars and icons instead of emoji (6 Dec) */
@@ -517,6 +528,10 @@ header .hbtn::after,header #bProf::after{content:"";position:absolute;inset:-7px
 .dfacts b{display:block;font-size:20px;color:var(--brass2);font-variant-numeric:tabular-nums}
 .dfacts small{font-size:11px;color:#c9c5b8}
 .dlock{font-size:13px;margin:4px 0 6px;color:var(--brass2);font-weight:600}
+.dc{position:relative}
+.dc .dsym{position:absolute;right:-7px;bottom:-7px;width:22px;height:22px;border-radius:50%;background:#e9d29a;box-shadow:0 0 0 2px #14244d;display:grid;place-items:center;color:#14244d;font-style:normal}
+.dc .dsym svg{width:14px;height:14px;display:block}
+.dc .dsym.burn{color:#b43c12}
 .drules{display:grid;grid-template-columns:40px 1fr;gap:7px 14px;align-items:center;margin:0 auto 12px;max-width:300px;text-align:left;font-size:15px}
 .dc{width:40px;height:52px;border-radius:6px;background:#fbf8ef;color:#14244d;font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.4)}
 .dc:nth-child(n){font-variant-numeric:tabular-nums}
@@ -568,6 +583,7 @@ header .hbtn::after,header #bProf::after{content:"";position:absolute;inset:-7px
 .rsym svg{width:62%;height:62%;display:block}
 .rsym.burn{color:#b43c12}
 .rsym.transparent{color:#14244d}
+.rsym.redNext{color:#b3261e}.rsym.blackNext{color:#14244d}
 
 /* sideways table (11 Dec): the whole app turns a quarter, so the table reads landscape on a phone held sideways too */
 html.land #app{max-width:none}
