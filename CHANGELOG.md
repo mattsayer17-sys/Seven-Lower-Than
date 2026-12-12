@@ -1,3 +1,20 @@
+- 12 Dec: big-hand layout check (tools/bighand-drive.js) now suppresses the Daily prompt like the other drivers; it had been failing at random when the prompt covered the hand.
+- 12 Dec: live-test accounts are confirmed through the service-role key path; compare reference re-baselined to the approved race and pair rules (src/reference.html = current build).
+- 12 Dec: online hidden-miss (a face-down try by another player) is counted apart from resyncs, so live test and online drive can tell them apart.
+- 12 Dec: Daily rules are a grid with no lines: each special card on the left going down, what it does on the right.
+- 12 Dec: last-card moment no longer holds other players' moves on the server; the last card commits at once and a late tap gets a quiet "Too late, they were first".
+- 12 Dec: Play friends button on the home card. Daily rules are locked in Setup while a Daily is on the table.
+- 12 Dec: server handler build d0af7cf9 deployed as edge function shed v22.
+- 12 Dec: the rules button works on the home screen too, opening How to play. The rules sheet explains pairs and face-down tries and the race.
+- 12 Dec: the race tap works on the phone: tap a legal face-down card while another player's try is open. The computer no longer stops a try with Done.
+- 12 Dec: face-down race (engine and server): while a face-down try is open, any other player may tap a legal face-down card; it stops the try. Missed tries are hidden from other players. No Done button: the try runs until it misses.
+- 12 Dec: race cue: a quiet dashed outline on my face-down cards while a try is open. Rules text updated.
+- 12 Dec: last-card slow motion is presentation only. It no longer holds online updates, and it only queues your own taps during your own go, so other players are never blocked while it plays.
+- 12 Dec: the Daily is offered once a day on first open, as a card with an X. Once closed it stays out of the way until the next day. It stays in the header button and the home card.
+- 12 Dec: the Daily shows its date (e.g. Sat 12 Dec) instead of a number everywhere it appeared.
+- 12 Dec: the Daily bar is a strip above the table, not a float over it, so it no longer covers names and table controls. The Normal game button from 11 Dec was removed (not needed).
+- 11 Dec: pairs: the Play button says what stays in hand (Play 2 queens, keep 1), and the hint reads "Tap a card to keep it back. Play sends the rest." Chosen after checking how Board Game Arena and Material handle selection: tap to toggle, a visible count, one confirm.
+- 11 Dec: iPhone app: new native ShipNative plugin (AppDelegate.swift). The audio session is set to playback so card sounds play through the silent switch. The heartbeat (last-card moments, pick-ups) is a Core Haptics lub-dub, two firm taps with a rumble under each, instead of the buzz. Needs a TestFlight check on a real iPhone.
 - 11 Dec: pairs: tap a lifted card to keep it back, so you can play 1, 2, 3 or all of a rank from four; one Play button sends whatever is lifted (the Play all and Just one buttons are gone). tools/pair-drive.js updated to the new rule.
 - 11 Dec: tutorial cards (the opening card and the rules card) now sit below the iPhone status bar and notch, so their top lines are no longer cut off (reported by Tom on an iPhone 15).
 - 11 Dec: next-build (PR #48, draft): card symbols on the face (10 flame, 7 down arrow, 2 reset, 3 stinger, 4 invisible, 8 skip), drawn only when the table's rules use that effect; Sideways table setting (Setup > Look and feel) turns the table to landscape, and holds it sideways on a phone kept upright; the Daily clears the opening card and house-rule cards so no editable rules sit under its intro; tools/symbols-shot.js takes the review screenshots. Merged: ten-on-seven, ux-decisions, rules-ux, ux-polish, visual-polish, launch-fixes, launch-review, daily-v2, play-feel, server-freeze.

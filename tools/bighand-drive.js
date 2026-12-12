@@ -12,7 +12,7 @@ const assert = require('node:assert/strict');
     await page.setViewport({ width: w, height: h });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    await page.evaluateOnNewDocument(() => { localStorage.clear(); });
+    await page.evaluateOnNewDocument(() => { window.__MS_FAST = true; localStorage.clear(); });
     await page.goto('file://' + path.resolve(process.argv[2]));
     const ev = (fn, ...a) => page.evaluate(fn, ...a);
     const wait = ms => new Promise(r => setTimeout(r, ms));

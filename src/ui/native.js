@@ -13,6 +13,9 @@ export function joinCodeFrom(url) {
 export function initNative({ onJoin }) {
   if (!isNative()) return;
   document.documentElement.classList.add('native');
+  // game sound on through the silent switch (ShipNative, iOS); a no-op where the plugin isn't there
+  const SN = plug('ShipNative');
+  if (SN) SN.setAudioSession().catch(() => {});
   const SB = plug('StatusBar');
   try { if (SB) { SB.setStyle({ style: 'DARK' }); SB.setOverlaysWebView({ overlay: true }); } } catch (e) { /* older shells */ }
   const SS = plug('SplashScreen');

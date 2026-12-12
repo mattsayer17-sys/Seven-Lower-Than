@@ -11,7 +11,8 @@ import { finalFlip, isFinalFlip } from './reveal.js';
 function humanTap(id) {
   if (store.ui.busy && !store.tour) hurryOwn();
   // mid last-card moment: keep the tap and play it the moment the go is yours (the law: taps are queued, not lost)
-  if (store.ui.busy && !store.tour && store.game && store.game.phase === 'play' && dramaLocked()) { store.ui.queued = id; return; }
+  // only your own go is queued during a last-card moment; someone else's slow motion never holds your taps (Matt, 12 Dec)
+  if (store.ui.busy && !store.tour && store.game && store.game.phase === 'play' && store.game.turn === 0 && dramaLocked()) { store.ui.queued = id; return; }
   if (!store.game || store.ui.busy || store.ui.intro || store.tour) return;
   const g = store.game,
     me = g.players[0],
@@ -24,6 +25,12 @@ function humanTap(id) {
       Shed.sortHand(g.rules, me.hand);
     }
     return render();
+  }
+  // race (Matt, 12 Dec): another player's face-down try is open and I tap one of my face-down cards that is legal on the pile
+  if (g.phase === 'play' && g.follow && g.follow.pi !== 0 && me.down.includes(c)) {
+    if (!Shed.canPlayCard(g.rules, c, g.pile)) return;
+    if (store.remote) return store.remote.race(id);
+    return;
   }
   if (g.phase !== 'play' || g.turn !== 0) return;
   // cards picked: a tap on the pile plays them
@@ -73,7 +80,7 @@ function humanTap(id) {
   }
   store.ui.sel = [id].concat(twins.map(o => o.id));
   store.ui.one = id;
-  if (twins.length) hint('Tap a card to keep it back, or play all ' + (twins.length + 1));
+  if (twins.length) hint('Tap a card to keep it back. Play sends the rest.');
   render();
 }
 

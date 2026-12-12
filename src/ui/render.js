@@ -160,6 +160,7 @@ function computeLayout() {
         s: rv ? Math.min(1, sz * 1.25) : sz,
         z: rv ? 300 : 20,
         down: !rv && !pk,
+        mine: p === me,
         peek: pk
       };
     });
@@ -289,6 +290,7 @@ function render() {
     el.style.zIndex = p.z;
     el.style.opacity = p.op != null ? p.op : 1;
     el.classList.toggle('down', !!p.down);
+    el.classList.toggle('mydown', !!(p.down && p.mine));
     el.classList.toggle('nosh', !!p.nosh);
     el.classList.toggle('ghosting', !!p.ghost);
     el.classList.toggle('stinging', !!p.sting);
@@ -407,13 +409,19 @@ function render() {
   // a lifted group: Play sends exactly the lifted cards (keep any back by tapping them)
   if (store.ui.sel.length) {
     const c = findCard(store.ui.sel[0]), n = store.ui.sel.length;
-    $('#bPlay').textContent = n > 1 ? 'Play ' + n + ' ' + c.rank + 's' : 'Play ' + c.rank;
+    // how many of this rank stay in hand, so the button says what happens to them (Matt, 11 Dec)
+    const g0 = store.game, all = g0.players[0].hand.concat(g0.players[0].up);
+    const held = all.filter(o => o.rank === c.rank && !store.ui.sel.includes(o.id)).length;
+    $('#bPlay').textContent = (n > 1 ? 'Play ' + n + ' ' + c.rank + 's' : 'Play ' + c.rank) + (held ? ', keep ' + held : '');
     $('#bPlay').classList.toggle('primary', true);
   }
   $('#bAll').classList.add('hidden');
   const mustPick = myTurn && z !== 'down' && !Shed.canAnyPlay(g, 0);
   $('#bPick').classList.toggle('hidden', !mustPick);
-  $('#bDone').classList.toggle('hidden', !(myTurn && g.follow && g.follow.pi === 0));
+  // no Done button (Matt, 12 Dec): the go runs until a try misses
+  $('#bDone').classList.add('hidden');
+  // the race is open (Matt, 12 Dec): my face-down cards get a quiet outline while another player's try is running
+  $('#table').classList.toggle('race-open', !!(g.follow && g.follow.pi !== 0));
   $('#bSkip').classList.toggle('hidden', !(g.phase === 'play' && me.out) || !!g.online);
   syncMirror(g, { tap: tapIds, dim: dimIds, picking: myTurn && z === 'down' });
   beatCheck();
@@ -439,7 +447,7 @@ function statusText() {
   if (store.ui.busy) return '';
   const me = g.players[0],
     z = Shed.zone(g, me);
-  if (g.follow && g.follow.pi === 0) return 'Another ' + g.follow.rank + '? Tap a face-down card to try, or tap Done';
+  if (g.follow && g.follow.pi === 0) return 'Another ' + g.follow.rank + '? Tap a face-down card to try. A miss goes in your hand';
   if (z === 'down') return 'Pick a hidden card';
   const top = Shed.effectiveTop(g.rules, g.pile);
   if (!g.pile.length || !top) return 'Your turn. Play anything';

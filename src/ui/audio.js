@@ -101,6 +101,9 @@ function hapticStep(H, k) {
 function buzz(name) {
   if (store.settings.haptic === false || FAST || name === 'none') return;
   const pat = HAPTIC[name] || HAPTIC.play;
+  // the heartbeat goes to the native plugin (Core Haptics on iPhone): a true lub-dub, not a buzz
+  const SN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ShipNative;
+  if (name === 'heartbeat' && SN) { SN.heartbeat().catch(() => {}); return; }
   try {
     const H = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Haptics;
     if (H) {

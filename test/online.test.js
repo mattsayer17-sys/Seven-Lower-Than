@@ -108,7 +108,9 @@ async function shadowGame(n, opts, stats) {
       const was = G[i].phase;
       const out = Online.reconcile(G[i], r.view, r.version);
       // a stalemate (turn cap) is settled by seat order, which a rotated shadow cannot repeat, so the last move may resync
-      if (out.mode === 'resync') { if (was === 'play' && !(out.game.phase === 'over' && out.game.stalemate)) { stats.resyncs++; stats.log.push('seat ' + i + ' after seat ' + actor + ': ' + out.why + ' ' + (out.extra || '')); } G[i] = out.game; }
+      // a hidden missed try is caught up from the snapshot by design (Matt, 12 Dec): not counted as a failure
+      if (out.mode === 'resync' && (out.extra || '').includes('"hidden":true')) { stats.hiddenMisses = (stats.hiddenMisses || 0) + 1; G[i] = out.game; }
+      else if (out.mode === 'resync') { if (was === 'play' && !(out.game.phase === 'over' && out.game.stalemate)) { stats.resyncs++; stats.log.push('seat ' + i + ' after seat ' + actor + ': ' + out.why + ' ' + (out.extra || '')); } G[i] = out.game; }
       else if (out.mode === 'step') stats.steps++;
       else if (out.mode === 'mine') stats.mine++;
     }

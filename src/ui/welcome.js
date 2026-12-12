@@ -11,6 +11,7 @@ import { startDemo } from './tour.js';
 import { showSetup } from './setup.js';
 import { dailyTile } from './daily.js';
 import { openDaily } from './dailyshow.js';
+import { showOnline } from './online.js';
 
 // First launch: nothing stands between opening the app and playing. The cards are already dealt.
 // Once the deal settles, a small card on the felt (not a pop-up) offers the rules. Ignoring it is fine:
@@ -142,7 +143,7 @@ export function showWelcome(opts) {
     '<b>Get rid of all your cards</b><span>Play the same or higher. Whoever\'s left holding cards is the Shiphead. <button class="lnk" id="wWatch">Show me (30 s)</button></span>' +
     '<h4>Your house rules</h4><p class="qfixed">Always on: 2 resets, 10 burns, ace high</p>' +
     '<div id="qrows">' + quickRows() + '</div>' +
-    '<div class="cbtns"><button class="btn sm" id="wRead">How to play</button><button class="btn sm primary" id="wGo">Play</button></div>' +
+    '<div class="cbtns"><button class="btn sm" id="wRead">How to play</button><button class="btn sm" id="wFriends">Play friends</button><button class="btn sm primary" id="wGo">Play</button></div>' +
     '<p class="qmore">' + (live ? 'Changes start with your next game. ' : '') + '<button class="lnk" id="wOwn">Your own rules, saved sets and share codes</button></p>';
   $('#table').appendChild(c);
   void c.offsetWidth;
@@ -154,6 +155,8 @@ export function showWelcome(opts) {
   $('#wRead').onclick = () => { hideWelcome(); showPrimer(); };
   $('#wPlay').onclick = hideWelcome;
   $('#wGo').onclick = hideWelcome;
+  // a friends game is one tap from the opening card (Matt, 12 Dec): same table, same rules, a code to share
+  $('#wFriends').onclick = () => { hideWelcome(); showOnline(); };
   $('#wOwn').onclick = () => { hideWelcome(); showSetup('rules'); };
   coachKeys = e => { if (e.key === 'Escape' && $('#modal').classList.contains('hidden')) hideWelcome(); };
   document.addEventListener('keydown', coachKeys);

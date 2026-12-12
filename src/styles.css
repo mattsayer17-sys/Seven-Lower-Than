@@ -509,8 +509,10 @@ header .hbtn::after,header #bProf::after{content:"";position:absolute;inset:-7px
 .dfacts b{display:block;font-size:20px;color:var(--brass2);font-variant-numeric:tabular-nums}
 .dfacts small{font-size:11px;color:#c9c5b8}
 .dlock{font-size:13px;margin:4px 0 6px;color:var(--brass2);font-weight:600}
-.drules{list-style:none;padding:0;margin:0 0 10px;display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;text-align:left;font-size:13px}
-.drules b{display:inline-block;min-width:24px;color:var(--brass2)}
+.drules{display:grid;grid-template-columns:40px 1fr;gap:7px 14px;align-items:center;margin:0 auto 12px;max-width:300px;text-align:left;font-size:15px}
+.dc{width:40px;height:52px;border-radius:6px;background:#fbf8ef;color:#14244d;font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.dc:nth-child(n){font-variant-numeric:tabular-nums}
+.dr{color:#f3efe2;line-height:1.3}
 .dnote{font-size:13px;color:#c9c5b8;margin:0 0 6px}
 .btn.big{font-size:17px;padding:12px 26px;font-weight:700}
 .dbig{display:flex;flex-direction:column;align-items:center;margin:6px 0 10px}
@@ -562,3 +564,11 @@ header .hbtn::after,header #bProf::after{content:"";position:absolute;inset:-7px
 /* sideways table (11 Dec): the whole app turns a quarter, so the table reads landscape on a phone held sideways too */
 html.land #app{max-width:none}
 @media (orientation:portrait){html.land body{overflow:hidden}html.land #app{position:fixed;top:0;left:0;width:100vh;height:100vw;transform:translateX(100vw) rotate(90deg);transform-origin:0 0}}
+
+/* Daily bar: a strip above the table in the normal layout, so it never covers the table (11 Dec) */
+#dailyBar{position:static;flex:none;top:auto;right:auto;z-index:auto;width:100%;box-sizing:border-box;flex-direction:row;justify-content:space-between;align-items:center;gap:8px;border-radius:0;border:0;border-bottom:1px solid rgba(227,197,142,.5);padding:5px 12px;background:#0f1d40}
+.dintro{position:relative}
+.dintro .x{position:absolute;right:4px;top:4px;width:34px;height:34px;border-radius:50%;border:0;background:transparent;color:var(--bone);font-size:24px;line-height:1;cursor:pointer}
+
+/* race cue: a quiet outline on my face-down cards while a face-down try is open to any player (Matt, 12 Dec) */
+#table.race-open .card.mydown{outline:1px dashed rgba(255,226,140,.5);outline-offset:3px;border-radius:10px}
