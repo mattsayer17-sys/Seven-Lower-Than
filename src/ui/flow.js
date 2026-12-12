@@ -205,7 +205,7 @@ function describe(ev) {
     const c = ev.cards;
     t = n + ' played ' + (c.length > 1 ? c.length + ' × ' : '') + c[0].rank;
   }
-  if (ev.burned) t += ' and burned the pile';
+  if (ev.burned) t += ' and burned the pile' + (fourOfAKindBurn(ev) ? ' (4 of a kind)' : '');
   if (ev.forced) t += '. ' + who(ev.forced.pi) + ' must pick up ' + ev.forced.count + stingerNote(ev.forced.stingers);
   if (ev.skipped != null) t += '. ' + (ev.skippedAll || [ev.skipped]).map(who).join(' and ') + (ev.skippedAll && ev.skippedAll.length > 1 ? ' are skipped' : ' is skipped');
   if (ev.reversed) t += '. Direction reversed';
@@ -218,8 +218,14 @@ function outNote(r) {
   return r.out ? ' (' + who(r.event.pi) + (r.event.pi === 0 ? ' are out, ' : ' is out, ') + ordinal(store.game.finished.indexOf(r.event.pi) + 1) + ')' : '';
 }
 
+// a burn by four of a kind (not by a 10): say so, so people see why the pile went
+function fourOfAKindBurn(ev) {
+  const c = ev.cards ? ev.cards[ev.cards.length - 1] : ev.card;
+  return !!(ev.burned && c && store.game && Shed.effect(store.game.rules, c) !== 'burn');
+}
+
 function flashLabel(ev) {
-  if (ev.burned) return 'BURN';
+  if (ev.burned) return fourOfAKindBurn(ev) ? '4 OF A KIND' : 'BURN';
   if (ev.stung) return fxOn() ? '' : 'STUNG'; // with effects on, STUNG bursts into flame over the pile instead
   if (ev.forced) return 'PICK UP!';
   if (ev.skipped != null) return 'SKIP';
