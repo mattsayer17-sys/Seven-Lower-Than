@@ -164,5 +164,11 @@ function nonStandardHint(ruleset, rank) {
   if (!e || STD_EFFECT[rank] === e) return null;
   return rank + ' = ' + SHORT[e].replace('{r}', rank);
 }
+// The caption under a special card the first time it lands in a game: every special card, standard ones too (Matt, 12 Dec).
+function effectHint(ruleset, rank) {
+  const e = ruleset && ruleset.ranks && ruleset.ranks[rank] && ruleset.ranks[rank].effect;
+  if (!e || !SHORT[e]) return null;
+  return SHORT[e].replace('{r}', rank);
+}
 
-module.exports = { STANDARD, diffStandard, isStandard, houseLines, nonStandardHint, FLAGS, RANK_KEYS, PICKABLE, LABEL, heldRanks, applyChange, describeChange, summarise, rankOf };
+module.exports = { STANDARD, diffStandard, isStandard, houseLines, nonStandardHint, effectHint, FLAGS, RANK_KEYS, PICKABLE, LABEL, heldRanks, applyChange, describeChange, summarise, rankOf };

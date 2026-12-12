@@ -10,8 +10,10 @@ import { anonId } from './feedback.js';
 import { dailyDate, dailyNo, dailyStreak, dailyTried, dayKey, nextDealIn, shareResult } from './daily.js';
 import { newGame } from './flow.js';
 import { hideModal, showModal } from './sheets.js';
+import { RSYM } from './cards.js';
 
-const RULES = [['2', 'resets the pile'], ['7', 'next card must be 7 or lower'], ['8', 'skips the next player'], ['10', 'burns the pile'], ['4×', 'four of a kind burns'], ['A', 'is high']];
+// the third value is the card's symbol (the same one the cards wear), so the rules and the cards match (Matt, 12 Dec)
+const RULES = [['2', 'resets the pile', 'reset'], ['7', 'next card must be 7 or lower', 'lower'], ['8', 'skips the next player', 'skip'], ['10', 'burns the pile', 'burn'], ['4×', 'four of a kind burns', 'burn'], ['A', 'is high', null]];
 const dry = () => location.protocol === 'file:';
 
 // a name for the board: the profile's name if it is a real one, else a friendly made-up name that stays the same
@@ -50,7 +52,7 @@ export function showDailyIntro(showModal, hideModal, start) {
     '<h3 class="dlock"><span aria-hidden="true">🔒</span> Same rules for everyone</h3>' +
     // a grid, no lines: each card on the left going down, what it does on the right (Matt, 12 Dec)
     '<div class="drules" role="table" aria-label="Today\'s special cards">' +
-    RULES.map(r => '<span class="dc" role="cell" aria-hidden="true">' + r[0] + '</span><span class="dr" role="cell">' + r[1] + '</span>').join('') + '</div>' +
+    RULES.map(r => '<span class="dc" role="cell" aria-hidden="true">' + r[0] + (r[2] && RSYM[r[2]] ? '<i class="dsym ' + r[2] + '">' + RSYM[r[2]] + '</i>' : '') + '</span><span class="dr" role="cell">' + r[1] + '</span>').join('') + '</div>' +
     (used ? '<p class="dnote">You\'ve already used today\'s go, so this one is practice.</p>' : '') +
     '<div class="btns"><button class="btn" id="dBack">Not now</button><button class="btn primary big" id="dDeal">' + (used ? 'Practise (does not count)' : 'Play today\'s deal') + '</button></div></div>');
   $('#dBack').onclick = hideModal;
