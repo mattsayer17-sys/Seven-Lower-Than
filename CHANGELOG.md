@@ -1,3 +1,4 @@
+- 14 Dec: edge function shed v23 deployed (handler 15d64fb6c45d, pinned to commit 321783371d13). It now accepts plays that mix hand and face-up cards once the draw pile is empty, which the app already sends. Live test not run (service key not in session).
 - 14 Dec: a guest at an online table no longer sees the host's invite block (WhatsApp, Share, Copy, QR); the rules stay folded.
 - 14 Dec: the opening is one short lesson. Home is the first screen, with "New to Shiphead? Learn in 30 s" as the first choice, then Daily Deal and Play a game.
 - 14 Dec: the lesson shows the rule card (the magic cards) first, then plays three example hands: equal or higher with 10 burns, 7 lower and 8 skips a go, and ace is high. You tap each card and press Play; the computer's moves are scripted.
