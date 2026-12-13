@@ -263,6 +263,7 @@ function humanLegal(c) {
 
 function render() {
   if (!store.game) return;
+  if (store.drainHook && store.ui.queued && store.ui.queued.length && !store.ui.busy) setTimeout(store.drainHook, 0);
   const {
     pos,
     L
@@ -305,7 +306,7 @@ function render() {
       dim = false;
     if (canTapSwap && c && (me.hand.includes(c) || me.up.includes(c))) tap = true;
     if (myTurn && c) {
-      if (z === 'down' && me.down.includes(c)) tap = true;else if (z === 'hand' && me.hand.includes(c) || z === 'up' && me.up.includes(c)) {
+      if (z === 'down' && me.down.includes(c)) tap = true;else if (Shed.playPool(g, me).includes(c)) {
         tap = true;
         dim = !humanLegal(c);
       }
@@ -413,7 +414,7 @@ function render() {
     // how many of this rank stay in hand, so the button says what happens to them (Matt, 11 Dec)
     const g0 = store.game, all = g0.players[0].hand.concat(g0.players[0].up);
     const held = all.filter(o => o.rank === c.rank && !store.ui.sel.includes(o.id)).length;
-    $('#bPlay').textContent = (n > 1 ? 'Play ' + n + ' ' + c.rank + 's' : 'Play ' + c.rank) + (held ? ', keep ' + held : '');
+    $('#bPlay').textContent = (n > 1 ? 'Play ' + n + ' ' + c.rank + 's' : 'Play ' + c.rank) + (n > 1 && held ? ', keep ' + held : '') // 14 Dec: 'keep' only when a group is played and some stay back;
     $('#bPlay').classList.toggle('primary', true);
   }
   $('#bAll').classList.add('hidden');

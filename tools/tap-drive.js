@@ -37,6 +37,9 @@ const assert = require('node:assert/strict');
     me.hand = [ten, five];
     me.up = me.up.filter(c => c !== ten && c !== five && c !== six);
     g.pile = [six];
+    // no twin of the 5 in your table or in the draw pile: a second 5 would make a pair (lifted, not played) under one-tap
+    me.up.forEach(c => { if (c.rank === '5') c.rank = '9'; });
+    g.draw.forEach(c => { c.rank = '9'; });
     window.__ms.render();
     return { ten: ten.id, five: five.id };
   });
@@ -49,6 +52,10 @@ const assert = require('node:assert/strict');
   const where = f => ev(f => { const g = window.__ms.game(); return { inHand: g.players[0].hand.some(c => c.id === f), onPile: g.pile.some(c => c.id === f) }; }, f);
   let res = await where(ids.five);
   for (let i = 0; i < 150 && res.inHand; i++) { await wait(20); res = await where(ids.five); }
+  if (res.inHand) {
+    const st = await ev(() => { const g = window.__ms.game(), u = window.__ms.ui(); return { phase: g.phase, turn: g.turn, pile: g.pile.map(c => c.rank), hand: g.players[0].hand.map(c => c.rank + ':' + c.id), busy: u.busy, intro: u.intro, queued: u.queued, tour: !!window.__ms.ui().tour }; });
+    console.log('STATE ' + JSON.stringify(st));
+  }
   assert.equal(res.inHand, false, 'the 5 tapped 150 ms after the burn was dropped (still in hand after 3 s)');
   assert.equal(res.onPile, true);
   console.log('ok  burn then a second card 150 ms later: played (' + (Date.now() - t0) + ' ms after the tap)');

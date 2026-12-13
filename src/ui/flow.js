@@ -244,6 +244,8 @@ function isSting(ev) {
 
 function afterAction(r) {
   const g = store.game;
+  // 13 Dec: for a moment after any play the pile may still show what is being cleared; taps in that moment wait, not shake
+  store.ui.settleUntil = Date.now() + 900;
   if (!r.ok) {
     console.warn('action failed', r);
     store.ui.busy = false;
@@ -433,7 +435,7 @@ function advance() {
     if (g.phase === 'play' && !g.players[0].out) SFX.turn();
     // a tap made while a last-card moment was playing out counts now
     // taps made during the animation wait in order: play the first now, the rest after its animation ends
-    if (store.ui.queued && store.ui.queued.length) { const q = store.ui.queued.shift(); if (!store.ui.queued.length) store.ui.queued = null; if (store.tapHook && g.turn === 0) store.tapHook(q); }
+    if (store.ui.queued && store.ui.queued.length && store.drainHook) store.drainHook();
   }
 }
 

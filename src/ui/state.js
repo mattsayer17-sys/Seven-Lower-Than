@@ -92,7 +92,7 @@ function applyBack() {
 
 const SKILL = {
   easy: .4,
-  normal: .12,
+  normal: .10,
   hard: .02
 };
 

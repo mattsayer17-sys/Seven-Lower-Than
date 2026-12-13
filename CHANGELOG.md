@@ -1,3 +1,10 @@
+- 14 Dec: once the draw pile is finished, hand and face-up cards of one rank play together (Tali's four kings go out in one play). Online replays bind each card from its own zone.
+- 14 Dec: the Play button says "keep" only for a multi-card play with cards left back (Play 2 Qs, keep 1). A single card reads "Play Q".
+- 14 Dec: the burn no longer drops a fireball from above. The pile catches fire where it sits and flames rise off the cards.
+- 14 Dec: the symbol on a card turns with the card face, no longer vanishes early in the slow-motion final flip.
+- 14 Dec: the win heading reads "You won." (was "You're out first!").
+- 14 Dec: CPU levels: Normal makes a random legal play 10% of the time (was 12%). Hard keeps its 2s back for the endgame unless an opponent is near going out.
+- 14 Dec: tap drive checks that taps are not dropped; a new quick-tap drive checks a pair lift then Play.
 - 13 Dec: opening loading screens: Sayer Studios splash, then the Shiphead title card with the starting deal on felt (3 face-down, 3 face-up, 2 in hand). Shown for about 3 seconds on launch, skipped in tests.
 - 13 Dec: returning players open to two choices, Today's Daily Deal or Play a game, with How to play as a link. First-time players keep the welcome card.
 - 13 Dec: special-card symbols now sit on the navy seal (navy disc, brass ring) as chosen, not the old brass disc.
