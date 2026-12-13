@@ -3,7 +3,7 @@
 The single source of truth for what is live, what is in flight and what is next. Every session reads this first and
 updates it before finishing (see CLAUDE.md). History is in CHANGELOG.md.
 
-Last updated: 12 Dec 2026 18:30
+Last updated: 13 Dec 2026 11:20
 
 ## Live
 - Site: https://playshiphead.com (bought 4 Dec on Vercel, $12.03/yr, auto-renew; www redirects to it). Also https://shiphead.vercel.app and https://seven-lower-than.vercel.app. Invite links and the iPhone app's universal links use playshiphead.com.
@@ -18,6 +18,8 @@ Last updated: 12 Dec 2026 18:30
 - Head to head (live 23 Nov, PR #6): counted on the server from shed_results, so both phones agree; the phone syncs on the game-over sheet and when the profile opens. Limit: several local profiles on one phone share one online record until accounts.
 - Lower than (live 23 Nov, PR #7): "Lower than" (was "Seven lower than") picks its card like Skip and Invisible, default 7, never 2 or 10. Option `lowerRank`; codes keep the short form for 7 and carry the card otherwise; votes can move it ("Move Lower than to 6s"). No card moves onto one that a rule which is on already holds. Welcome card footer is a button that opens the full Rules tab.
 - Pacing (live 23 Nov, PR #8, Matt's playtest 22 Nov): effects run 1.4x longer on Normal (Fast 0.7x); the table waits for a burn (2.2 s), pick-ups (1.3 s, 2.6 s for 10+ with the OUCH) and forced pick-ups; a CPU's face-down follow-up try is quick (0.65 s on a match); achievement toast sits at the top, clear of cards; invisible card lands showing itself, goes see-through to show the card beneath, then back; last-card reveal is one move, turning over slowly while it grows to the centre (about 3.3 s). "Invisible card" is the name everywhere (was "Transparent card" in the Rules tab and votes).
+
+13 Dec (opening, merged #61 and #62): the lesson deals three face-up and three face-down cards each, explains the swap, then plays three example hands (Equal or higher, 7 is lower, Ace is high). Learn clears any standard rule card left behind the home sheet first. Loading screens stay 3 s each from first paint; the Sayer Studios screen is its own; the Shiphead title shows a fanned hand in the game's card backs. Open: Matt to check the swap layout and the loading screens on a phone. Branches opening, loading-screens and lesson-swap still to delete on GitHub.
 
 ## In flight: ux-fixes (13 Dec, branch ux-fixes, not merged, PR open)
 Matt's TestFlight feedback, one step at a time with a 390px check each: Daily Deal sheet fits; standard rules card lists ace high and four of a kind burns; game screen locked to the phone (no sideways pan, no bounce); profile sheet relabelled, close in header, achievements grouped; Settings icon in the header. Includes PR #58 (first-run-start), so merging this PR also brings in the first-launch strip.
