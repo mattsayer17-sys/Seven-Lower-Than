@@ -1,6 +1,7 @@
 import Shed from '../engine.js';
 import { FAST, applyFelt, store } from './state.js';
 import { showSetup } from './setup.js';
+import { showHome } from './home.js';
 import { showOnline } from './online.js';
 import { render } from './render.js';
 import { advance, newGame } from './flow.js';
@@ -77,7 +78,7 @@ initShowcase();
   if (join) {
     if (p) p.flags.welcomed = true;
     showOnline({ join });
-  } else if (p && (p.flags.welcomed || p.flags.offer || p.g > 0) && (!FAST || window.__MS_START)) showSetup('game');
+  } else if (p && (p.flags.welcomed || p.flags.offer || p.g > 0) && (!FAST || window.__MS_START)) { if (window.__MS_START) showSetup('game'); else showHome(); }
 }
 // the iPhone app: invite links and notification taps open the table
 initNative({ onJoin: join => showOnline({ join }), onAuth: frag => finishSocialReturn(frag) });
@@ -86,8 +87,14 @@ initAds();
 trackOpen();
 onPushOpen(join => showOnline({ join }));
 // once the first deal has settled, say hello (once per profile)
-let welcomeTries = 0;
-const welcomeTimer = setInterval(() => { if (maybeWelcome() || ++welcomeTries > 40) clearInterval(welcomeTimer); }, 500);
+const welcomeTimer = setInterval(() => { maybeWelcome(); const p = prof(); if (p && p.flags.knowAsked === true) clearInterval(welcomeTimer); }, 500);
 // the Daily is offered once a day on first open, after any welcome card (it never stacks on one)
 let dailyTries = 0;
 const dailyTimer = setInterval(() => { if (maybeDailyPrompt() || ++dailyTries > 60) clearInterval(dailyTimer); }, 800);
+
+// 13 Dec: the loading screens (Sayer Studios, then the Shiphead title card) stay up at least 3 s, then fade out
+{
+  const boot = document.getElementById('boot');
+  const hide = () => { if (!boot) return; boot.classList.add('gone'); setTimeout(() => boot.remove(), 600); };
+  if (boot) { if (FAST) boot.style.display = 'none'; else setTimeout(hide, Math.max(0, 3000 - performance.now())); }
+}

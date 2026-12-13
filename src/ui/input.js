@@ -4,15 +4,18 @@ import { later, store, who } from './state.js';
 import { SFX, buzz } from './audio.js';
 import { findCard } from './cards.js';
 import { hint, humanLegal, render, setMsg } from './render.js';
-import { advance, afterAction, dramaLocked, hurry, hurryOwn } from './flow.js';
+import { advance, afterAction, hurry, hurryOwn } from './flow.js';
 import { finalFlip, isFinalFlip } from './reveal.js';
 
 // ---------- input: tap and drag ----------
 function humanTap(id) {
-  if (store.ui.busy && !store.tour) hurryOwn();
-  // mid last-card moment: keep the tap and play it the moment the go is yours (the law: taps are queued, not lost)
-  // only your own go is queued during a last-card moment; someone else's slow motion never holds your taps (Matt, 12 Dec)
-  if (store.ui.busy && !store.tour && store.game && store.game.phase === 'play' && store.game.turn === 0 && dramaLocked()) { store.ui.queued = id; return; }
+  // the law: a tap made while an animation plays on your go is queued, not lost. Play it the moment the animation ends.
+  // Someone else's slow motion never holds your taps (Matt, 12 Dec). Taps wait in order: one plays per animation.
+  // 13 Dec: queue first, then hurry. Hurrying finishes the animation at once, and a tap checked mid-update was rejected as illegal.
+  if (store.ui.busy && !store.tour) {
+    if (store.game && store.game.phase === 'play' && store.game.turn === 0) { (store.ui.queued = store.ui.queued || []).push(id); hurryOwn(); return; }
+    hurryOwn();
+  }
   if (!store.game || store.ui.busy || store.ui.intro || (store.tour && !store.tour.want)) return;
   const g = store.game,
     me = g.players[0],
@@ -53,8 +56,10 @@ function humanTap(id) {
       afterAction(Shed.playBlind(g, 0, id));
     }, store.ui.beat === 0 ? 1700 : 950);
   }
-  if (!(z === 'hand' && me.hand.includes(c) || z === 'up' && me.up.includes(c))) return;
+  if (!Shed.playPool(g, me).includes(c)) return;
   if (!humanLegal(c)) {
+    // 13 Dec: just after a play the table can still show the old pile. A tap then waits for it to settle, instead of shaking
+    if (g.phase === 'play' && g.turn === 0 && Date.now() < (store.ui.settleUntil || 0)) { (store.ui.queued = store.ui.queued || []).push(id); setTimeout(store.drainHook, 40); return; }
     shake(id);
     SFX.bad();
     const top = Shed.effectiveTop(g.rules, g.pile);
@@ -64,7 +69,7 @@ function humanTap(id) {
   buzz('tick');
   // Pairs (Matt, 11 Dec): the first tap lifts every card of that rank. Tap a lifted card to keep it back, or tap a kept
   // card to add it again. Play sends whatever is lifted, so you can play 1, 2, 3 or all of a rank.
-  const pool = z === 'hand' ? me.hand : me.up;
+  const pool = Shed.playPool(g, me);
   const sel = store.ui.sel;
   if (sel.length && sel.includes(id)) {
     if (sel.length === 1) return humanPlay();
@@ -294,5 +299,23 @@ $('#table').addEventListener('pointerdown', () => {
 
 
 store.tapHook = humanTap;
+// 13 Dec: a queued tap is played as soon as the table is free, whichever path cleared the busy flag, so it can't be stranded.
+// If the table has not settled yet (the pile still shows what a burn is clearing), the tap waits and retries; it is dropped only
+// once it has had its chance, never because it was drained too early.
+store.drainHook = () => {
+  const u = store.ui, g = store.game;
+  if (!u.queued || !u.queued.length) return;
+  // 13 Dec: keep trying while the table is busy, so a queued tap is never left waiting for a drain that does not come
+  if (u.busy) { setTimeout(store.drainHook, 40); return; }
+  const id = u.queued[0];
+  const c = g && findCard(id);
+  const mine = g && g.phase === 'play' && g.turn === 0;
+  const legal = !!(c && mine && humanLegal(c));
+  if (!legal && mine && (u.queuedTries = (u.queuedTries || 0) + 1) < 30) { setTimeout(store.drainHook, 40); return; }
+  u.queuedTries = 0;
+  u.queued.shift();
+  if (!u.queued.length) u.queued = null;
+  humanTap(id);
+};
 
 export { humanPlay, humanTap, onDown, shake };

@@ -61,7 +61,7 @@ function addFx(cls, x, y, html, ms, css) {
   return d;
 }
 
-// Burn: a fireball drops onto the 10, the pile catches and chars, then it crumbles to ash on its way to the burn pile.
+// Burn: the pile catches fire where it sits (a flash, then flames rise off the cards), then it crumbles to ash on its way to the burn pile.
 // burnFx runs when the 10 lands; burnAway runs when the cards leave the pile (flow.js holds them there for 1.2 s).
 function burnFx() {
   const L = store.lastL;
@@ -70,17 +70,9 @@ function burnFx() {
     ch = store.ch,
     x = L.pileX,
     y = L.centerCy,
-    sx = cw * 1.9,
-    sy = -ch * 2.4,
-    hit = 330;
-  // the fireball comes in from above, trailing sparks
-  addFx('fireball', x, y, '', 520, 'width:' + (cw * .62).toFixed(0) + 'px;height:' + (cw * .62).toFixed(0) + 'px;--sx:' + sx.toFixed(0) + 'px;--sy:' + sy.toFixed(0) + 'px');
-  for (let i = 0; i < 9; i++) {
-    const f = i / 9;
-    addFx('spark', x + sx * (1 - f) + (rnd() * 2 - 1) * 6, y + sy * (1 - f) + (rnd() * 2 - 1) * 6, '', 600, '--dx:' + ((rnd() * 2 - 1) * 14).toFixed(0) + 'px;animation-delay:' + kms(f * hit) + 'ms');
-  }
+    hit = 120; // 14 Dec: nothing falls from above; the pile catches where it sits
   // impact: a burst of light and heat where it lands
-  addFx('blast', x, y, '', 700, 'width:' + (cw * 2.2).toFixed(0) + 'px;height:' + (cw * 2.2).toFixed(0) + 'px;animation-delay:' + kms(hit) + 'ms');
+  addFx('blast', x, y, '', 700, 'width:' + (cw * 2.2).toFixed(0) + 'px;height:' + (cw * 2.2).toFixed(0) + 'px;animation-delay:' + kms(0) + 'ms');
   // the pile goes up: a glow of heat over it, and tongues of flame licking upwards, overlapping so they read as one fire
   addFx('heat', x, y, '', 1000, 'width:' + (cw * 1.7).toFixed(0) + 'px;height:' + (ch * 1.3).toFixed(0) + 'px;animation-delay:' + kms(hit) + 'ms');
   for (let i = 0; i < 11; i++) {

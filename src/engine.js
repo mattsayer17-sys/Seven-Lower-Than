@@ -209,11 +209,19 @@
     return null;
   }
 
+  // 14 Dec (Matt, Tally's kings): once the draw pile is finished, hand and face-up cards play as one pool, so two kings in
+  // hand and two face-up can go out together. Before that, the hand comes first and face-up cards wait for an empty hand.
+  function playPool(g, p) {
+    if (!g.draw.length && (p.hand.length || p.up.length)) return p.hand.concat(p.up);
+    const z = zone(g, p);
+    return z === 'hand' || z === 'up' ? p[z] : [];
+  }
+
   function legalGroups(g, pi) {
     const p = g.players[pi], z = zone(g, p);
     if (!z || z === 'down') return [];
     const by = {};
-    for (const c of p[z]) (by[c.rank] = by[c.rank] || []).push(c);
+    for (const c of playPool(g, p)) (by[c.rank] = by[c.rank] || []).push(c);
     const out = [];
     for (const r of Object.keys(by)) if (canPlayCard(g.rules, by[r][0], g.pile)) out.push(by[r]);
     return out;
@@ -318,15 +326,17 @@
     if (followOpen(g, pi)) return { ok: false, err: 'try a face-down card or tap Done' };
     const p = g.players[pi], z = zone(g, p);
     if (z !== 'hand' && z !== 'up') return { ok: false, err: 'bad zone' };
-    const cards = cardIds.map(id => p[z].find(c => c.id === id));
+    const cards = cardIds.map(id => playPool(g, p).find(c => c.id === id));
     if (!cards.length || cards.some(c => !c)) return { ok: false, err: 'bad cards' };
     if (cards.some(c => c.rank !== cards[0].rank)) return { ok: false, err: 'mixed ranks' };
     if (!canPlayCard(g.rules, cards[0], g.pile)) return { ok: false, err: 'illegal' };
-    p[z] = p[z].filter(c => !cardIds.includes(c.id));
+    const zones = cards.map(c => (p.hand.includes(c) ? 'hand' : 'up'));
+    p.hand = p.hand.filter(c => !cardIds.includes(c.id));
+    p.up = p.up.filter(c => !cardIds.includes(c.id));
     const burned = applyPlayedCards(g, pi, cards);
     if (z === 'hand') refill(g, p);
     g.turns++;
-    const ev = { type: 'play', pi, cards, burned, from: z };
+    const ev = { type: 'play', pi, cards, burned, from: z, zones };
     g.lastEvent = ev;
     const out = checkOut(g, pi);
     // last face-up card gone: the go stays open so a face-down card of the same rank can follow it (Matt, 4 Dec)
@@ -504,6 +514,12 @@
     const burner = sorted.find(grp => effect(r, grp[0]) === 'burn');
     const tactical = p.rp == null || p.rp < 0.3;
     if (tactical && burner && (bigPile || oppMin <= 3) && sorted.length > 1) pick = burner;
+    // 14 Dec (Hard): keep the 2 (reset) back for the endgame, unless an opponent is close to going out
+    const hard = p.rp != null && p.rp <= 0.02;
+    if (hard && oppMin > 3 && sorted.length > 1 && effect(r, pick[0]) === 'reset') {
+      const other = sorted.find(grp => effect(r, grp[0]) !== 'reset');
+      if (other) pick = other;
+    }
     // a pickup card is a weapon: use it when the pile is big
     const weapon = sorted.find(grp => effect(r, grp[0]) === 'pickup');
     if (tactical && weapon && bigPile) pick = weapon;
@@ -518,6 +534,6 @@
     return play(g, pi, d.ids);
   }
 
-  const api = { sortHand, SUITS, RED, EFFECTS, EFFECT_INFO, RANK_LIST, validateCustom, describeRule, makeRuleset, newGame, swap, cpuSwap, startPlay, zone, legalGroups, canAnyPlay, canPlayCard, play, playBlind, raceTap, followDone, pickUp, cpuChoose, cpuTurn, effectiveTop, power, effect, mulberry32 };
+  const api = { playPool, sortHand, SUITS, RED, EFFECTS, EFFECT_INFO, RANK_LIST, validateCustom, describeRule, makeRuleset, newGame, swap, cpuSwap, startPlay, zone, legalGroups, canAnyPlay, canPlayCard, play, playBlind, raceTap, followDone, pickUp, cpuChoose, cpuTurn, effectiveTop, power, effect, mulberry32 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Shed = api;
 })(typeof window !== 'undefined' ? window : globalThis);

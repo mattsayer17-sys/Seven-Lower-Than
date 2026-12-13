@@ -18,7 +18,9 @@ function computeLayout() {
   // 4 or 5 at the table: opponents sit round it like a card room (two across the top, one each side),
   // small and readable, while the space goes to the player's own cards
   const wide = m >= 3, nTop = m === 3 ? 1 : 2, hsT = .32, scT = .42;
-  store.cw = wide ? Math.max(38, Math.min(W / 5.1, (H - 152) / (hsT + 1.22 * scT + 3.92) / 1.4, 92)) : Math.max(38, Math.min(W / 5.1, m > 1 ? (H - 130) / 5.9 / 1.4 : (H - 140) / 5.15 / 1.4, 92));
+  // a short table (the sideways one on a phone) can't fit a 38pt card and its hand: let the cards shrink (Matt, 13 Dec)
+  const floorCw = H < 420 ? 24 : 38;
+  store.cw = wide ? Math.max(floorCw, Math.min(W / 5.1, (H - 152) / (hsT + 1.22 * scT + 3.92) / 1.4, 92)) : Math.max(floorCw, Math.min(W / 5.1, m > 1 ? (H - 130) / 5.9 / 1.4 : (H - 140) / 5.15 / 1.4, 92));
   store.ch = store.cw * 1.4;
   table.style.setProperty('--cw', store.cw + 'px');
   const L = {
@@ -261,6 +263,7 @@ function humanLegal(c) {
 
 function render() {
   if (!store.game) return;
+  if (store.drainHook && store.ui.queued && store.ui.queued.length && !store.ui.busy) setTimeout(store.drainHook, 0);
   const {
     pos,
     L
@@ -303,7 +306,7 @@ function render() {
       dim = false;
     if (canTapSwap && c && (me.hand.includes(c) || me.up.includes(c))) tap = true;
     if (myTurn && c) {
-      if (z === 'down' && me.down.includes(c)) tap = true;else if (z === 'hand' && me.hand.includes(c) || z === 'up' && me.up.includes(c)) {
+      if (z === 'down' && me.down.includes(c)) tap = true;else if (Shed.playPool(g, me).includes(c)) {
         tap = true;
         dim = !humanLegal(c);
       }
@@ -411,7 +414,7 @@ function render() {
     // how many of this rank stay in hand, so the button says what happens to them (Matt, 11 Dec)
     const g0 = store.game, all = g0.players[0].hand.concat(g0.players[0].up);
     const held = all.filter(o => o.rank === c.rank && !store.ui.sel.includes(o.id)).length;
-    $('#bPlay').textContent = (n > 1 ? 'Play ' + n + ' ' + c.rank + 's' : 'Play ' + c.rank) + (held ? ', keep ' + held : '');
+    $('#bPlay').textContent = (n > 1 ? 'Play ' + n + ' ' + c.rank + 's' : 'Play ' + c.rank) + (n > 1 && held ? ', keep ' + held : '') // 14 Dec: 'keep' only when a group is played and some stay back;
     $('#bPlay').classList.toggle('primary', true);
   }
   $('#bAll').classList.add('hidden');

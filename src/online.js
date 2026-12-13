@@ -90,8 +90,9 @@
     if (!p || pi === 0) return null;
     if (ev.type === 'pickup') return Shed.pickUp(g, pi, true);
     if (ev.type === 'play') {
-      const zone = ev.from === 'up' ? p.up : p.hand;
-      for (const c of ev.cards) if (!bindInto(zone, c, rekeys)) return null;
+      // 14 Dec: a mixed play takes cards from hand and face-up, so each card is bound from the zone it came from
+      const zs = ev.zones || ev.cards.map(() => ev.from);
+      for (let i = 0; i < ev.cards.length; i++) if (!bindInto(zs[i] === 'up' ? p.up : p.hand, ev.cards[i], rekeys)) return null;
       return Shed.play(g, pi, ev.cards.map(c => c.id));
     }
     if (ev.type === 'blind') {

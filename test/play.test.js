@@ -621,3 +621,18 @@ test('no Done: the computer keeps trying while it has face-down cards', () => {
   const pick = S.cpuChoose(g, 0);
   assert.equal(pick.kind, 'blind');
 });
+
+// 14 Dec (Matt, Tally): once the draw pile is finished, two kings in hand and two face-up go out together
+test('after the draw pile is finished, hand and face-up cards of one rank play together', () => {
+  const mk = draw => setup({ hands: [['KS', 'KH']], ups: [['KD', 'KC']], draw, pile: ['9D'] });
+  const allIds = g => g.players[0].hand.concat(g.players[0].up).map(c => c.id);
+  // draw pile still has cards: the hand comes first, so the face-up kings cannot join the play
+  const early = mk(['2S']);
+  assert.equal(S.play(early, 0, allIds(early)).err, 'bad cards');
+  // draw pile finished: all four kings go out in one play
+  const late = mk([]);
+  const r = S.play(late, 0, allIds(late));
+  assert.equal(r.ok, true);
+  assert.equal(late.players[0].hand.length + late.players[0].up.length, 0);
+  assert.equal(late.pile.length, 0, 'four of a kind burns the pile');
+});

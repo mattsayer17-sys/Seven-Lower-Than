@@ -10,14 +10,6 @@ import { showWelcome } from './welcome.js';
 import { headerDot, openDaily } from './dailyshow.js';
 import { openFeedback } from './feedback.js';
 
-const SND_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
-const SND_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/></svg>';
-const sndIcon = () => {
-  const b = $('#bSnd');
-  b.innerHTML = store.settings.sound ? SND_ON : SND_OFF;
-  b.setAttribute('aria-label', 'Sound');
-  b.setAttribute('aria-pressed', String(!!store.settings.sound));
-};
 
 export function initHeader() {
 $('#msg').onclick = () => {
@@ -26,7 +18,6 @@ $('#msg').onclick = () => {
   $('#lgClose').onclick = hideModal;
 };
 $('#bProf').onclick = showProfile;
-$('#bFb').onclick = () => openFeedback(showModal, hideModal);
 $('#bDaily').onclick = openDaily;
 headerDot();
 setInterval(headerDot, 60000); // the dot comes back at midnight UTC with the new deal
@@ -47,13 +38,23 @@ $('#offYes').onclick = () => {
 };
 
 // ---------- sheets ----------
-$('#bSnd').onclick = () => {
-  store.settings.sound = !store.settings.sound;
-  save();
-  sndIcon();
-  if (store.settings.sound) SFX.play();
-};
-sndIcon();
+// Settings: one place for the switches a player looks for (Matt, 13 Dec: there was no settings icon)
+const sw = (on) => '<i class="sw' + (on ? ' on' : '') + '" aria-hidden="true"></i>';
+function showSettings() {
+  const st = store.settings;
+  showModal('<div class="phead"><h2>Settings</h2><button class="x phx" id="setX" aria-label="Close">×</button></div>' +
+    '<button class="setrow" role="switch" aria-checked="' + !!st.sound + '" id="setSound"><span>Sound</span>' + sw(st.sound) + '</button>' +
+    '<button class="setrow" role="switch" aria-checked="' + (st.ruleHints !== false) + '" id="setHints"><span>Show hints<small>Small cues when a special card first lands</small></span>' + sw(st.ruleHints !== false) + '</button>' +
+    '<button class="setrow" role="switch" aria-checked="' + !!st.landscape + '" id="setLand"><span>Sideways table<small>Turn the table to landscape</small></span>' + sw(st.landscape) + '</button>' +
+    '<div class="btns col"><button class="btn" id="setHow">How to play</button><button class="btn" id="setFb">Send feedback</button></div>');
+  $('#setX').onclick = hideModal;
+  $('#setSound').onclick = () => { st.sound = !st.sound; save(); if (st.sound) SFX.play(); showSettings(); };
+  $('#setHints').onclick = () => { st.ruleHints = st.ruleHints === false; save(); showSettings(); };
+  $('#setLand').onclick = () => { st.landscape = !st.landscape; document.documentElement.classList.toggle('land', st.landscape); save(); showSettings(); };
+  $('#setHow').onclick = () => { hideModal(); showWelcome({}); };
+  $('#setFb').onclick = () => openFeedback(showModal, showSettings);
+}
+$('#bSet').onclick = showSettings;
 // one tap, any screen: at a table it shows this table's rules; on the home screen it opens How to play (Matt, 12 Dec)
 $('#bRules').onclick = () => {
   if (store.game) showLegend();
@@ -78,4 +79,3 @@ window.addEventListener('resize', () => render());
 }
 
 
-export { sndIcon };

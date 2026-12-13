@@ -20,11 +20,16 @@ const sv = (s, cls) => '<svg' + (cls ? ' class="' + cls + '"' : '') + ' viewBox=
 // Symbols on the card face, one per rule (Matt, 11 Dec). Shown only when the table's rules give that rank the effect.
 const RSYM = {
   burn: '🔥',
+  // four of a kind: four cards in a stack, so it never shares the flame of a 10 (Matt, 13 Dec)
+  quad: '<svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round"><rect x="8" y="32" width="28" height="42" rx="4"/><rect x="26" y="24" width="28" height="42" rx="4"/><rect x="44" y="16" width="28" height="42" rx="4"/><rect x="62" y="8" width="28" height="42" rx="4"/></svg>',
   lower: '<svg viewBox="0 0 100 100"><path d="M50 16V80M28 58L50 80L72 58" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   reset: '<svg viewBox="0 0 100 100"><path d="M78 50A28 28 0 1 1 68 28" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/><path d="M66 12L70 30L52 34" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  stinger: '🐝',
-  transparent: '👻',
-  skip: '<svg viewBox="0 0 100 100"><path d="M12 50H64M46 32L66 50L46 68" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M82 30V70" stroke="currentColor" stroke-width="9" stroke-linecap="round"/></svg>',
+  // stinger: steel sting with red edge, wings behind the upper body (Matt, 13 Dec, round 11 option 1)
+  stinger: '<svg viewBox="0 0 100 100"><g transform="rotate(-22 50 50)"><ellipse cx="36" cy="38" rx="11" ry="6.5" fill="#eef9ff" stroke="#6fb8dc" stroke-width="2" transform="rotate(-35 36 38)"/><ellipse cx="64" cy="38" rx="11" ry="6.5" fill="#eef9ff" stroke="#6fb8dc" stroke-width="2" transform="rotate(35 64 38)"/><ellipse cx="50" cy="48" rx="10" ry="19" fill="#f7b500" stroke="#1f1606" stroke-width="2.5"/><path d="M40 40H60M40 50H60" stroke="#1f1606" stroke-width="4.5"/><circle cx="50" cy="22" r="7.5" fill="#f7b500" stroke="#1f1606" stroke-width="2.5"/><circle cx="46.8" cy="21" r="1.7" fill="#1f1606"/><circle cx="53.2" cy="21" r="1.7" fill="#1f1606"/><path d="M42.5 62L57.5 62L52 84L50 100L48 84Z" fill="#b9c2cc" stroke="#d7261e" stroke-width="2.2" stroke-linejoin="round"/><path d="M50 64V97" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".7"/></g></svg>',
+  // invisible card: brass dotted face with heavy dots (Matt, 13 Dec, V1)
+  transparent: '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="none" stroke="currentColor" stroke-width="6"/><circle cx="36" cy="40" r="5.5" fill="currentColor"/><circle cx="64" cy="40" r="5.5" fill="currentColor"/><circle cx="30" cy="62" r="4.5" fill="currentColor"/><circle cx="41" cy="62" r="4.5" fill="currentColor"/><circle cx="50" cy="62" r="4.5" fill="currentColor"/><circle cx="59" cy="62" r="4.5" fill="currentColor"/><circle cx="70" cy="62" r="4.5" fill="currentColor"/></svg>',
+  // skip: music-style skip, two forward triangles and an end bar (Matt chose K1, 13 Dec)
+  skip: '<svg viewBox="0 0 100 100"><path d="M12 24L52 50L12 76Z" fill="currentColor"/><path d="M48 24L88 50L48 76Z" fill="currentColor"/><rect x="82" y="22" width="8" height="56" rx="2" fill="currentColor"/></svg>',
   reverse: '<svg viewBox="0 0 100 100"><path d="M14 36H84M66 20L84 36L66 52M86 64H16M34 48L16 64L34 80" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   again: '<svg viewBox="0 0 100 100"><path d="M18 26L48 50L18 74M52 26L82 50L52 74" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   pickup: '<svg viewBox="0 0 100 100"><path d="M50 12V56M32 40L50 58L68 40M18 82H82" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>',

@@ -1,3 +1,26 @@
+- 14 Dec: first launch shows one card, "New to Shiphead?", with Show me (30 s) and an X. X dismisses it for good and opens the Daily Deal or Play choices; the card never returns.
+- 14 Dec: once the draw pile is finished, hand and face-up cards of one rank play together (Tali's four kings go out in one play). Online replays bind each card from its own zone.
+- 14 Dec: the Play button says "keep" only for a multi-card play with cards left back (Play 2 Qs, keep 1). A single card reads "Play Q".
+- 14 Dec: the burn no longer drops a fireball from above. The pile catches fire where it sits and flames rise off the cards.
+- 14 Dec: the symbol on a card turns with the card face, no longer vanishes early in the slow-motion final flip.
+- 14 Dec: the win heading reads "You won." (was "You're out first!").
+- 14 Dec: CPU levels: Normal makes a random legal play 10% of the time (was 12%). Hard keeps its 2s back for the endgame unless an opponent is near going out.
+- 14 Dec: tap drive checks that taps are not dropped; a new quick-tap drive checks a pair lift then Play.
+- 13 Dec: opening loading screens: Sayer Studios splash, then the Shiphead title card with the starting deal on felt (3 face-down, 3 face-up, 2 in hand). Shown for about 3 seconds on launch, skipped in tests.
+- 13 Dec: returning players open to two choices, Today's Daily Deal or Play a game, with How to play as a link. First-time players keep the welcome card.
+- 13 Dec: special-card symbols now sit on the navy seal (navy disc, brass ring) as chosen, not the old brass disc.
+- 13 Dec: special-card symbols redrawn: stinger is a steel sting with a red edge and wings behind the body, skip is a music-style skip, the invisible card is a brass dotted face. Flame on 10 and stacked cards on four of a kind unchanged.
+- 13 Dec: a special symbol never shows on a face-down card, including while cards flip or shuffle.
+- 13 Dec: a tap made while an animation plays on your go is now queued and played when it ends, instead of being dropped. Taps wait in order, one per animation (the law: taps queued, not lost).
+- 13 Dec: sideways table: the cards shrink on a short screen so the whole hand fits (was clipped at the bottom).
+- 13 Dec: the Daily Deal sheet no longer opens by itself on launch; Daily stays in the header.
+- 13 Dec: four of a kind burns shows its own stacked-cards symbol; the flame stays on the 10.
+- 13 Dec: Daily Deal sheet fits the phone. The rules scroll inside it and Play today's deal and Not now stay on screen. Each symbol sits in its own column at the right of its row.
+- 13 Dec: standard rules card lists ace high and four of a kind burns. The 'Find these any time under ⓘ' hint is easier to read.
+- 13 Dec: game screen is locked to the phone. The page no longer pans left or right or bounces; only sheets scroll, inside themselves.
+- 13 Dec: profile sheet: close (×) in the header instead of Done at the bottom; labels Players, Your name (Save name), Avatar, Played, Won, Shiphead; one 'Add a player' box; achievements grouped as Unlocked and To unlock.
+- 13 Dec: Settings icon in the header on every phone (it replaces the sound button that was hidden under 440pt). Settings has Sound, Show hints, Sideways table, How to play and Send feedback. The feedback button left the header to make room.
+- 12 Dec: first launch starts the game at once. One line on the felt ("Get rid of all your cards. Tap a glowing card, then Play", with Show me) replaces the played-before question. The question (Deal me in or Teach me) appears once, after your first game is counted. Profiles from before this change are never asked.
 - 12 Dec: Walkthrough (Teach me) is now played by you: tap the glowing card, then Play, with no Continue buttons between moves; only the glowing card takes a tap in the lesson, and a nudge appears after 20 seconds. The caption sits below the header.
 - 12 Dec: This table (the i) has Card reminders and Sound switches, the same as Setup, so they can be turned off mid-game. The Sound switch is there on phones where the header button is hidden.
 - 12 Dec: Continue with Google and Continue with Apple on the save-progress screen. Opens the provider in the system browser on iPhone and comes back through com.playshiphead.app://callback; the account is linked to this phone's anonymous account so progress stays.
