@@ -15,6 +15,8 @@ const run = (file, seed) => {
 };
 // Deliberate wording changes since the reference build. Applied to the baseline only, so behaviour still has to match exactly.
 const REWORD = [
+  // 13 Dec: the stinger is now a drawn SVG in the rules legend, not the bee emoji, so the text check drops the emoji from the reference
+  ['🐝 ', ''],
   ["You're the Mouse", "You're the Shiphead"],
   ['Back to the shed.', 'Shuffle up and get revenge.'],
   [/ is the Mouse this round\./g, ' is the Shiphead this round.'],

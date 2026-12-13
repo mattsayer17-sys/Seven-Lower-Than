@@ -1,3 +1,5 @@
+- 13 Dec: special-card symbols redrawn: stinger is a steel sting with a red edge and wings behind the body, skip is a music-style skip, the invisible card is a brass dotted face. Flame on 10 and stacked cards on four of a kind unchanged.
+- 13 Dec: a special symbol never shows on a face-down card, including while cards flip or shuffle.
 - 13 Dec: a tap made while an animation plays on your go is now queued and played when it ends, instead of being dropped. Taps wait in order, one per animation (the law: taps queued, not lost).
 - 13 Dec: sideways table: the cards shrink on a short screen so the whole hand fits (was clipped at the bottom).
 - 13 Dec: the Daily Deal sheet no longer opens by itself on launch; Daily stays in the header.

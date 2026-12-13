@@ -584,8 +584,11 @@ header .hbtn::after,header #bProf::after{content:"";position:absolute;inset:-7px
 /* card symbols (11 Dec): one per rule, drawn in the middle of the face and shown only when the table's rules use that card */
 .rsym{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:44%;aspect-ratio:1;border-radius:50%;background:#e9d29a;box-shadow:0 0 0 2px #14244d,0 2px 5px rgba(0,0,0,.3);display:grid;place-items:center;font-size:clamp(14px,4.2vw,22px);line-height:1;color:#14244d;pointer-events:none;z-index:3}
 .rsym svg{width:62%;height:62%;display:block}
+/* 13 Dec: a special symbol never shows on a face-down card, even mid-flip or while shuffling (the front's visibility fades in 0.2s, so hide the symbol outright) */
+.card.down .rsym{visibility:hidden}
 .rsym.burn{color:#b43c12}
-.rsym.transparent{color:#14244d}
+.rsym.stinger,.rsym.transparent{background:#14244d;color:#e3c58e;box-shadow:0 0 0 2px #e3c58e,0 2px 5px rgba(0,0,0,.3)}
+.rsym.stinger svg{width:74%;height:74%}
 .rsym.redNext{color:#b3261e}.rsym.blackNext{color:#14244d}
 
 /* sideways table (11 Dec): the whole app turns a quarter, so the table reads landscape on a phone held sideways too */
