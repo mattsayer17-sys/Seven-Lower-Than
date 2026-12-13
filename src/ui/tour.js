@@ -114,7 +114,7 @@ async function tapCard(id) {
   fingerAt(el);
   await sleep(1200);
   if (el) el.click();
-  await sleep(700);
+  await sleep(1400);
   const pb = $('#bPlay');
   if (pb && !pb.classList.contains('hidden')) pb.click();
   await until(() => store.tour.waiting, 1e9);
@@ -122,7 +122,7 @@ async function tapCard(id) {
   store.tour.want = null;
   $('#finger').classList.add('hidden');
   render();
-  await sleep(400);
+  await sleep(700);
 }
 
 async function cpuMove() {
@@ -183,6 +183,7 @@ const idIn = (hand, spec) => hand.find(c => c.rank === spec.slice(0, -1) && c.su
 async function startLearn() {
   if (store.demo) return;
   store.demo = { abort: false, release: null };
+  document.body.classList.add('slowlesson'); // card moves are slow enough to follow (Matt, 13 Dec)
   const snap = JSON.stringify(store.settings);
   let finished = false;
   try {
@@ -210,8 +211,8 @@ async function startLearn() {
     g0.phase = 'swap';
     store.tour.want = null;
     store.tour.free = true;
-    await say('The goal', 'Swap your face-up cards with cards from your hand as many times as you like, then press Lock in. Keep 3 cards in your hand by drawing. When the draw pile is empty, play your hand, then your 3 face-up cards, then your 3 face-down cards. First to play every card wins.');
-    await say('Swap first', 'The 3 from your hand swaps with a face-up card. You can swap as many times as you like, then lock in.', () => {
+    await say('The goal', 'Swap hand cards into your face-up row, then Lock in. Play your hand, then face-up, then face-down. First to empty wins.');
+    await say('Swap first', 'Your 3 swaps with a face-up card. Swap as often as you like.', () => {
       const me0 = g0.players[0];
       // the 3 is swapped: the 9 and 10 the next steps need stay in hand
       const handThree = me0.hand.find(c => c.rank === '3' && c.suit === 'S') || me0.hand.find(c => c.rank !== '9' && c.rank !== '10') || me0.hand[0];
@@ -254,6 +255,7 @@ async function startLearn() {
     if (e !== ABORT) console.error(e);
   } finally {
     const felt = !!store.tour;
+    document.body.classList.remove('slowlesson');
     store.demo = null;
     $('#cap').classList.add('hidden');
     $('#finger').classList.add('hidden');

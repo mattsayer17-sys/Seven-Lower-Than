@@ -379,6 +379,7 @@ details.fold[open]>summary::after{content:" ▾"}
 #table.beating.beat::after{animation:heart 1.1s ease-out}
 @keyframes heart{0%,100%{box-shadow:inset 0 0 90px rgba(0,0,0,.55),inset 0 0 60px 0 rgba(190,30,30,0)}12%{box-shadow:inset 0 0 90px rgba(0,0,0,.55),inset 0 0 70px 22px rgba(200,30,30,.6)}24%{box-shadow:inset 0 0 90px rgba(0,0,0,.55),inset 0 0 60px 8px rgba(190,30,30,.18)}36%{box-shadow:inset 0 0 90px rgba(0,0,0,.55),inset 0 0 70px 18px rgba(200,30,30,.5)}}
 #table.slowmo .card{transition-duration:1.1s,1.2s,1s,.7s}
+body.slowlesson #table .card{transition-duration:1.5s,1.6s,1.3s,.9s}
 html[data-fx=off] #table.beating.beat::after{animation:none}
 @media(prefers-reduced-motion:reduce){#table.beating.beat::after{animation:none}#table.slowmo .card{transition-duration:.34s,.4s,.32s,.25s}}
 
