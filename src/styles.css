@@ -300,9 +300,10 @@ input,textarea{user-select:text;-webkit-user-select:text}
 @keyframes ash{0%{opacity:.9;transform:translate(0,0) rotate(0)}100%{opacity:0;transform:translate(var(--dx),-40px) rotate(200deg)}}
 /* invisible card on top of the pile: slow see-through flicker, purely visual, never holds up play */
 .card.ghosting .back{visibility:hidden}
-.card.ghosting .front{animation:ghosting calc(2.2s*var(--fxk,1)) ease-in-out forwards}
+.card.ghosting .front{animation:ghosting calc(4s*var(--fxk,1)) ease-in-out infinite}
 /* lands and shows its face, pause, goes see-through so the card beneath shows, pause, then back to itself */
-@keyframes ghosting{0%,30%{opacity:1}42%,74%{opacity:.12}88%,100%{opacity:1}}
+/* UX review (13 Dec): 2 s see-through, then 2 s solid, on repeat, so the card underneath is easy to read */
+@keyframes ghosting{0%,50%{opacity:.12}51%,100%{opacity:1}}
 html[data-fx=off] .card.ghosting .front{animation:none}
 @media(prefers-reduced-motion:reduce){.card.ghosting .front{animation:none}}
 /* live stinger: the card's edge smoulders the whole time it's in force. Not timed by --fxk, it's a state, not an event */

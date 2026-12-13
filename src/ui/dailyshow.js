@@ -103,11 +103,17 @@ export async function fillBoard(day) {
   lastBoard = b;
   const rank = $('#dRank'); if (!rank) return;
   if (!b || !b.players) { rank.textContent = dry() ? '' : 'You\'re one of the first players today. Check back later to see your rank.'; return; }
+  // a ranking of three people means nothing, so it opens at 10 players (UX review, 13 Dec)
+  if (b.players < 10) { rank.innerHTML = 'So far today: <b>' + b.players + '</b> player' + (b.players === 1 ? '' : 's') + '. Ranks appear at 10 players.'; const hh = $('#dHist'); if (hh) hh.innerHTML = ''; return fillTop(b); }
   rank.innerHTML = b.better != null ? 'Better than <b>' + b.better + '%</b> of ' + b.players + ' player' + (b.players === 1 ? '' : 's') + ' today' + (b.rank ? ' · #' + b.rank : '') : b.players + ' player' + (b.players === 1 ? '' : 's') + ' so far today';
   const hist = (b.hist || []), max = Math.max(1, ...hist.map(h => h.n)), d = prof().daily[day];
   const mine = d && d.res === 'win' ? Math.min(11, Math.floor(d.turns / 20) + 1) : -1;
   const h = $('#dHist');
   if (h && hist.length) h.innerHTML = '<small>Turns to win, everyone today</small><div class="bars">' + Array.from({ length: 11 }, (_, i) => { const x = hist.find(q => q.b === i + 1); const n = x ? x.n : 0; return '<i class="' + (i + 1 === mine ? 'me' : '') + '" style="height:' + Math.max(4, Math.round(44 * n / max)) + 'px" title="' + (i * 20) + '–' + (i * 20 + 19) + ' turns: ' + n + '"></i>'; }).join('') + '</div><div class="axis"><span>0</span><span>100</span><span>200+</span></div>';
+  fillTop(b);
+}
+
+function fillTop(b) {
   const t = $('#dTop');
   if (t && b.top && b.top.length) t.innerHTML = '<li class="hd">Today\'s top ' + b.top.length + '</li>' + b.top.map(r => '<li class="' + (r.me ? 'me' : '') + '"><span>' + r.rank + '</span><b>' + esc(r.name) + (r.me ? ' (you)' : '') + '</b><em>' + (r.res === 'win' ? r.turns + ' turns' : r.res === 'mouse' ? 'Shiphead' : 'safe') + '</em></li>').join('');
 }
@@ -116,7 +122,7 @@ export function shareTextFor(day) {
   const d = prof().daily[day];
   if (!d) return '';
   const st = dailyStreak(prof());
-  const better = lastBoard && lastBoard.better != null ? '\nBetter than ' + lastBoard.better + '% of players today' : '';
+  const better = lastBoard && lastBoard.better != null && lastBoard.players >= 10 ? '\nBetter than ' + lastBoard.better + '% of players today' : '';
   return 'Shiphead Daily Deal ' + dailyDate(day) + ' ' + resIcon(d) + '\n' + resLine(d) + better + (st > 1 ? '\n🔥 ' + st + ' day streak' : '') + '\nplayshiphead.com';
 }
 
