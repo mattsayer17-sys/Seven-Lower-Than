@@ -1,4 +1,5 @@
 - 13 Dec: in the lesson's first hand, the player now makes the swap: tap a face-up card, then a hand card, and the lesson continues once it is done.
+- 2026-12-13: Standard rules card and Daily rules list now say "Ace is high" (was "A is high").
 - 13 Dec: the lesson deals three face-up and three face-down cards each, shows the swap first, then plays the three example hands.
 - 13 Dec: the lesson replaces any standard rule card left behind the home sheet, so Learn starts the lesson's own rule card and then the three example hands.
 - 13 Dec: each loading screen now stays 3 s from when it first appears, not from page load, so a slow start no longer cuts them short.
