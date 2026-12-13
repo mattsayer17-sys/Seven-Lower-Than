@@ -7,7 +7,7 @@ import { $, esc } from './dom.js';
 import { prof } from './profile.js';
 import { save, store } from './state.js';
 import { anonId } from './feedback.js';
-import { dailyDate, dailyNo, dailyStreak, dailyTried, dayKey, nextDealIn, shareResult } from './daily.js';
+import { dailyDate, dailyStreak, dailyTried, dayKey, nextDealIn, shareResult } from './daily.js';
 import { newGame } from './flow.js';
 import { hideModal, showModal } from './sheets.js';
 import { RSYM } from './cards.js';

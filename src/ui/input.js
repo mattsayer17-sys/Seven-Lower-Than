@@ -4,15 +4,15 @@ import { later, store, who } from './state.js';
 import { SFX, buzz } from './audio.js';
 import { findCard } from './cards.js';
 import { hint, humanLegal, render, setMsg } from './render.js';
-import { advance, afterAction, dramaLocked, hurry, hurryOwn } from './flow.js';
+import { advance, afterAction, hurry, hurryOwn } from './flow.js';
 import { finalFlip, isFinalFlip } from './reveal.js';
 
 // ---------- input: tap and drag ----------
 function humanTap(id) {
   if (store.ui.busy && !store.tour) hurryOwn();
-  // mid last-card moment: keep the tap and play it the moment the go is yours (the law: taps are queued, not lost)
-  // only your own go is queued during a last-card moment; someone else's slow motion never holds your taps (Matt, 12 Dec)
-  if (store.ui.busy && !store.tour && store.game && store.game.phase === 'play' && store.game.turn === 0 && dramaLocked()) { store.ui.queued = id; return; }
+  // the law: a tap made while an animation plays on your go is queued, not lost. Play it the moment the animation ends.
+  // Someone else's slow motion never holds your taps (Matt, 12 Dec). Taps wait in order: one plays per animation.
+  if (store.ui.busy && !store.tour && store.game && store.game.phase === 'play' && store.game.turn === 0) { (store.ui.queued = store.ui.queued || []).push(id); return; }
   if (!store.game || store.ui.busy || store.ui.intro || (store.tour && !store.tour.want)) return;
   const g = store.game,
     me = g.players[0],

@@ -68,7 +68,7 @@ const unProfile = t => String(t)
   .replace(/Players (.+?) Your name Save name Avatar Record/g, '$1 Rename Record')
   .replace(/Played (\d+) Won (\d+) Shiphead/g, 'Games $1 1st $2 Last')
   .replace(/Add a player Add player/g, 'Add profile Done')
-  .replace(/Achievements (\d+\/31) .*?(?= Add profile)/g, 'Achievements $1 ');
+  .replace(/(?:Achievements \d+\/31|ACHIEVEMENTS #) .*?(?= Add profile)/g, 'ACHIEVEMENTS # ');
 const reword = t => REWORD.reduce((s, [a, b]) => typeof a === 'string' ? s.split(a).join(b) : s.replace(a, b), String(t));
 let bad = 0;
 for (const seed of seeds) {

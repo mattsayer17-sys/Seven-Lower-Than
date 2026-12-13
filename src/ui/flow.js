@@ -432,7 +432,8 @@ function advance() {
     render();
     if (g.phase === 'play' && !g.players[0].out) SFX.turn();
     // a tap made while a last-card moment was playing out counts now
-    if (store.ui.queued != null) { const q = store.ui.queued; store.ui.queued = null; if (store.tapHook && g.turn === 0) store.tapHook(q); }
+    // taps made during the animation wait in order: play the first now, the rest after its animation ends
+    if (store.ui.queued && store.ui.queued.length) { const q = store.ui.queued.shift(); if (!store.ui.queued.length) store.ui.queued = null; if (store.tapHook && g.turn === 0) store.tapHook(q); }
   }
 }
 

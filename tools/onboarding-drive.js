@@ -11,8 +11,12 @@ let steps0 = [];
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   // wipe storage on the first load of each run only, so a reload keeps what the page saved
-  await page.evaluateOnNewDocument(() => { window.__MS_FAST = true; window.__MS_WELCOME = true; if (!sessionStorage.getItem('seen')) { localStorage.clear(); sessionStorage.setItem('seen', '1'); } });
-  const url = 'file://' + path.resolve(process.argv[2]);
+  await page.evaluateOnNewDocument(() => { window.__MS_FAST = true; window.__MS_WELCOME = true; if (!localStorage.getItem('drive-run')) { localStorage.clear(); localStorage.setItem('drive-run', '1'); } });
+  // served over http, not file://: Chrome drops localStorage written just before a file:// reload, which made this drive flaky
+  const html = require('fs').readFileSync(path.resolve(process.argv[2]));
+  const srv = require('http').createServer((q, r) => { r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); r.end(html); });
+  await new Promise(res => srv.listen(0, '127.0.0.1', res));
+  const url = 'http://127.0.0.1:' + srv.address().port + '/';
   const ev = (fn, ...a) => page.evaluate(fn, ...a);
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const until = async (fn, label, n = 300) => { for (let i = 0; i < n; i++) { if (await ev(fn)) return; await wait(20); } throw new Error('timeout: ' + label); };
@@ -182,4 +186,5 @@ let steps0 = [];
   assert.deepEqual(errors, []);
   console.log(steps.join('\n') + '\npage errors: 0');
   await browser.close();
+  srv.close();
 })().catch(e => { console.error(steps0.join('\n') + '\nONBOARDING DRIVE FAILED:', e.message); process.exit(1); });

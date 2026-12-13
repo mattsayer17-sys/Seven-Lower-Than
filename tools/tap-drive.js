@@ -45,11 +45,13 @@ const assert = require('node:assert/strict');
   await wait(150);
   const t0 = Date.now();
   await tapCard(ids.five);
-  await wait(100);
-  const res = await ev(f => { const g = window.__ms.game(); return { inHand: g.players[0].hand.some(c => c.id === f), onPile: g.pile.some(c => c.id === f) }; }, ids.five);
-  assert.equal(res.inHand, false, 'the 5 tapped 150 ms after the burn was dropped');
+  // the tap may wait for the burn to finish (queued, not lost), so give it up to 3 s to be played
+  const where = f => ev(f => { const g = window.__ms.game(); return { inHand: g.players[0].hand.some(c => c.id === f), onPile: g.pile.some(c => c.id === f) }; }, f);
+  let res = await where(ids.five);
+  for (let i = 0; i < 150 && res.inHand; i++) { await wait(20); res = await where(ids.five); }
+  assert.equal(res.inHand, false, 'the 5 tapped 150 ms after the burn was dropped (still in hand after 3 s)');
   assert.equal(res.onPile, true);
-  console.log('ok  burn then a second card 150 ms later: played at once (' + (Date.now() - t0) + ' ms)');
+  console.log('ok  burn then a second card 150 ms later: played (' + (Date.now() - t0) + ' ms after the tap)');
   assert.deepEqual(errors, []);
   console.log('page errors: 0');
   await browser.close();

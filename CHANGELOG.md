@@ -1,3 +1,7 @@
+- 13 Dec: a tap made while an animation plays on your go is now queued and played when it ends, instead of being dropped. Taps wait in order, one per animation (the law: taps queued, not lost).
+- 13 Dec: sideways table: the cards shrink on a short screen so the whole hand fits (was clipped at the bottom).
+- 13 Dec: the Daily Deal sheet no longer opens by itself on launch; Daily stays in the header.
+- 13 Dec: four of a kind burns shows its own stacked-cards symbol; the flame stays on the 10.
 - 13 Dec: Daily Deal sheet fits the phone. The rules scroll inside it and Play today's deal and Not now stay on screen. Each symbol sits in its own column at the right of its row.
 - 13 Dec: standard rules card lists ace high and four of a kind burns. The 'Find these any time under ⓘ' hint is easier to read.
 - 13 Dec: game screen is locked to the phone. The page no longer pans left or right or bounces; only sheets scroll, inside themselves.
