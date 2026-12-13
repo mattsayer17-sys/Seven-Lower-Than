@@ -13,7 +13,6 @@ import { showTable } from './vote.js';
 import { startDemo } from './tour.js';
 import { showPrimer } from './welcome.js';
 import { hideModal, showModal } from './sheets.js';
-import { sndIcon } from './header.js';
 import { applyMotion } from './fx.js';
 
 // What a card can do, in plain words. Every choice maps to one engine effect, so a rule can never be something the game can't play.
@@ -112,7 +111,6 @@ function showSetup(tab) {
     store.settings.motion = $('#rMotion').value;
     applyMotion();
     applyCB();
-    sndIcon();
     save();
     applySkill();
     if (store.game && !store.demo && store.game.phase !== 'over' && store.game.meta && !store.game.meta.daily && !store.game.meta.tour) {
