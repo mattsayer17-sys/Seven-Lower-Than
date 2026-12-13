@@ -138,6 +138,7 @@ const HI = n => n % 2 === 1;
   let guard = 0;
   while (await ev(() => !!document.querySelector('#cap:not(.hidden)') || !!window.__ms.tour())) {
     if (++guard > 3000) throw new Error('tour stuck');
+    await wait(40); // the lesson now pauses on its swap caption, so give it time between checks
     await ev(() => { const n = document.querySelector('#capNext'); if (n && !n.classList.contains('hidden')) n.click(); });
     await ev(() => { const x = document.querySelector('#trOk'); if (x) x.click(); }); // the lesson's rule card: Got it (X would quit)
     // walkthrough moves are the player's: tap the glowing card, then Play (as a person would)

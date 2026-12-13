@@ -1,3 +1,4 @@
+- 13 Dec: the lesson deals three face-up and three face-down cards each, shows the swap first, then plays the three example hands.
 - 13 Dec: the lesson replaces any standard rule card left behind the home sheet, so Learn starts the lesson's own rule card and then the three example hands.
 - 13 Dec: each loading screen now stays 3 s from when it first appears, not from page load, so a slow start no longer cuts them short.
 - 13 Dec: the Sayer Studios screen has its own dark wordmark, and the Shiphead title card shows a fanned hand in the game's card backs.
