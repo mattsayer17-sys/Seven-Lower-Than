@@ -17,7 +17,10 @@ let keys = null;
 // force: the lesson shows the rule card on its own felt (14 Dec), so the tutorial checks are skipped
 export function showTableRules(force) {
   const g = store.game;
-  if (!g || !g.rules || $('#trules')) return;
+  if (!g || !g.rules) return;
+  // the lesson's own card replaces a standard card left on screen behind the home sheet (14 Dec)
+  if (force && $('#trules')) $('#trules').remove();
+  if ($('#trules')) return;
   if (!force && (store.tour || store.demo)) return;
   if (!force && !(g.phase === 'swap' || g.turns === 0)) return; // a fresh deal only, not a reconnect mid-game
   hideWelcome(); // the opening card goes once a game is dealt; the rules card takes its place (Matt, 12 Dec)

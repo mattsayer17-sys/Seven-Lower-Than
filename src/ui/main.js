@@ -96,5 +96,7 @@ const dailyTimer = setInterval(() => { if (maybeDailyPrompt() || ++dailyTries > 
 {
   const boot = document.getElementById('boot');
   const hide = () => { if (!boot) return; boot.classList.add('gone'); setTimeout(() => boot.remove(), 600); };
-  if (boot) { if (FAST) boot.style.display = 'none'; else setTimeout(hide, Math.max(0, 6000 - performance.now())); }
+  const tbl = document.getElementById('table');
+  if (boot && tbl) boot.style.setProperty('--backimg', getComputedStyle(tbl).getPropertyValue('--backimg')); // the same card back as the game
+  if (boot) { if (FAST) boot.style.display = 'none'; else requestAnimationFrame(() => setTimeout(hide, 6000)); }
 }

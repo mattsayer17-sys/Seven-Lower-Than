@@ -166,6 +166,7 @@ async function startLearn() {
     store.settings.cpu = store.settings.cpu.map(() => 'normal');
     $('#app').classList.add('walk');
     hideModal();
+    if ($('#trules')) $('#trules').remove(); // a standard card left behind the home sheet must not stand in for the lesson's
     newGame({ tour: true });
     await until(() => store.tour && store.tour.ready, 15000);
     store.tour.manual = true;
