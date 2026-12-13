@@ -1,3 +1,4 @@
+- 2026-12-13: lesson restructured: each caption plays its own card move while it is read (no tap needed), and Continue appears only after the move. The separate Lock in caption is gone; the swap is one caption. tools/tutorial-audit.js passes 3 reviews; npm run verify exit 0.
 - 2026-12-13: lesson: face-down cards keep their own places (stale position reused from the last hand caused a missing face-down card); auto moves are slower and smoother; audit checks the face-down cards on screen. Passed 10 reviews.
 - 2026-12-13: lesson moves play themselves after Continue (no taps needed); the swap is shown; captions describe the move; the real game's swap hint no longer says 'One swap only'.
 - 2026-12-13: tools/tutorial-audit.js passes 3 reviews plus a run with no test clicks.
