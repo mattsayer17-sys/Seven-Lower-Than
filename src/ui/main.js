@@ -98,5 +98,13 @@ const dailyTimer = setInterval(() => { if (maybeDailyPrompt() || ++dailyTries > 
   const hide = () => { if (!boot) return; boot.classList.add('gone'); setTimeout(() => boot.remove(), 600); };
   const tbl = document.getElementById('table');
   if (boot && tbl) boot.style.setProperty('--backimg', getComputedStyle(tbl).getPropertyValue('--backimg')); // the same card back as the game
-  if (boot) { if (FAST) boot.style.display = 'none'; else requestAnimationFrame(() => setTimeout(hide, 6000)); }
+  if (boot) {
+    if (FAST) boot.style.display = 'none';
+    else {
+      // Apple: a splash should not hold a new player out of the game. The intro runs at least 2 s, then a tap skips it.
+      const t0 = performance.now();
+      boot.addEventListener('pointerdown', () => { if (performance.now() - t0 >= 2000) hide(); });
+      requestAnimationFrame(() => setTimeout(hide, 6000));
+    }
+  }
 }
