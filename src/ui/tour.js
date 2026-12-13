@@ -5,7 +5,8 @@ import { render } from './render.js';
 import { cpuStep, newGame } from './flow.js';
 import { prof, unlock } from './profile.js';
 import { hideModal } from './sheets.js';
-import { showSetup } from './setup.js';
+import { showTableRules } from './tablerules.js';
+import { showHome } from './home.js';
 
 function rigTour(g) {
   const all = allCards(g);
@@ -73,19 +74,6 @@ function capShow(title, text) {
   $('#capNext').classList.add('hidden');
 }
 
-function capWait(label) {
-  return new Promise(r => {
-    store.demo.release = r;
-    const n = $('#capNext');
-    n.textContent = label || 'Continue';
-    n.classList.remove('hidden');
-  }).then(() => {
-    $('#capNext').classList.add('hidden');
-    store.demo.release = null;
-    chk();
-  });
-}
-
 function fingerAt(el) {
   const f = $('#finger'),
     a = $('#app').getBoundingClientRect(),
@@ -94,28 +82,6 @@ function fingerAt(el) {
   f.style.transform = 'translate(' + (r.left - a.left + r.width / 2) + 'px,' + (r.top - a.top + r.height / 2) + 'px)';
 }
 
-function fingerTap() {
-  const f = $('#finger');
-  f.classList.remove('tap');
-  void f.offsetWidth;
-  f.classList.add('tap');
-}
-
-async function pointTap(el, act) {
-  try {
-    el.scrollIntoView({
-      block: 'nearest',
-      behavior: 'instant'
-    });
-  } catch (e) {}
-  await sleep(300);
-  fingerAt(el);
-  await sleep(800);
-  fingerTap();
-  await sleep(200);
-  if (act) act();
-  await sleep(450);
-}
 
 // The player makes this move: the glowing card is the only one that takes a tap (input.js), then Play sends it.
 // After 20 seconds with no move, the caption says what to do (nobody is left stuck on a step).
@@ -161,94 +127,88 @@ function restoreSettings(snap) {
   applyCB();
 }
 
-// beginner: straight to the felt and the five standard cards, no Setup screens (Matt, 6 Dec: new players learn the standard game only)
-async function startDemo(opts) {
-  const beginner = !!(opts && opts.beginner);
-  if (store.demo) return;
-  store.demo = {
-    abort: false,
-    release: null
+// 14 Dec (Matt): "New to Shiphead?" is one short lesson on the felt: one rule card, then three example hands,
+// then the home screen. Skip or X at any time goes to home too. Taps are the player's own; the computer's moves are scripted.
+function setHands(g, pileSpec, meSpec, cpuSpec) {
+  const all = allCards(g);
+  const take = spec => {
+    const r = spec.slice(0, -1), s = spec.slice(-1);
+    const i = all.findIndex(c => c.rank === r && c.suit === s);
+    if (i < 0) throw new Error('no card ' + spec);
+    return all.splice(i, 1)[0];
   };
+  const me = g.players[0], cp = g.players[1];
+  // named cards first, so a face-down pick can never take one of them
+  me.hand = meSpec.map(take);
+  cp.hand = cpuSpec.map(take);
+  g.pile = pileSpec.map(take);
+  me.up = [];
+  me.down = [all.pop(), all.pop(), all.pop()];
+  cp.up = [];
+  cp.down = [all.pop(), all.pop(), all.pop()];
+  g.burned = [];
+  g.draw = all;
+  g.turn = 0;
+  g.phase = 'play';
+  render();
+}
+
+// the id of a card in a hand, by its code such as 9C or 10D
+const idIn = (hand, spec) => hand.find(c => c.rank === spec.slice(0, -1) && c.suit === spec.slice(-1)).id;
+
+async function startLearn() {
+  if (store.demo) return;
+  store.demo = { abort: false, release: null };
   const snap = JSON.stringify(store.settings);
-  $('#offer').classList.add('hidden');
-  let done = false;
+  let finished = false;
   try {
-    store.settings.skipOn = false;
-    store.settings.skipRank = '8';
-    store.settings.transparentOn = false;
-    store.settings.custom = [];
-    store.settings.players = 2;
+    Object.assign(store.settings, { skipOn: true, skipRank: '8', sevensLower: true, lowerRank: '7', transparentOn: false, custom: [], players: 2 });
     store.settings.cpu = store.settings.cpu.map(() => 'normal');
     $('#app').classList.add('walk');
-    if (!beginner) {
-    showSetup('game');
-    $('#modal').classList.add('walk');
-    const sh = () => document.querySelector('.sheet');
-    capShow('Your table', 'Choose 2 to 5 players and how sharp each computer player is.');
-    await pointTap(sh().querySelector('#seg button[data-n="3"]'), () => sh().querySelector('#seg button[data-n="3"]').click());
-    await pointTap(sh().querySelector('#lv .seg button[data-k="hard"]'), () => sh().querySelector('#lv .seg button[data-k="hard"]').click());
-    await capWait();
-    $('#tabRules').click();
-    capShow('House rules', 'Tick a house rule to switch it on. Skip a go sits on 8s here, the same as your table.');
-    await pointTap($('#rSk'), () => $('#rSk').click());
-    await capWait();
-    capShow('Make your own', 'Describe a card, or pick one. A stinger means only that same rank can be played on it. Your rule joins the list, ready to tick.');
-    await pointTap($('#mRank'), () => {
-      $('#mRank').value = '3';
-    });
-    await pointTap($('#mEff'), () => {
-      $('#mEff').value = 'stinger';
-    });
-    await pointTap($('#mAdd'), () => $('#mAdd').click());
-    const cb = sh().querySelector('#customRows input[data-t]');
-    if (cb) await pointTap(cb);
-    await capWait();
-    $('#tabGame').click();
-    capShow('Daily deal and record', 'A new deal every day, the same for everyone. Your wins and losses are saved to your profile.');
-    sh().scrollTop = 0;
-    await sleep(300);
-    const dEl = $('#dPlay') || $('#dShare');
-    if (dEl) {
-      fingerAt(dEl);
-      await sleep(900);
-    }
-    await capWait();
-    $('#finger').classList.add('hidden');
-    }
-    // on the felt
-    $('#modal').classList.remove('walk');
     hideModal();
-    newGame({
-      tour: true
-    });
+    newGame({ tour: true });
     await until(() => store.tour && store.tour.ready, 15000);
-    $('#app').classList.add('walk');
-    const T = store.tour,
-      ids = T.ids;
-    // learn by doing: every step is one move from you, with no Continue buttons in between
-    capShow('Your go', 'The pile shows a 6. Tap the glowing 9, then press Play. Equal or higher goes on.');
-    await tapCard(ids.nine);
-    capShow('The computer', 'Its King is high, so it plays that.');
+    store.tour.manual = true;
+    const mine = () => store.game.players[0].hand;
+
+    // the one rule screen: the magic cards, shown until the player closes it
+    showTableRules(true);
+    const xBtn = $('#trX');
+    if (xBtn) xBtn.addEventListener('click', () => { store.demo.abort = true; }); // X quits the lesson, to home; Got it carries on
+    await until(() => !$('#trules') || store.demo.abort, 600000);
+    if (store.demo.abort) throw ABORT;
+
+    // hand 1: equal or higher, then 10 burns the pile
+    setHands(store.game, ['6H'], ['9C', '10D', '3S'], ['3C', '5C', '4D']);
+    store.tour.cpu = [{ pickup: true }];
+    capShow('Equal or higher', 'The pile shows a 6. Tap the 9, then Play.');
+    await tapCard(idIn(mine(), '9C'));
+    capShow('The computer', 'It has nothing higher than a 9, so it picks up.');
     await cpuMove();
-    capShow('10 burns', 'Tap the glowing 10, then Play. It burns the whole pile and you go again.');
-    await tapCard(ids.ten);
-    capShow('Skip a go', 'An 8 skips the next player. With two players, you go again.');
-    await tapCard(ids.eight);
-    capShow('Your go again', 'A Queen beats the 8. Tap the glowing Queen, then Play.');
-    await tapCard(ids.queen);
-    capShow('No move? Pick up', 'The computer cannot beat a Queen, so it picks up the pile.');
+    capShow('10 burns', 'Tap the 10, then Play. It burns the pile and you go again.');
+    await tapCard(idIn(mine(), '10D'));
+    await sleep(1500);
+
+    // hand 2: 7 means lower, 8 skips a go
+    setHands(store.game, ['6D'], ['7S', '8D', '3S'], ['4H', 'KD', 'QS']);
+    store.tour.cpu = [{ id: idIn(store.game.players[1].hand, '4H') }];
+    capShow('7 is lower', 'Tap the 7, then Play. The computer must play a 7 or lower.');
+    await tapCard(idIn(mine(), '7S'));
+    capShow('The computer', 'It plays a 4.');
     await cpuMove();
-    if (beginner) {
-      capShow('The five cards to know', '2 resets: anything goes on it. 7: the next player plays 7 or lower. 8: the next player misses a go. 10 burns the pile. Aces are high.');
-      await capWait();
-      capShow('You\'re ready', 'These are the standard rules. Advanced add-ons like the stinger and the invisible card are in Setup when you want them.');
-      done = true;
-      await capWait('Play');
-    } else {
-    capShow('That is the basics', 'Change which cards do what in Setup, or describe your own rules in plain English.');
-    done = true;
-    await capWait('Done');
-    }
+    capShow('8 skips a go', 'Tap the 8, then Play. The computer misses its go.');
+    await tapCard(idIn(mine(), '8D'));
+    await sleep(1500);
+
+    // hand 3: ace is high
+    setHands(store.game, ['QH'], ['AS', '5C', '3D'], ['9H', '4S', '6D']);
+    store.tour.cpu = [{ pickup: true }];
+    capShow('Ace is high', 'Tap the Ace, then Play. It beats a Queen.');
+    await tapCard(idIn(mine(), 'AS'));
+    capShow('The computer', 'Nothing beats an Ace, so it picks up.');
+    await cpuMove();
+    await sleep(1500);
+    finished = true;
   } catch (e) {
     if (e !== ABORT) console.error(e);
   } finally {
@@ -257,15 +217,14 @@ async function startDemo(opts) {
     $('#cap').classList.add('hidden');
     $('#finger').classList.add('hidden');
     $('#capNext').classList.add('hidden');
-    $('#modal').classList.remove('walk');
     $('#app').classList.remove('walk');
     restoreSettings(snap);
     if (felt) {
       store.tour = null;
       newGame();
     }
-    if (done) unlock('tour');
-    if (!beginner) showSetup();
+    if (finished) unlock('tour');
+    showHome(); // finished, Skip or X: the Daily Deal, Play a game and How to play choices
   }
 }
 
@@ -279,4 +238,7 @@ function offerTour() {
 
 // ---------- chat: humans only, floats over the felt, never takes space from the cards ----------
 
-export { offerTour, rigTour, startDemo };
+// every 'tour' entry point (offer, Setup, the welcome sheet, the primer) now runs the short lesson (Matt, 14 Dec)
+const startDemo = startLearn;
+
+export { offerTour, rigTour, startDemo, startLearn };

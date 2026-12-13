@@ -658,9 +658,9 @@ html.land #app{max-width:none}
 #boot{position:fixed;inset:0;z-index:5000;background:#0b1530;transition:opacity .5s ease}
 #boot.gone{opacity:0;pointer-events:none}
 .bs{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;opacity:0}
-.bs1{animation:bsSplash 1.2s ease forwards}
-.bs2{animation:bsIn .5s ease 1.2s forwards;padding:0;justify-content:flex-start}
-@keyframes bsSplash{0%{opacity:0}18%{opacity:1}78%{opacity:1}100%{opacity:0}}
+.bs1{animation:bsSplash 3s ease forwards}
+.bs2{animation:bsIn .5s ease 3s forwards;padding:0;justify-content:flex-start}
+@keyframes bsSplash{0%{opacity:0}13%{opacity:1}87%{opacity:1}100%{opacity:0}}
 @keyframes bsIn{to{opacity:1}}
 .sslogo{width:132px;height:132px;display:block}
 .sstitle{margin:18px 0 0;font:600 13px/1 Helvetica,Arial,sans-serif;letter-spacing:.32em;color:#c9a56a}
