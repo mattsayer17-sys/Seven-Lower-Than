@@ -16,6 +16,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
   await page.evaluateOnNewDocument(() => {
     localStorage.clear();
     localStorage.setItem('ms.settings', JSON.stringify({ transparentOn: false, skipOn: false, blindFollow: false, custom: [] }));
@@ -80,7 +81,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
         if (xs.length === 3 && new Set(xs.map(x => Math.round(x / 20))).size < 3) problems.push(label + ': face-up cards overlap (' + xs.join(',') + ')');
         console.log('CAP', label, JSON.stringify(st));
       }
-      if (s.btnText === 'Lock in' && !swapped) {
+      if (s.text.indexOf('Swap first') >= 0) swapped = true;
+      if (false) {
         await page.evaluate(() => {
           const g = window.__ms.game(), me = g.players[0];
           document.querySelector('.card[data-id="' + me.hand[0].id + '"]').click();
@@ -103,7 +105,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       }
     }
 
-    if (s.glowId && s.glowId !== tapped && Date.now() - shownAt >= 1800) {
+    if (!process.env.NOTAP && s.glowId && s.glowId !== tapped && Date.now() - shownAt >= 1800) {
       tapped = s.glowId;
       await page.evaluate(id => document.querySelector('.card[data-id="' + id + '"]').click(), s.glowId);
       await wait(900);

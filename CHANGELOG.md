@@ -1,3 +1,5 @@
+- 2026-12-13: lesson moves play themselves after Continue (no taps needed); the swap is shown; captions describe the move; the real game's swap hint no longer says 'One swap only'.
+- 2026-12-13: tools/tutorial-audit.js passes 3 reviews plus a run with no test clicks.
 - 2026-12-13: lesson fix: the example hands no longer overlap their face-up cards (stale slot positions were reused). tools/tutorial-audit.js checks every lesson caption against the rules (52 cards, 3 in hand, 3 face-up, 3 face-down while the draw pile has cards); passed 3 runs.
 - 2026-12-13: opening title card: original tagline restored; a real game frame sits behind the card instead of a plain green felt.
 - 2026-12-13: tools/tutorial-video.js records the Learn lesson as an MP4 (phone size, paced to caption reading time).

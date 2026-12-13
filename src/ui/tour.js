@@ -103,15 +103,14 @@ async function tapCard(id) {
   store.tour.waiting = false;
   render();
   fingerAt(el);
-  const t0 = Date.now();
-  let nudged = false;
-  await until(() => {
-    if (!nudged && Date.now() - t0 > 20000) {
-      nudged = true;
-      capShow('Stuck?', 'Tap the glowing card, then press Play.');
-    }
-    return store.tour.waiting;
-  }, 1e9);
+  // the move is shown, not made by the player (Matt, 13 Dec): the glowing card slides to the pile after a beat
+  await sleep(1100);
+  if (store.demo && store.demo.abort) throw ABORT;
+  if (el) el.click();
+  await sleep(450);
+  const pb = $('#bPlay');
+  if (pb && !pb.classList.contains('hidden')) pb.click();
+  await until(() => store.tour.waiting, 1e9);
   store.tour.glow = null;
   store.tour.want = null;
   $('#finger').classList.add('hidden');
@@ -205,15 +204,16 @@ async function startLearn() {
     store.tour.free = true; // taps are open for the swap, not gated by a glowing card
     await say('The goal', 'Swap your face-up cards with cards from your hand as many times as you like, then press Lock in. Keep 3 cards in your hand by drawing. When the draw pile is empty, play your hand, then your 3 face-up cards, then your 3 face-down cards. First to play every card wins.');
     // any face-up card may be swapped; the player locks in when done (Lock in button, shown for this step only)
-    capShow('Swap first', 'Tap a card in your hand, then a face-up card to swap them. Swap as many times as you like, then press Lock in.');
-    $('#capNext').textContent = 'Lock in';
-    $('#capNext').classList.remove('hidden');
+    await say('Swap first', 'The 3 from your hand swaps with a face-up card. You can swap as many times as you like.');
+    const me0 = g0.players[0];
+    // the 3 is swapped: the 9 and 10 the next steps need stay in hand
+    const handTen = me0.hand.find(c => c.rank === '3' && c.suit === 'S') || me0.hand.find(c => c.rank !== '9' && c.rank !== '10') || me0.hand[0];
+    const upSlot = me0.up[0];
+    Shed.swap(g0, 0, handTen.id, upSlot.id);
     render();
-    store.demo.release = null;
-    await until(() => store.demo.release === 'lock' || store.demo.abort, 600000);
-    store.demo.release = null;
-    $('#capNext').classList.add('hidden');
-    $('#capNext').textContent = 'Continue';
+    await sleep(1300);
+    if (store.demo.abort) throw ABORT;
+    await say('Lock in', 'Lock in when you are happy. Then the game starts.');
     store.tour.free = false;
     if (store.demo.abort) throw ABORT;
     // the example hands need the 9 and the 10 in hand: put a traded-away 9 back
@@ -226,36 +226,36 @@ async function startLearn() {
     g0.phase = 'play'; g0.turn = 0;
     render();
     await sleep(800);
-    await say('Equal or higher', 'Play a card equal to or higher than the top card. The pile shows a 6, so tap the 9, then Play.');
+    await say('Equal or higher', 'The pile shows a 6. A 9 is higher, so it goes on the pile.');
     await tapCard(idIn(mine(), '9C'));
     await say('CPU picks up', 'The CPU has nothing 9 or higher, so it picks up the pile.');
     await cpuMove();
-    await say('10 burns', 'Play a 10 to burn the pile. You go again.');
+    await say('10 burns', 'A 10 burns the pile. You go again.');
     await tapCard(idIn(mine(), '10D'));
     await sleep(1500);
 
     // hand 2: 7 means lower, 8 skips a go
     setHands(store.game, ['6D'], ['2H', '7S', '8D'], ['4H', 'KD', 'QS']);
     store.tour.cpu = [{ id: idIn(store.game.players[1].hand, '4H') }];
-    await say('2 resets', 'Play the 2 on anything. The next card can be any rank.');
+    await say('2 resets', 'The 2 goes on anything. The next card can be any rank.');
     await tapCard(idIn(mine(), '2H'));
     await sleep(1200);
     await say('CPU plays', 'The CPU plays a 4.');
     await cpuMove();
-    await say('7 means lower', 'Play the 7. The next player must play a 7 or lower.');
+    await say('7 means lower', 'The 7 is played. The next player must play a 7 or lower.');
     // the CPU drew a 5 after its last go, so it can answer the 7 with a lower card (set before the 7 goes)
     store.tour.cpu = [{ id: idIn(store.game.players[1].hand, '5S') }];
     await tapCard(idIn(mine(), '7S'));
     await say('CPU plays', 'It plays a 5, which is lower than the 7.');
     await cpuMove();
-    await say('8 skips a go', 'Play the 8. The next player misses their go.');
+    await say('8 skips a go', 'The 8 is played. The next player misses their go.');
     await tapCard(idIn(mine(), '8D'));
     await sleep(1500);
 
     // hand 3: ace is high
     setHands(store.game, ['QH'], ['AS', '5C', '3D'], ['9H', '4S', '6D']);
     store.tour.cpu = [{ pickup: true }];
-    await say('Ace is high', 'The Ace is the highest card. Tap it, then Play. It beats a Queen.');
+    await say('Ace is high', 'The Ace is the highest card. It beats the Queen.');
     await tapCard(idIn(mine(), 'AS'));
     await say('CPU picks up', 'Nothing beats an Ace, so the CPU picks up the pile.');
     await cpuMove();
