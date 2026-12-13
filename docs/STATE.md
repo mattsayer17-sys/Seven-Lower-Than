@@ -24,6 +24,11 @@ Last updated: 12 Dec 2026 18:30
 - Checks: npm run verify exit 0 (250 unit tests, all drive scripts, compare 0 differences on seeds 42, 7, 2026). tools/drive.js now plays the lesson moves as a person would.
 - Not yet done: a novice on a real phone (time to first card, questions asked); the new-player New game path (one Play button); offline and Daily entry review.
 
+## In flight: first-run-start (12 Dec, branch first-run-start, not merged)
+- Step 1 of the first-ten-seconds plan: a new player is in a dealt game at once. The first launch shows one cue on the felt, not the played-before question. The question (Deal me in or Teach me) appears once, after the first game is counted (p.g >= 1). Profiles from before are marked asked and never see it.
+- Checks: npm run verify exit 0 (onboarding-drive rewritten for the new order; compare 0 differences on seeds 42, 7, 2026).
+- Not yet done: a novice on a real phone (is the cue enough to start); steps 2 to 5 of the plan (card sheet, single Play button, novice test, Daily/offline/online review). Tali's and the Watch-settings question are unchanged.
+
 ## Merged 12 Dec (Matt said both): PR #54 table-ux and PR #53 sign-in, into main at 8f4c9ae. Waiting on Matt: real-iPhone test of several quick cards and sign-in (Google and Apple) on the new TestFlight build.
 
 ## Done in table-ux (merged)

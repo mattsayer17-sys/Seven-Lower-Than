@@ -19,19 +19,48 @@ import { showOnline } from './online.js';
 export function maybeWelcome() {
   const p = prof();
   if (!p || (FAST && !window.__MS_WELCOME)) return false;
-  // not new: has played, or already met the old walkthrough offer
-  if (p.flags.welcomed || p.flags.offer || p.g > 0) return false;
+  // profiles from before this change already met the question: never ask them again
+  if (p.flags.welcomed && p.flags.knowAsked === undefined) { p.flags.knowAsked = true; save(); }
   // an online game is play already: no getting-started card over someone else's cards, now or later
-  if (store.remote || (store.game && store.game.online)) { p.flags.welcomed = true; save(); return true; }
+  if (!p.flags.welcomed && !p.flags.offer && p.g === 0 && (store.remote || (store.game && store.game.online))) { p.flags.welcomed = true; p.flags.knowAsked = true; save(); return true; }
   if (store.tour || store.demo || store.ui.intro || store.ui.busy || !$('#modal').classList.contains('hidden')) return false;
-  p.flags.welcomed = true;
-  if (!p.name || p.name === 'Player 1' || p.name === 'You') p.name = Names.suggest();
-  // a brand-new player starts on the standard game; anyone who knows it can switch extras on from the card
-  useStandard();
-  save();
-  updateStats();
-  showWelcome({ fork: true });
-  return true;
+  // first launch: play straight away on the standard game, with one cue on the felt (Matt, 12 Dec)
+  if (!p.flags.welcomed && !p.flags.offer && p.g === 0) {
+    p.flags.welcomed = true;
+    p.flags.knowAsked = false;
+    if (!p.name || p.name === 'Player 1' || p.name === 'You') p.name = Names.suggest();
+    useStandard();
+    save();
+    updateStats();
+    showCue();
+    return true;
+  }
+  // after the first game is counted: the "Played Shiphead before?" question, asked once
+  if (p.flags.welcomed && p.flags.knowAsked === false && p.g >= 1) {
+    p.flags.knowAsked = true;
+    save();
+    showWelcome({ fork: true });
+    return true;
+  }
+  return false;
+}
+
+// The first deal's cue: one line on the felt, gone on the first move. Nothing to answer before playing.
+function showCue() {
+  hideWelcome();
+  const c = document.createElement('section');
+  c.id = 'coach';
+  c.setAttribute('role', 'region');
+  c.setAttribute('aria-label', 'Getting started');
+  c.innerHTML = '<button class="x" id="wPlay" aria-label="Close">×</button>' +
+    '<b>Get rid of all your cards</b><span>Tap a glowing card, then Play. <button class="lnk" id="wWatch">Show me (30 s)</button></span>';
+  $('#table').appendChild(c);
+  void c.offsetWidth;
+  c.classList.add('on');
+  $('#wWatch').onclick = () => { hideWelcome(); startDemo(); };
+  $('#wPlay').onclick = hideWelcome;
+  coachKeys = e => { if (e.key === 'Escape' && $('#modal').classList.contains('hidden')) hideWelcome(); };
+  document.addEventListener('keydown', coachKeys);
 }
 
 // Standard rules (Matt, 6 Dec): 2 resets, 7 lower than, 8 skip a go, 10 burns, ace high. Own rules stay saved, switched off.

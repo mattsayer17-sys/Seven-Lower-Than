@@ -86,8 +86,7 @@ initAds();
 trackOpen();
 onPushOpen(join => showOnline({ join }));
 // once the first deal has settled, say hello (once per profile)
-let welcomeTries = 0;
-const welcomeTimer = setInterval(() => { if (maybeWelcome() || ++welcomeTries > 40) clearInterval(welcomeTimer); }, 500);
+const welcomeTimer = setInterval(() => { maybeWelcome(); const p = prof(); if (p && p.flags.knowAsked === true) clearInterval(welcomeTimer); }, 500);
 // the Daily is offered once a day on first open, after any welcome card (it never stacks on one)
 let dailyTries = 0;
 const dailyTimer = setInterval(() => { if (maybeDailyPrompt() || ++dailyTries > 60) clearInterval(dailyTimer); }, 800);

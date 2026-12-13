@@ -22,17 +22,35 @@ let steps0 = [];
   const nameless = () => ev(() => [...document.querySelectorAll('#modal button, #modal input')].filter(e => !((e.getAttribute('aria-label') || '') + e.textContent).trim()).map(e => e.id));
   const steps = steps0 = []; const ok = n => steps.push('ok  ' + n);
   const fresh = async () => { await ev(() => { sessionStorage.clear(); localStorage.clear(); }); await page.goto(url); };
+  // a player who has finished one game: the played-before question is due. Set on the live profile in this page, so no
+  // reload races an in-memory save of the old profile.
+  const afterFirstGame = async () => { await until(() => !!window.__ms && !!window.__ms.prof(), 'profile ready', 400); await ev(() => { const p = window.__ms.prof(); p.flags.welcomed = true; p.flags.knowAsked = false; p.g = 1; }); await wait(200); };
 
-  // 1. a new player lands straight in a dealt game: no pop-up, no name, just a small card on the felt
+  // 1. a new player lands straight in a dealt game: no question, no pop-up, no name; one cue on the felt
   await page.goto(url);
-  await until(() => window.__ms && !!document.querySelector('#coach.on'), 'getting-started card', 400);
-  // first it asks one thing: know the game, or learn it (Matt, 6 Dec). A new player starts on the standard rules.
+  await until(() => window.__ms && !!document.querySelector('#coach.on'), 'getting-started cue', 400);
+  const cu = await ev(() => { const c = document.querySelector('#coach'); return { text: c.textContent, role: c.getAttribute('role'), label: c.getAttribute('aria-label'), modal: !document.querySelector('#modal').classList.contains('hidden'), know: !!document.querySelector('#wKnow'), name: !!document.querySelector('#wName'), watch: document.querySelector('#wWatch').textContent, x: document.querySelector('#wPlay').getAttribute('aria-label'), r: window.__ms.game().rules.ranks, cards: document.querySelectorAll('#cards .card').length }; });
+  assert.equal(cu.modal, false, 'nothing modal on first launch');
+  assert.equal(cu.know, false, 'no played-before question before the first game');
+  assert.equal(cu.name, false, 'no name field before playing');
+  assert.match(cu.text, /Get rid of all your cards/); assert.match(cu.text, /Tap a glowing card, then Play/);
+  assert.equal(cu.watch, 'Show me (30 s)'); assert.equal(cu.x, 'Close');
+  assert.equal(cu.role, 'region'); assert.equal(cu.label, 'Getting started');
+  assert.deepEqual(['2', '7', '8', '10'].map(k => cu.r[k].effect), ['reset', 'lower', 'skip', 'burn']);
+  assert.equal(Object.keys(cu.r).filter(k => ['stinger', 'transparent'].includes(cu.r[k].effect)).length, 0, 'no stinger or invisible card for a new player');
+  assert.equal(cu.cards, 52);
+  const nm = await ev(() => window.__ms.prof().name);
+  assert.match(nm, /^[A-Z][a-z]+ [A-Z][a-z]+ \d\d$/, 'a name was suggested quietly: ' + nm);
+  ok('first launch: the dealt game is ready to play, one cue on the felt, no question, standard rules; name "' + nm + '" suggested quietly');
+
+  // 1b. after the first game is counted, the played-before question appears once, on the felt
+  await afterFirstGame();
+  await until(() => !!document.querySelector('#wKnow'), 'played-before question', 400);
   const fk = await ev(() => ({ know: document.querySelector('#wKnow').textContent, learn: document.querySelector('#wLearn').textContent, modal: !document.querySelector('#modal').classList.contains('hidden'), r: window.__ms.game().rules.ranks }));
   assert.equal(fk.modal, false);
   assert.match(fk.know, /deal me in/i); assert.match(fk.learn, /Teach me/);
   assert.deepEqual(['2', '7', '8', '10'].map(k => fk.r[k].effect), ['reset', 'lower', 'skip', 'burn']);
-  assert.equal(Object.keys(fk.r).filter(k => ['stinger', 'transparent'].includes(fk.r[k].effect)).length, 0, 'no stinger or invisible card for a new player');
-  ok('first launch asks "played before?": Deal me in or Teach me; the dealt game is the standard rules');
+  ok('after the first game: "Played Shiphead before?" with Deal me in or Teach me; the rules stay standard');
   await click('#wKnow');
   await until(() => !!document.querySelector('#wWatch'), 'house rules card');
   const w = await ev(() => { const c = document.querySelector('#coach'); return { modal: !document.querySelector('#modal').classList.contains('hidden'), role: c.getAttribute('role'), label: c.getAttribute('aria-label'), name: !!document.querySelector('#wName'), buttons: ['#wWatch', '#wRead'].map(x => document.querySelector(x).textContent), x: document.querySelector('#wPlay').getAttribute('aria-label'), cards: document.querySelectorAll('#cards .card').length }; });
@@ -51,10 +69,6 @@ let steps0 = [];
   assert.equal(r.nine, 'skip'); assert.equal(r.st.length, 1); assert.notEqual(r.st[0], '9');
   ok('the card lists the house rules as switches, standard on; moving Skip a go to 9 changes the dealt game, and the stinger avoids the 9');
   assert.equal(w.cards, 52);
-  const nm = await ev(() => window.__ms.prof().name);
-  assert.match(nm, /^[A-Z][a-z]+ [A-Z][a-z]+ \d\d$/, 'a name was suggested quietly: ' + nm);
-  ok('first launch: cards dealt, no pop-up, no form, a small card offers the rules; name "' + nm + '" suggested quietly');
-
   // 2. Rules opens the written version
   await click('#wRead');
   await until(() => !!document.querySelector('.primer'), 'primer');
@@ -67,7 +81,11 @@ let steps0 = [];
   // the sheet closes on the next frame; under load that can be a beat after the click returns
   await until(() => document.querySelector('#modal').classList.contains('hidden'), 'walkthrough closed');
 
-  // 3. once only
+  // 3. once only: a first launch cue that is dismissed does not come back after a reload
+  await fresh();
+  await until(() => window.__ms && !!document.querySelector('#coach.on'), 'cue for once-only', 400);
+  await click('#wPlay');
+  await until(() => !document.querySelector('#coach'), 'cue closed');
   await page.goto(url);
   await until(() => window.__ms && !window.__ms.ui().busy, 'ready again');
   await wait(2500);
@@ -96,9 +114,7 @@ let steps0 = [];
 
   // 6. Watch starts the walkthrough, and Skip ends it
   await fresh();
-  await until(() => window.__ms && !!document.querySelector('#wKnow'), 'welcome 2', 400);
-  await click('#wKnow');
-  await until(() => !!document.querySelector('#wWatch'), 'welcome 2 rules');
+  await until(() => window.__ms && !!document.querySelector('#wWatch'), 'cue watch', 400);
   await click('#wWatch');
   await until(() => !document.querySelector('#cap').classList.contains('hidden'), 'tour caption', 400);
   ok('Watch starts the walkthrough (caption on screen)');
@@ -108,6 +124,7 @@ let steps0 = [];
 
   // 6b. Teach me: straight onto the felt (no Setup screens), standard rules, and they stay standard afterwards
   await fresh();
+  await afterFirstGame();
   await until(() => window.__ms && !!document.querySelector('#wLearn'), 'welcome learn', 400);
   await click('#wLearn');
   await until(() => !document.querySelector('#cap').classList.contains('hidden'), 'beginner caption', 400);
@@ -150,6 +167,7 @@ let steps0 = [];
 
   // 9. Lower than picks its own card; the footer button opens the full Rules tab
   await fresh();
+  await afterFirstGame();
   await until(() => window.__ms && !!document.querySelector('#wKnow'), 'welcome 5 fork', 400);
   await click('#wKnow');
   await until(() => !!document.querySelector('#coach .qr[data-i="0"]'), 'welcome 5', 400);
