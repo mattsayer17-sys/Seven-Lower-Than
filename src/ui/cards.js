@@ -20,6 +20,8 @@ const sv = (s, cls) => '<svg' + (cls ? ' class="' + cls + '"' : '') + ' viewBox=
 // Symbols on the card face, one per rule (Matt, 11 Dec). Shown only when the table's rules give that rank the effect.
 const RSYM = {
   burn: '🔥',
+  // four of a kind: four cards in a stack, so it never shares the flame of a 10 (Matt, 13 Dec)
+  quad: '<svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round"><rect x="8" y="32" width="28" height="42" rx="4"/><rect x="26" y="24" width="28" height="42" rx="4"/><rect x="44" y="16" width="28" height="42" rx="4"/><rect x="62" y="8" width="28" height="42" rx="4"/></svg>',
   lower: '<svg viewBox="0 0 100 100"><path d="M50 16V80M28 58L50 80L72 58" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   reset: '<svg viewBox="0 0 100 100"><path d="M78 50A28 28 0 1 1 68 28" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/><path d="M66 12L70 30L52 34" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   stinger: '🐝',

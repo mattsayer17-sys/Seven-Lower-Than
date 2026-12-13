@@ -5,7 +5,7 @@ import CFG from '../online-config.js';
 import Names from '../names.js';
 import { $, esc } from './dom.js';
 import { prof } from './profile.js';
-import { FAST, save, store } from './state.js';
+import { save, store } from './state.js';
 import { anonId } from './feedback.js';
 import { dailyDate, dailyNo, dailyStreak, dailyTried, dayKey, nextDealIn, shareResult } from './daily.js';
 import { newGame } from './flow.js';
@@ -13,7 +13,7 @@ import { hideModal, showModal } from './sheets.js';
 import { RSYM } from './cards.js';
 
 // the third value is the card's symbol (the same one the cards wear), so the rules and the cards match (Matt, 12 Dec)
-const RULES = [['2', 'resets the pile', 'reset'], ['7', 'next card must be 7 or lower', 'lower'], ['8', 'skips the next player', 'skip'], ['10', 'burns the pile', 'burn'], ['4×', 'four of a kind burns', 'burn'], ['A', 'is high', null]];
+const RULES = [['2', 'resets the pile', 'reset'], ['7', 'next card must be 7 or lower', 'lower'], ['8', 'skips the next player', 'skip'], ['10', 'burns the pile', 'burn'], ['4×', 'four of a kind burns', 'quad'], ['A', 'is high', null]];
 const dry = () => location.protocol === 'file:';
 
 // a name for the board: the profile's name if it is a real one, else a friendly made-up name that stays the same
@@ -151,7 +151,9 @@ export function openDaily() {
 // After that it stays in the header and on the home card, so it never gets in the way of a normal game.
 export function maybeDailyPrompt() {
   const p = prof();
-  if (!p || (FAST && !window.__MS_DAILYPOP)) return false;
+  // Never pushed at launch (Matt, 13 Dec; Apple and NN/g: first launch is for playing, not promotion). It lives in the header
+  // and the first-open strip, and its rules open only when a player taps it. Tests can still force it with __MS_DAILYPOP.
+  if (!p || !window.__MS_DAILYPOP) return false;
   const k = dayKey();
   if (p.dailyPromptDay === k || dailyTried(k)) return false;
   // never over a game that is under way

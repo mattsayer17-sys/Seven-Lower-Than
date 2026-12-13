@@ -26,7 +26,7 @@ export function showTableRules() {
   });
   // the standard rules that are not a card's job are listed too: ace high, and four of a kind burning (Matt, 13 Dec)
   rows.push('<li><span class="rl-sym" style="visibility:hidden"></span><b>A</b> is high</li>');
-  if (g.rules.fourOfAKindBurns) rows.push('<li><span class="rl-sym burn">' + (RSYM.burn || '') + '</span><b>4×</b> four of a kind burns</li>');
+  if (g.rules.fourOfAKindBurns) rows.push('<li><span class="rl-sym quad">' + RSYM.quad + '</span><b>4×</b> four of a kind burns</li>');
   // house changes that are not a card's job, e.g. "Four of a kind does not burn"
   const extra = Meta.houseLines(g.rules).filter(l => !/ = /.test(l));
   const c = document.createElement('section');
