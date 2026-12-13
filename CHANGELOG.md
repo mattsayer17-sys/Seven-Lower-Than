@@ -1,3 +1,5 @@
+- 2026-12-13: opening title card: original tagline restored; a real game frame sits behind the card instead of a plain green felt.
+- 2026-12-13: tools/tutorial-video.js records the Learn lesson as an MP4 (phone size, paced to caption reading time).
 - 2026-12-13: opening title card: one-line tagline ("Get rid of your cards first.") and a "Tap to start" prompt; replaces the longer tagline.
 - 2026-12-13: lesson swap wording says swap as many times as you like, then Lock in.
 - 2026-12-13: lesson swap wording now matches the game: swap as many times as you like, then Lock in (engine unchanged).
