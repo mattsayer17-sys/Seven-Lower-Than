@@ -199,11 +199,17 @@ async function startLearn() {
     g0.phase = 'swap';
     store.tour.want = null; // any card may be traded in this step
     store.tour.free = true; // taps are open for the swap, not gated by a glowing card
-    await say('The goal', 'Choose your best cards once, then lock in. Play your hand, then your face-up cards, then your face-down cards. First to play every card wins.');
-    capShow('Swap first', 'Tap a card in your hand, then a face-up card to swap. One swap only.');
-    const before = g0.players[0].up.map(c => c.id).join(',');
+    await say('The goal', 'Swap any of your 3 face-up cards with a card from your hand, once each, then lock in. Keep 3 cards in your hand by drawing. When the draw pile is empty, play your hand, then your 3 face-up cards, then your 3 face-down cards. First to play every card wins.');
+    // any face-up card may be swapped; the player locks in when done (Lock in button, shown for this step only)
+    capShow('Swap first', 'Tap a card in your hand, then one of your face-up cards to swap them. You can do this for each face-up card once. When you are done, press Lock in.');
+    $('#capNext').textContent = 'Lock in';
+    $('#capNext').classList.remove('hidden');
     render();
-    await until(() => g0.players[0].up.map(c => c.id).join(',') !== before || store.demo.abort, 600000);
+    store.demo.release = null;
+    await until(() => store.demo.release === 'lock' || store.demo.abort, 600000);
+    store.demo.release = null;
+    $('#capNext').classList.add('hidden');
+    $('#capNext').textContent = 'Continue';
     store.tour.free = false;
     if (store.demo.abort) throw ABORT;
     // the example hands need the 9 and the 10 in hand: put a traded-away 9 back

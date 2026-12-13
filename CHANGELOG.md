@@ -1,3 +1,5 @@
+- 2026-12-13: lesson swap step: any of the 3 face-up cards can be swapped, then press Lock in (Lock in button shown for that step only), so the 2, 7, 8 and 10 examples are reached.
+- 2026-12-13: lesson goal now states the draw rule: keep 3 cards in hand, then hand, face-up, face-down once the draw pile is empty.
 - 2026-12-13: lesson captions no longer run on a timer; each waits for Continue. The swap-first caption has no timer. Skip is now labelled Skip lesson.
 - 2026-12-13: Daily Deal ranking and turn chart only appear from 10 players, so three players no longer show "Better than 0%".
 - 2026-12-13: invisible cards now loop 2 s see-through, then 2 s solid, so the card underneath is easy to read.

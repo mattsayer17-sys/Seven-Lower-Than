@@ -25,11 +25,13 @@ $('#stats').onclick = showProfile;
 $('#capSkip').onclick = () => {
   if (store.demo) {
     store.demo.abort = true;
-    if (store.demo.release) store.demo.release();
+    if (typeof store.demo.release === 'function') store.demo.release();
   }
 };
 $('#capNext').onclick = () => {
-  if (store.demo && store.demo.release) store.demo.release();
+  if (!store.demo) return;
+  if (store.demo.release === null || store.demo.release === undefined) store.demo.release = 'lock'; // Lock in on the swap step
+  else if (typeof store.demo.release === 'function') store.demo.release();
 };
 $('#offNo').onclick = () => $('#offer').classList.add('hidden');
 $('#offYes').onclick = () => {
