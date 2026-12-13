@@ -1,3 +1,4 @@
+import Shed from '../engine.js';
 import { $ } from './dom.js';
 import { FAST, applyCB, applyFelt, applySkill, save, store } from './state.js';
 import { allCards } from './cards.js';
@@ -142,9 +143,10 @@ function setHands(g, pileSpec, meSpec, cpuSpec) {
   me.hand = meSpec.map(take);
   cp.hand = cpuSpec.map(take);
   g.pile = pileSpec.map(take);
-  me.up = [];
+  // three face up and three face down each, as in a normal deal, so the swap can be shown (Matt, 13 Dec)
+  me.up = [all.pop(), all.pop(), all.pop()];
   me.down = [all.pop(), all.pop(), all.pop()];
-  cp.up = [];
+  cp.up = [all.pop(), all.pop(), all.pop()];
   cp.down = [all.pop(), all.pop(), all.pop()];
   g.burned = [];
   g.draw = all;
@@ -179,9 +181,17 @@ async function startLearn() {
     await until(() => !$('#trules') || store.demo.abort, 600000);
     if (store.demo.abort) throw ABORT;
 
-    // hand 1: equal or higher, then 10 burns the pile
+    // hand 1: swap first, then equal or higher, then 10 burns the pile
     setHands(store.game, ['6H'], ['9C', '10D', '3S'], ['3C', '5C', '4D']);
     store.tour.cpu = [{ pickup: true }];
+    capShow('Swap first', 'Your face-up cards trade places with cards in your hand. Here the 3 goes face up and the card that was face up comes into your hand.');
+    await sleep(2500);
+    const g0 = store.game, mineUp = g0.players[0].up[0];
+    g0.phase = 'swap';
+    Shed.swap(g0, 0, idIn(mine(), '3S'), mineUp.id);
+    g0.phase = 'play'; g0.turn = 0;
+    render();
+    await sleep(1200);
     capShow('Equal or higher', 'The pile shows a 6. Tap the 9, then Play.');
     await tapCard(idIn(mine(), '9C'));
     capShow('The computer', 'It has nothing higher than a 9, so it picks up.');
