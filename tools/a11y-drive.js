@@ -104,11 +104,14 @@ let steps0 = null;
   ok('my move is announced in the message region: "' + msg + '"');
 
   // 5. sound toggle state
-  const before = await ev(() => document.querySelector('#bSnd').getAttribute('aria-pressed'));
-  await ev(() => document.querySelector('#bSnd').click());
-  assert.notEqual(await ev(() => document.querySelector('#bSnd').getAttribute('aria-pressed')), before);
-  await ev(() => document.querySelector('#bSnd').click());
-  ok('sound button reports on/off');
+  // sound now lives in the Settings sheet as a switch (Matt, 13 Dec)
+  await ev(() => document.querySelector('#bSet').click());
+  const before = await ev(() => document.querySelector('#setSound').getAttribute('aria-checked'));
+  await ev(() => document.querySelector('#setSound').click());
+  assert.notEqual(await ev(() => document.querySelector('#setSound').getAttribute('aria-checked')), before);
+  await ev(() => document.querySelector('#setSound').click());
+  await ev(() => document.querySelector('#setX').click());
+  ok('sound switch in Settings reports on/off');
 
   // 6. dialogs
   await until(() => !window.__ms.ui().busy, 'idle');

@@ -61,6 +61,14 @@ const unHouse = t => String(t).replace(/This table Standard rules[^.]*\.( [^.]*?
   // 6 Dec 2026 (night): Save your progress card on the profile and nudge on the game-over sheet (current only)
   .replace(/ ?Save your progress Free\. Keeps your record, streaks and friends if you change phone Save Saved on another phone\? Sign in/g, '')
   .replace(/ ?Save your progress Keep your record, streaks and friends if you change phone Save Not now/g, '');
+// 13 Dec 2026: profile redesign (close in header, Players / Your name / Avatar / Played-Won-Shiphead labels, achievements
+// grouped as Unlocked and To unlock). Same behaviour, new layout; applied to both sides so only wording is ignored.
+const unProfile = t => String(t)
+  .replace(/Profile × /g, 'Profile ')
+  .replace(/Players (.+?) Your name Save name Avatar Record/g, '$1 Rename Record')
+  .replace(/Played (\d+) Won (\d+) Shiphead/g, 'Games $1 1st $2 Last')
+  .replace(/Add a player Add player/g, 'Add profile Done')
+  .replace(/Achievements (\d+\/31) .*?(?= Add profile)/g, 'Achievements $1 ');
 const reword = t => REWORD.reduce((s, [a, b]) => typeof a === 'string' ? s.split(a).join(b) : s.replace(a, b), String(t));
 let bad = 0;
 for (const seed of seeds) {
@@ -70,7 +78,7 @@ for (const seed of seeds) {
     // innerText spacing depends on whether a panel is on screen, so compare with spaces removed
     // and case-insensitively: labels moved from CSS capitals to sentence case on 21 Nov 2026, which changes innerText, not behaviour
     const squash = t => String(t).replace(/\s+/g, '').toLowerCase();
-    if (squash(unHouse(unNew(reword(a.transcript[i])))) !== squash(unHouse(unNew(b.transcript[i])))) { if (++diff <= 3) console.log('  differs at ' + i + '\n    baseline: ' + a.transcript[i] + '\n    current : ' + b.transcript[i]); }
+    if (squash(unProfile(unHouse(unNew(reword(a.transcript[i]))))) !== squash(unProfile(unHouse(unNew(b.transcript[i]))))) { if (++diff <= 3) console.log('  differs at ' + i + '\n    baseline: ' + a.transcript[i] + '\n    current : ' + b.transcript[i]); }
   }
   const ok = diff === 0 && b.errors.length === 0;
   if (!ok) bad++;

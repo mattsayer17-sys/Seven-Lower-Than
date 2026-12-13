@@ -1,3 +1,8 @@
+- 13 Dec: Daily Deal sheet fits the phone. The rules scroll inside it and Play today's deal and Not now stay on screen. Each symbol sits in its own column at the right of its row.
+- 13 Dec: standard rules card lists ace high and four of a kind burns. The 'Find these any time under ⓘ' hint is easier to read.
+- 13 Dec: game screen is locked to the phone. The page no longer pans left or right or bounces; only sheets scroll, inside themselves.
+- 13 Dec: profile sheet: close (×) in the header instead of Done at the bottom; labels Players, Your name (Save name), Avatar, Played, Won, Shiphead; one 'Add a player' box; achievements grouped as Unlocked and To unlock.
+- 13 Dec: Settings icon in the header on every phone (it replaces the sound button that was hidden under 440pt). Settings has Sound, Show hints, Sideways table, How to play and Send feedback. The feedback button left the header to make room.
 - 12 Dec: first launch starts the game at once. One line on the felt ("Get rid of all your cards. Tap a glowing card, then Play", with Show me) replaces the played-before question. The question (Deal me in or Teach me) appears once, after your first game is counted. Profiles from before this change are never asked.
 - 12 Dec: Walkthrough (Teach me) is now played by you: tap the glowing card, then Play, with no Continue buttons between moves; only the glowing card takes a tap in the lesson, and a nudge appears after 20 seconds. The caption sits below the header.
 - 12 Dec: This table (the i) has Card reminders and Sound switches, the same as Setup, so they can be turned off mid-game. The Sound switch is there on phones where the header button is hidden.
