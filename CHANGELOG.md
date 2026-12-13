@@ -1,3 +1,5 @@
+- 13 Dec: opening loading screens: Sayer Studios splash, then the Shiphead title card with the starting deal on felt (3 face-down, 3 face-up, 2 in hand). Shown for about 3 seconds on launch, skipped in tests.
+- 13 Dec: returning players open to two choices, Today's Daily Deal or Play a game, with How to play as a link. First-time players keep the welcome card.
 - 13 Dec: special-card symbols now sit on the navy seal (navy disc, brass ring) as chosen, not the old brass disc.
 - 13 Dec: special-card symbols redrawn: stinger is a steel sting with a red edge and wings behind the body, skip is a music-style skip, the invisible card is a brass dotted face. Flame on 10 and stacked cards on four of a kind unchanged.
 - 13 Dec: a special symbol never shows on a face-down card, including while cards flip or shuffle.
