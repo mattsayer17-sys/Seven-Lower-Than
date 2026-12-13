@@ -142,6 +142,8 @@ function restoreSettings(snap) {
 // then the home screen. Skip or X at any time goes to home too. Taps are the player's own; the computer's moves are scripted.
 function setHands(g, pileSpec, meSpec, cpuSpec) {
   const all = allCards(g);
+  // clear the stored face-up slots from the last hand, or the new face-up cards overlap (render.js reads _uslot)
+  all.forEach(c => { delete c._uslot; });
   const take = spec => {
     const r = spec.slice(0, -1), s = spec.slice(-1);
     const i = all.findIndex(c => c.rank === r && c.suit === s);
@@ -158,6 +160,8 @@ function setHands(g, pileSpec, meSpec, cpuSpec) {
   me.down = [all.pop(), all.pop(), all.pop()];
   cp.up = [all.pop(), all.pop(), all.pop()];
   cp.down = [all.pop(), all.pop(), all.pop()];
+  me.up.forEach((c, i) => { c._uslot = i; });
+  cp.up.forEach((c, i) => { c._uslot = i; });
   g.burned = [];
   g.draw = all;
   g.turn = 0;
