@@ -1,3 +1,6 @@
+- 2026-12-13: opening title card: one-line tagline ("Get rid of your cards first.") and a "Tap to start" prompt; replaces the longer tagline.
+- 2026-12-13: lesson swap wording says swap as many times as you like, then Lock in.
+- 2026-12-13: lesson swap wording now matches the game: swap as many times as you like, then Lock in (engine unchanged).
 - 2026-12-13: lesson swap step: any of the 3 face-up cards can be swapped, then press Lock in (Lock in button shown for that step only), so the 2, 7, 8 and 10 examples are reached.
 - 2026-12-13: lesson goal now states the draw rule: keep 3 cards in hand, then hand, face-up, face-down once the draw pile is empty.
 - 2026-12-13: lesson captions no longer run on a timer; each waits for Continue. The swap-first caption has no timer. Skip is now labelled Skip lesson.

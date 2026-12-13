@@ -199,9 +199,9 @@ async function startLearn() {
     g0.phase = 'swap';
     store.tour.want = null; // any card may be traded in this step
     store.tour.free = true; // taps are open for the swap, not gated by a glowing card
-    await say('The goal', 'Swap any of your 3 face-up cards with a card from your hand, once each, then lock in. Keep 3 cards in your hand by drawing. When the draw pile is empty, play your hand, then your 3 face-up cards, then your 3 face-down cards. First to play every card wins.');
+    await say('The goal', 'Swap your face-up cards with cards from your hand as many times as you like, then press Lock in. Keep 3 cards in your hand by drawing. When the draw pile is empty, play your hand, then your 3 face-up cards, then your 3 face-down cards. First to play every card wins.');
     // any face-up card may be swapped; the player locks in when done (Lock in button, shown for this step only)
-    capShow('Swap first', 'Tap a card in your hand, then one of your face-up cards to swap them. You can do this for each face-up card once. When you are done, press Lock in.');
+    capShow('Swap first', 'Tap a card in your hand, then a face-up card to swap them. Swap as many times as you like, then press Lock in.');
     $('#capNext').textContent = 'Lock in';
     $('#capNext').classList.remove('hidden');
     render();

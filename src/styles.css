@@ -671,6 +671,8 @@ html.land #app{max-width:none}
 .bt{margin:0;font-family:Impact,"Archivo Narrow","Archivo Condensed",sans-serif;font-weight:400;font-size:clamp(52px,16vw,84px);letter-spacing:.02em;color:#e3c58e;line-height:1}
 .btop{flex:1 1 50%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px}
 .btag{margin:16px 0 0;max-width:300px;font-size:17px;line-height:1.4;color:#f3ecdc}
+.btap{margin:28px 0 0;font:600 12px/1 Helvetica,Arial,sans-serif;letter-spacing:.3em;text-transform:uppercase;color:#c9a56a;animation:btapPulse 1.6s ease-in-out infinite}
+@keyframes btapPulse{0%,100%{opacity:.35}50%{opacity:1}}
 .bword{width:250px;height:auto;display:block;margin:0 auto}
 .bdl{position:absolute;left:50%;top:16%;width:0;height:0;--cw:72px}
 .bdl .card{position:absolute;left:calc(var(--cw)*-.5 + var(--x,0px));top:0;width:var(--cw);transform-origin:50% 250%;opacity:0;transform:rotate(var(--r)) translateY(40px);animation:bsDeal .6s cubic-bezier(.2,.7,.2,1) calc(3s + var(--d)) forwards}
