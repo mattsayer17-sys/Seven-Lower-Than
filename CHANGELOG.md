@@ -1,3 +1,4 @@
+- 2026-12-13: lesson captions no longer run on a timer; each waits for Continue. The swap-first caption has no timer. Skip is now labelled Skip lesson.
 - 2026-12-13: Daily Deal ranking and turn chart only appear from 10 players, so three players no longer show "Better than 0%".
 - 2026-12-13: invisible cards now loop 2 s see-through, then 2 s solid, so the card underneath is easy to read.
 - 2026-12-13: lesson rewritten: goal stated first, CPU named as CPU, 2 resets, 7 means lower, 8 skips a go, Ace is high, 10 burns, one caption per rule.

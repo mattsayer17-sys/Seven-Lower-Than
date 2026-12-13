@@ -75,6 +75,16 @@ function capShow(title, text) {
   $('#capNext').classList.add('hidden');
 }
 
+// a caption that stays until the player presses Continue (Skip lesson still quits)
+async function say(title, text) {
+  capShow(title, text);
+  $('#capNext').classList.remove('hidden');
+  await new Promise(r => { if (store.demo) store.demo.release = r; else r(); });
+  if (store.demo) store.demo.release = null;
+  chk();
+  $('#capNext').classList.add('hidden');
+}
+
 function fingerAt(el) {
   const f = $('#finger'),
     a = $('#app').getBoundingClientRect(),
@@ -189,9 +199,8 @@ async function startLearn() {
     g0.phase = 'swap';
     store.tour.want = null; // any card may be traded in this step
     store.tour.free = true; // taps are open for the swap, not gated by a glowing card
-    capShow('The goal', 'Play your hand, then your face-up cards, then your face-down cards. First to play every card wins.');
-    await sleep(3200);
-    capShow('Swap first', 'Swap a hand card for a face-up card. You get one swap, then lock in.');
+    await say('The goal', 'Choose your best cards once, then lock in. Play your hand, then your face-up cards, then your face-down cards. First to play every card wins.');
+    capShow('Swap first', 'Tap a card in your hand, then a face-up card to swap. One swap only.');
     const before = g0.players[0].up.map(c => c.id).join(',');
     render();
     await until(() => g0.players[0].up.map(c => c.id).join(',') !== before || store.demo.abort, 600000);
@@ -207,38 +216,38 @@ async function startLearn() {
     g0.phase = 'play'; g0.turn = 0;
     render();
     await sleep(800);
-    capShow('Equal or higher', 'Play a card equal to or higher than the top card. The pile shows a 6, so tap the 9, then Play.');
+    await say('Equal or higher', 'Play a card equal to or higher than the top card. The pile shows a 6, so tap the 9, then Play.');
     await tapCard(idIn(mine(), '9C'));
-    capShow('CPU picks up', 'The CPU has nothing 9 or higher, so it picks up the pile.');
+    await say('CPU picks up', 'The CPU has nothing 9 or higher, so it picks up the pile.');
     await cpuMove();
-    capShow('10 burns', 'Play a 10 to burn the pile. You go again.');
+    await say('10 burns', 'Play a 10 to burn the pile. You go again.');
     await tapCard(idIn(mine(), '10D'));
     await sleep(1500);
 
     // hand 2: 7 means lower, 8 skips a go
     setHands(store.game, ['6D'], ['2H', '7S', '8D'], ['4H', 'KD', 'QS']);
     store.tour.cpu = [{ id: idIn(store.game.players[1].hand, '4H') }];
-    capShow('2 resets', 'Play the 2 on anything. The next card can be any rank.');
+    await say('2 resets', 'Play the 2 on anything. The next card can be any rank.');
     await tapCard(idIn(mine(), '2H'));
     await sleep(1200);
-    capShow('CPU plays', 'The CPU plays a 4.');
+    await say('CPU plays', 'The CPU plays a 4.');
     await cpuMove();
-    capShow('7 means lower', 'Play the 7. The next player must play a 7 or lower.');
+    await say('7 means lower', 'Play the 7. The next player must play a 7 or lower.');
     // the CPU drew a 5 after its last go, so it can answer the 7 with a lower card (set before the 7 goes)
     store.tour.cpu = [{ id: idIn(store.game.players[1].hand, '5S') }];
     await tapCard(idIn(mine(), '7S'));
-    capShow('CPU plays', 'It plays a 5, which is lower than the 7.');
+    await say('CPU plays', 'It plays a 5, which is lower than the 7.');
     await cpuMove();
-    capShow('8 skips a go', 'Play the 8. The next player misses their go.');
+    await say('8 skips a go', 'Play the 8. The next player misses their go.');
     await tapCard(idIn(mine(), '8D'));
     await sleep(1500);
 
     // hand 3: ace is high
     setHands(store.game, ['QH'], ['AS', '5C', '3D'], ['9H', '4S', '6D']);
     store.tour.cpu = [{ pickup: true }];
-    capShow('Ace is high', 'The Ace is the highest card. Tap it, then Play. It beats a Queen.');
+    await say('Ace is high', 'The Ace is the highest card. Tap it, then Play. It beats a Queen.');
     await tapCard(idIn(mine(), 'AS'));
-    capShow('CPU picks up', 'Nothing beats an Ace, so the CPU picks up the pile.');
+    await say('CPU picks up', 'Nothing beats an Ace, so the CPU picks up the pile.');
     await cpuMove();
     await sleep(1500);
     finished = true;
