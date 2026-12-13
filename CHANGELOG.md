@@ -1,3 +1,11 @@
+- 14 Dec: the title card now reads "The home of sh**head / SHED online" and uses the in-game card backs and faces and the game wordmark. Each loading screen stays 3 s.
+- 14 Dec: edge function shed v23 deployed (handler 15d64fb6c45d, pinned to commit 321783371d13). It now accepts plays that mix hand and face-up cards once the draw pile is empty, which the app already sends. Live test not run (service key not in session).
+- 14 Dec: a guest at an online table no longer sees the host's invite block (WhatsApp, Share, Copy, QR); the rules stay folded.
+- 14 Dec: the opening is one short lesson. Home is the first screen, with "New to Shiphead? Learn in 30 s" as the first choice, then Daily Deal and Play a game.
+- 14 Dec: the lesson shows the rule card (the magic cards) first, then plays three example hands: equal or higher with 10 burns, 7 lower and 8 skips a go, and ace is high. You tap each card and press Play; the computer's moves are scripted.
+- 14 Dec: Skip, or X on the rule card, ends the lesson and opens home. Finishing it also opens home.
+- 14 Dec: the loading screens are simpler: the Sayer Studios splash stays 3 s, then the Shiphead title card stays 3 s with one line, "Get rid of all your cards first."
+- 14 Dec: the old long tutorial is gone; every "show me" entry (offer, Setup, welcome sheet, primer) now runs the short lesson.
 - 14 Dec: first launch shows one card, "New to Shiphead?", with Show me (30 s) and an X. X dismisses it for good and opens the Daily Deal or Play choices; the card never returns.
 - 14 Dec: once the draw pile is finished, hand and face-up cards of one rank play together (Tali's four kings go out in one play). Online replays bind each card from its own zone.
 - 14 Dec: the Play button says "keep" only for a multi-card play with cards left back (Play 2 Qs, keep 1). A single card reads "Play Q".

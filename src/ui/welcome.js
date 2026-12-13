@@ -35,7 +35,7 @@ export function maybeWelcome() {
     useStandard();
     save();
     updateStats();
-    showFirstOpen();
+    showHome(); // 14 Dec (Matt): first screen is home, with the 30-second lesson as the first choice
     return true;
   }
   // after the first game is counted: the "Played Shiphead before?" question, asked once
@@ -46,23 +46,6 @@ export function maybeWelcome() {
     return true;
   }
   return false;
-}
-
-// The first-open card: shown once to a new player. X dismisses it for good and opens the home choices.
-export function showFirstOpen() {
-  hideWelcome();
-  const c = document.createElement('section');
-  c.id = 'coach';
-  c.setAttribute('role', 'region');
-  c.setAttribute('aria-label', 'New to Shiphead');
-  c.innerHTML = '<button class="x" id="wPlay" aria-label="Dismiss">×</button>' +
-    '<b>New to Shiphead?</b><span>Get rid of all your cards. Whoever is left holding cards is the Shiphead.</span>' +
-    '<div class="cbtns"><button class="btn primary" id="wShow">Show me (30 s)</button></div>';
-  $('#table').appendChild(c);
-  void c.offsetWidth;
-  c.classList.add('on');
-  $('#wShow').onclick = () => { hideWelcome(); startDemo(); };
-  $('#wPlay').onclick = () => { hideWelcome(); showHome(); };
 }
 
 // The first deal's cue: one line on the felt, gone on the first move. Nothing to answer before playing.

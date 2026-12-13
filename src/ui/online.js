@@ -599,7 +599,7 @@ function showWaiting(c) {
     '<p class="ex">Only if you want one. Everyone gets a quick yes or no, the majority wins, and the host settles a tie.</p></details><div id="olNote" class="note" role="status"></div>' +
     '<div class="btns stick"><button class="btn" id="olLeave">Leave</button><button class="btn primary" id="olStart" disabled>Start game</button></div>');
   wireInvite(code);
-  let cur = null, ticked = null, shown = false;
+  let cur = null, ticked = null;
   $('#olGotIt').onclick = () => { $('#olRulesBox').open = false; };
   const act = fn => async () => { note(''); try { await fn(); } catch (e) { note(friendly(e)); } tick(); };
   $('#tblChange').onchange = () => { if (cur) fillChange(cur.rules); };
@@ -621,14 +621,14 @@ function showWaiting(c) {
     $('#olRules').innerHTML = '<h3>Every special card</h3>' + lines.map(l => '<div class="row"><span>' + esc(l) + '</span></div>').join('');
     $('#olRulesSum').textContent = 'House rules · ' + (changes ? changes + ' change' + (changes > 1 ? 's' : '') + ' from standard' : 'standard');
     // a guest sees the rules open the first time, with one Got it; the host chose them, so theirs stays folded
-    if (!shown) { shown = true; if (c.t.uid !== lob.host && changes) $('#olRulesBox').open = true; }
     cur = lob;
     const mine = c.t.uid === lob.host;
     const hostName = (lob.seats.find(s => s.id === lob.host) || {}).name || 'the host';
     const others = lob.seats.filter(s => s.id !== c.t.uid).map(s => s.name);
     $('#olStatus').textContent = lob.vote ? 'A rule change is being voted on' : mine ? (others.length ? others.join(' and ') + (others.length > 1 ? ' are' : ' is') + ' here. Start when you\'re ready' : 'Send the invite. Your friend taps it and sits straight down') : 'You\'re in. Waiting for ' + hostName + ' to start';
     // the invite stays up until the table is full; a guest can still bring someone else
-    $('#olInv').classList.toggle('hidden', lob.seats.length >= (lob.max || 5));
+    // 14 Dec (Matt): a guest is already seated, so only the host sees the invite (WhatsApp, Share, Copy, QR)
+    $('#olInv').classList.toggle('hidden', !mine || lob.seats.length >= (lob.max || 5));
     const room = { players: lob.seats.filter(s => !s.bot), hostId: lob.host, opts: lob.rules, vote: lob.vote }; // the computer doesn't vote
     $('#olVote').innerHTML = lob.vote ? voteCard(room, c.t.uid) : '';
     if (lob.vote) {

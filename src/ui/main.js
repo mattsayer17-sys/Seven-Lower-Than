@@ -92,9 +92,9 @@ const welcomeTimer = setInterval(() => { maybeWelcome(); const p = prof(); if (p
 let dailyTries = 0;
 const dailyTimer = setInterval(() => { if (maybeDailyPrompt() || ++dailyTries > 60) clearInterval(dailyTimer); }, 800);
 
-// 13 Dec: the loading screens (Sayer Studios, then the Shiphead title card) stay up at least 3 s, then fade out
+// 14 Dec: the loading screens (Sayer Studios, then the Shiphead title card) stay up 3 s each, then fade out
 {
   const boot = document.getElementById('boot');
   const hide = () => { if (!boot) return; boot.classList.add('gone'); setTimeout(() => boot.remove(), 600); };
-  if (boot) { if (FAST) boot.style.display = 'none'; else setTimeout(hide, Math.max(0, 3000 - performance.now())); }
+  if (boot) { if (FAST) boot.style.display = 'none'; else setTimeout(hide, Math.max(0, 6000 - performance.now())); }
 }

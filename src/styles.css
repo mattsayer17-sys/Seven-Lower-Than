@@ -658,30 +658,20 @@ html.land #app{max-width:none}
 #boot{position:fixed;inset:0;z-index:5000;background:#0b1530;transition:opacity .5s ease}
 #boot.gone{opacity:0;pointer-events:none}
 .bs{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;opacity:0}
-.bs1{animation:bsSplash 1.2s ease forwards}
-.bs2{animation:bsIn .5s ease 1.2s forwards;padding:0;justify-content:flex-start}
-@keyframes bsSplash{0%{opacity:0}18%{opacity:1}78%{opacity:1}100%{opacity:0}}
+.bs1{animation:bsSplash 3s ease forwards}
+.bs2{animation:bsIn .5s ease 3s forwards;padding:0;justify-content:flex-start}
+@keyframes bsSplash{0%{opacity:0}13%{opacity:1}87%{opacity:1}100%{opacity:0}}
 @keyframes bsIn{to{opacity:1}}
 .sslogo{width:132px;height:132px;display:block}
 .sstitle{margin:18px 0 0;font:600 13px/1 Helvetica,Arial,sans-serif;letter-spacing:.32em;color:#c9a56a}
 .bt{margin:0;font-family:Impact,"Archivo Narrow","Archivo Condensed",sans-serif;font-weight:400;font-size:clamp(52px,16vw,84px);letter-spacing:.02em;color:#e3c58e;line-height:1}
 .btop{flex:1 1 50%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px}
 .btag{margin:16px 0 0;max-width:300px;font-size:17px;line-height:1.4;color:#f3ecdc}
+.bword{width:250px;height:auto;display:block;margin:0 auto}
+.bdl{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;--cw:64px}
+.bdl .row{position:relative;display:flex;gap:10px;height:calc(var(--cw)*1.4)}
+.bdl .card{position:relative;left:auto;top:auto}
 .bfelt{flex:1 1 50%;width:100%;position:relative;background:radial-gradient(ellipse at 50% 35%,#2a7a55,#1d5a3f 60%,#134330);border-top:1px solid rgba(227,197,142,.35);overflow:hidden}
-.bdeal{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:0}
-.brow{display:flex;gap:10px;justify-content:center;position:relative}
-.bpile{position:relative}
-.bup{position:absolute;top:-30px;left:0;right:0;z-index:1}
-.bcard{display:block;position:relative;width:60px;height:86px;border-radius:7px;flex:none;box-shadow:0 2px 6px rgba(0,0,0,.45)}
-.bcard.bback{background:#14244d;border:2px solid #fdfdfc;background-image:repeating-linear-gradient(45deg,rgba(227,197,142,.25) 0 2px,transparent 2px 7px)}
-.bcard.face{background:#fdfdfc;color:#1b1b20;font:700 15px/1 Helvetica,Arial,sans-serif;padding:6px}
-.bcard.face b{display:block;font-size:17px}
-.bcard.face.red{color:#c62f2a}
-.bhand{margin-top:24px;gap:0}
-.bhand .bcard.l{transform:rotate(-8deg) translateX(-18px)}
-.bhand .bcard.r{transform:rotate(8deg) translateX(18px)}
-.bhand .bcard{margin:0 -6px}
-@media (prefers-reduced-motion:reduce){.bs1,.bs2{animation:none;opacity:1}.bs1{display:none}}
 /* 13 Dec: opening choice for returning players */
 .homeSub{margin:0 0 14px;color:#f3ecdc;font-size:15px;line-height:1.4}
 .homeBtns{display:flex;flex-direction:column;gap:12px;margin:8px 0 14px}

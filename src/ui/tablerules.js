@@ -14,10 +14,12 @@ import { RSYM } from './cards.js';
 
 let keys = null;
 
-export function showTableRules() {
+// force: the lesson shows the rule card on its own felt (14 Dec), so the tutorial checks are skipped
+export function showTableRules(force) {
   const g = store.game;
-  if (!g || !g.rules || store.tour || store.demo || $('#trules')) return;
-  if (!(g.phase === 'swap' || g.turns === 0)) return; // a fresh deal only, not a reconnect mid-game
+  if (!g || !g.rules || $('#trules')) return;
+  if (!force && (store.tour || store.demo)) return;
+  if (!force && !(g.phase === 'swap' || g.turns === 0)) return; // a fresh deal only, not a reconnect mid-game
   hideWelcome(); // the opening card goes once a game is dealt; the rules card takes its place (Matt, 12 Dec)
   const std = Meta.isStandard(g.rules);
   const rows = Shed.RANK_LIST.filter(k => g.rules.ranks[k].effect).map(k => {
