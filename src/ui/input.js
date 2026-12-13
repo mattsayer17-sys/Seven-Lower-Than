@@ -22,7 +22,7 @@ function humanTap(id) {
     c = findCard(id);
   if (!c) return;
   // walkthrough: only the glowing card takes a tap for this step
-  if (store.tour && +id !== store.tour.want) {
+  if (store.tour && store.tour.want != null && +id !== store.tour.want) {
     shake(id);
     hint('Tap the glowing card for this step');
     return;

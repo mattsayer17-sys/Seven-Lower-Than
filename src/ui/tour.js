@@ -184,14 +184,25 @@ async function startLearn() {
     // hand 1: swap first, then equal or higher, then 10 burns the pile
     setHands(store.game, ['6H'], ['9C', '10D', '3S'], ['3C', '5C', '4D']);
     store.tour.cpu = [{ pickup: true }];
-    capShow('Swap first', 'Your face-up cards trade places with cards in your hand. Here the 3 goes face up and the card that was face up comes into your hand.');
-    await sleep(2500);
-    const g0 = store.game, mineUp = g0.players[0].up[0];
+    // the player makes the swap (Matt, 13 Dec: try it, do not just read it)
+    const g0 = store.game;
     g0.phase = 'swap';
-    Shed.swap(g0, 0, idIn(mine(), '3S'), mineUp.id);
+    store.tour.want = null; // any card may be traded in this step
+    capShow('Swap first', 'Tap a face-up card, then a card in your hand, to trade them. The lesson continues once you have swapped.');
+    const before = g0.players[0].up.map(c => c.id).join(',');
+    render();
+    await until(() => g0.players[0].up.map(c => c.id).join(',') !== before || store.demo.abort, 600000);
+    if (store.demo.abort) throw ABORT;
+    // the example hands need the 9 and the 10 in hand: put a traded-away 9 back
+    const has = (list, code) => list.some(c => c.rank + c.suit === code);
+    if (!has(g0.players[0].hand, '9C') && has(g0.players[0].up, '9C')) {
+      const incoming = g0.players[0].hand.find(c => c.rank + c.suit !== '10D');
+      const nine = g0.players[0].up.find(c => c.rank + c.suit === '9C');
+      if (incoming) Shed.swap(g0, 0, incoming.id, nine.id);
+    }
     g0.phase = 'play'; g0.turn = 0;
     render();
-    await sleep(1200);
+    await sleep(800);
     capShow('Equal or higher', 'The pile shows a 6. Tap the 9, then Play.');
     await tapCard(idIn(mine(), '9C'));
     capShow('The computer', 'It has nothing higher than a 9, so it picks up.');
