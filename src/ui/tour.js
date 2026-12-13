@@ -188,10 +188,12 @@ async function startLearn() {
     const g0 = store.game;
     g0.phase = 'swap';
     store.tour.want = null; // any card may be traded in this step
+    store.tour.free = true; // taps are open for the swap, not gated by a glowing card
     capShow('Swap first', 'Tap a face-up card, then a card in your hand, to trade them. The lesson continues once you have swapped.');
     const before = g0.players[0].up.map(c => c.id).join(',');
     render();
     await until(() => g0.players[0].up.map(c => c.id).join(',') !== before || store.demo.abort, 600000);
+    store.tour.free = false;
     if (store.demo.abort) throw ABORT;
     // the example hands need the 9 and the 10 in hand: put a traded-away 9 back
     const has = (list, code) => list.some(c => c.rank + c.suit === code);
