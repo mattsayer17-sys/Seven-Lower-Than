@@ -141,6 +141,12 @@ const HI = n => n % 2 === 1;
     await wait(40); // the lesson now pauses on its swap caption, so give it time between checks
     await ev(() => { const n = document.querySelector('#capNext'); if (n && !n.classList.contains('hidden')) n.click(); });
     await ev(() => { const x = document.querySelector('#trOk'); if (x) x.click(); }); // the lesson's rule card: Got it (X would quit)
+    // the lesson's first step is a free swap: tap a hand card, then a face-up card (real pointer taps)
+    if (await ev(() => (document.querySelector('#capT') || {}).textContent?.startsWith('Swap first'))) {
+      const ids = await ev(() => { const me = window.__ms.game().players[0]; return { hand: me.hand[0].id, up: me.up[0].id }; });
+      const tapId = async id => { const pt = await ev(i => { const r = document.querySelector('#cards .card[data-id="' + i + '"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, id); await page.mouse.click(pt.x, pt.y); };
+      await tapId(ids.hand); await wait(300); await tapId(ids.up); await wait(600);
+    }
     // walkthrough moves are the player's: tap the glowing card, then Play (as a person would)
     await ev(() => { const gl = document.querySelector('.glow'); if (gl) gl.click(); const pb = document.querySelector('#bPlay'); if (pb && !pb.classList.contains('hidden')) pb.click(); });
     await wait(20);

@@ -16,13 +16,13 @@ function humanTap(id) {
     if (store.game && store.game.phase === 'play' && store.game.turn === 0) { (store.ui.queued = store.ui.queued || []).push(id); hurryOwn(); return; }
     hurryOwn();
   }
-  if (!store.game || store.ui.busy || store.ui.intro || (store.tour && !store.tour.want)) return;
+  if (!store.game || store.ui.busy || store.ui.intro || (store.tour && !store.tour.want && !store.tour.free)) return;
   const g = store.game,
     me = g.players[0],
     c = findCard(id);
   if (!c) return;
   // walkthrough: only the glowing card takes a tap for this step
-  if (store.tour && +id !== store.tour.want) {
+  if (store.tour && store.tour.want != null && +id !== store.tour.want) {
     shake(id);
     hint('Tap the glowing card for this step');
     return;
