@@ -658,7 +658,10 @@ html.land #app{max-width:none}
 #boot{position:fixed;inset:0;z-index:5000;background:#0b1530;transition:opacity .5s ease}
 #boot.gone{opacity:0;pointer-events:none}
 .bs{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;opacity:0}
-.bs1{animation:bsSplash 3s ease forwards}
+.bs1{animation:bsSplash 3s ease forwards;background:#0c0d10;color:#ece8df}
+.sayer .sy-a{margin:0;padding-left:.5em;font:300 34px/1 "Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:.5em;color:#ece8df}
+.sayer .sy-b{margin:12px 0 0;padding-left:.7em;font:500 12px/1 Helvetica,Arial,sans-serif;letter-spacing:.7em;color:#8f98a3}
+.sayer .sy-rule{display:block;width:48px;height:1px;background:#ece8df;margin-top:22px;opacity:.6}
 .bs2{animation:bsIn .5s ease 3s forwards;padding:0;justify-content:flex-start}
 @keyframes bsSplash{0%{opacity:0}13%{opacity:1}87%{opacity:1}100%{opacity:0}}
 @keyframes bsIn{to{opacity:1}}
@@ -668,9 +671,9 @@ html.land #app{max-width:none}
 .btop{flex:1 1 50%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px}
 .btag{margin:16px 0 0;max-width:300px;font-size:17px;line-height:1.4;color:#f3ecdc}
 .bword{width:250px;height:auto;display:block;margin:0 auto}
-.bdl{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;--cw:64px}
-.bdl .row{position:relative;display:flex;gap:10px;height:calc(var(--cw)*1.4)}
-.bdl .card{position:relative;left:auto;top:auto}
+.bdl{position:absolute;left:50%;top:16%;width:0;height:0;--cw:72px}
+.bdl .card{position:absolute;left:calc(var(--cw)*-.5);top:0;width:var(--cw);transform-origin:50% 250%;opacity:0;transform:rotate(var(--r)) translateY(40px);animation:bsDeal .6s cubic-bezier(.2,.7,.2,1) calc(3s + var(--d)) forwards}
+@keyframes bsDeal{to{opacity:1;transform:rotate(var(--r)) translateY(var(--y))}}
 .bfelt{flex:1 1 50%;width:100%;position:relative;background:radial-gradient(ellipse at 50% 35%,#2a7a55,#1d5a3f 60%,#134330);border-top:1px solid rgba(227,197,142,.35);overflow:hidden}
 /* 13 Dec: opening choice for returning players */
 .homeSub{margin:0 0 14px;color:#f3ecdc;font-size:15px;line-height:1.4}

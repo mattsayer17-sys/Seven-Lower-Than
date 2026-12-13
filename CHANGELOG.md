@@ -1,3 +1,6 @@
+- 13 Dec: the lesson replaces any standard rule card left behind the home sheet, so Learn starts the lesson's own rule card and then the three example hands.
+- 13 Dec: each loading screen now stays 3 s from when it first appears, not from page load, so a slow start no longer cuts them short.
+- 13 Dec: the Sayer Studios screen has its own dark wordmark, and the Shiphead title card shows a fanned hand in the game's card backs.
 - 14 Dec: the title card now reads "The home of sh**head / SHED online" and uses the in-game card backs and faces and the game wordmark. Each loading screen stays 3 s.
 - 14 Dec: edge function shed v23 deployed (handler 15d64fb6c45d, pinned to commit 321783371d13). It now accepts plays that mix hand and face-up cards once the draw pile is empty, which the app already sends. Live test not run (service key not in session).
 - 14 Dec: a guest at an online table no longer sees the host's invite block (WhatsApp, Share, Copy, QR); the rules stay folded.
