@@ -18,7 +18,9 @@ function computeLayout() {
   // 4 or 5 at the table: opponents sit round it like a card room (two across the top, one each side),
   // small and readable, while the space goes to the player's own cards
   const wide = m >= 3, nTop = m === 3 ? 1 : 2, hsT = .32, scT = .42;
-  store.cw = wide ? Math.max(38, Math.min(W / 5.1, (H - 152) / (hsT + 1.22 * scT + 3.92) / 1.4, 92)) : Math.max(38, Math.min(W / 5.1, m > 1 ? (H - 130) / 5.9 / 1.4 : (H - 140) / 5.15 / 1.4, 92));
+  // a short table (the sideways one on a phone) can't fit a 38pt card and its hand: let the cards shrink (Matt, 13 Dec)
+  const floorCw = H < 420 ? 24 : 38;
+  store.cw = wide ? Math.max(floorCw, Math.min(W / 5.1, (H - 152) / (hsT + 1.22 * scT + 3.92) / 1.4, 92)) : Math.max(floorCw, Math.min(W / 5.1, m > 1 ? (H - 130) / 5.9 / 1.4 : (H - 140) / 5.15 / 1.4, 92));
   store.ch = store.cw * 1.4;
   table.style.setProperty('--cw', store.cw + 'px');
   const L = {
