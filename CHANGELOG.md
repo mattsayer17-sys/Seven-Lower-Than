@@ -1,3 +1,4 @@
+- 14 Dec: a guest at an online table no longer sees the host's invite block (WhatsApp, Share, Copy, QR); the rules stay folded.
 - 14 Dec: the opening is one short lesson. Home is the first screen, with "New to Shiphead? Learn in 30 s" as the first choice, then Daily Deal and Play a game.
 - 14 Dec: the lesson shows the rule card (the magic cards) first, then plays three example hands: equal or higher with 10 burns, 7 lower and 8 skips a go, and ace is high. You tap each card and press Play; the computer's moves are scripted.
 - 14 Dec: Skip, or X on the rule card, ends the lesson and opens home. Finishing it also opens home.
