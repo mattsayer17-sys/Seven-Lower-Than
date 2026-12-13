@@ -52,7 +52,7 @@ export function showDailyIntro(showModal, hideModal, start) {
     '<h3 class="dlock"><span aria-hidden="true">🔒</span> Same rules for everyone</h3>' +
     // a grid, no lines: each card on the left going down, what it does on the right (Matt, 12 Dec)
     '<div class="drules" role="table" aria-label="Today\'s special cards">' +
-    RULES.map(r => '<span class="dc" role="cell" aria-hidden="true">' + r[0] + (r[2] && RSYM[r[2]] ? '<i class="dsym ' + r[2] + '">' + RSYM[r[2]] + '</i>' : '') + '</span><span class="dr" role="cell">' + r[1] + '</span>').join('') + '</div>' +
+    RULES.map(r => '<span class="dc" role="cell" aria-hidden="true">' + r[0] + '</span><span class="dr" role="cell">' + r[1] + '</span>' + (r[2] && RSYM[r[2]] ? '<i class="dsym ' + r[2] + '" role="cell" aria-hidden="true">' + RSYM[r[2]] + '</i>' : '<span role="cell"></span>')).join('') + '</div>' +
     (used ? '<p class="dnote">You\'ve already used today\'s go, so this one is practice.</p>' : '') +
     '<div class="btns"><button class="btn" id="dBack">Not now</button><button class="btn primary big" id="dDeal">' + (used ? 'Practise (does not count)' : 'Play today\'s deal') + '</button></div></div>');
   $('#dBack').onclick = hideModal;

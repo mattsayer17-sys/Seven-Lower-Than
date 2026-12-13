@@ -1,6 +1,9 @@
 :root{--brass:#c9a56a;--brass2:#e3c58e;--bone:#f3ecdc;--ink:#1b1b20;--red:#c62f2a;--cw:70px;--f1:#1c7050;--f2:#10503a;--f3:#082d21}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#0b1530;color:var(--bone);font-family:"Inter Tight","Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
+/* The game screen is locked to the phone: the page never pans sideways or bounces. Only sheets scroll, inside themselves. */
+html{overflow:hidden}
+body{position:fixed;top:0;left:0;right:0;bottom:0;width:100%;overflow:hidden;overscroll-behavior:none}
 body{user-select:none;-webkit-user-select:none;touch-action:manipulation}
 #app{height:100vh;height:100dvh;max-width:640px;margin:0 auto;display:flex;flex-direction:column;position:relative;background:#0b1530}
 header{height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px;background:#0b1530;border-bottom:1px solid #22386e;position:relative;z-index:5}
@@ -435,7 +438,7 @@ html[data-fx=off] #table.beating.beat::after{animation:none}
 #rhint .rl-sym{position:static;transform:none;flex:none;width:20px;height:20px}
 #rhint .rl-sym svg{width:12px;height:12px}
 #trules .cbtns,#trules-gone .cbtns{display:flex;gap:10px;align-items:center;margin-top:10px}
-.trnote{font-size:11px;color:#aaa79b}
+.trnote{font-size:12px;color:#d8d2c2}
 #trules .x{position:absolute;right:6px;top:6px;width:32px;height:32px;border-radius:50%;border:0;background:transparent;color:var(--bone);font-size:22px;line-height:1;cursor:pointer}
 /* first time a non-standard card lands: one line by the pile, no tap, never takes a tap */
 #rhint{position:absolute;left:50%;transform:translateX(-50%);z-index:35;pointer-events:none;opacity:0;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis;background:rgba(13,23,52,.92);border:1px solid rgba(227,197,142,.6);color:var(--bone);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600;box-shadow:0 3px 10px rgba(0,0,0,.4)}
@@ -616,3 +619,18 @@ html.land #app{max-width:none}
 .rl-order span{min-width:26px;text-align:center;padding:4px 3px;border-radius:6px;background:#1d3370;font-size:13px;font-weight:700}
 .rl-order span.sp{background:var(--brass2);color:#1a1409}
 .rl-p{font-size:13.5px;line-height:1.4;color:#d8d4c6;margin:0 0 6px}
+
+/* Daily Deal intro fits the phone: the rules scroll inside the sheet, Play and Not now stay on screen (Matt, 13 Dec) */
+.sheet:has(> .dintro){display:flex;flex-direction:column;max-height:100%;overflow:hidden}
+.dintro{display:flex;flex-direction:column;min-height:0;flex:1 1 auto}
+.dintro>.dfan{flex:none}
+.dintro .drules{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;gap:6px 14px;padding:4px 2px 6px;margin-bottom:0}
+.dintro .btns{flex:none;margin-top:10px}
+@media (max-height:760px){.dintro>.dfan{display:none}.dintro .dtitle{font-size:28px!important}.dintro .dlede{margin-bottom:8px}.dintro .dfacts{margin-bottom:8px}}
+.dintro .drules .dc{width:36px;height:44px;font-size:15px}
+.dintro .drules{gap:5px 14px}
+/* each symbol sits in its own column at the far right of its row, not on the card (Matt, 13 Dec) */
+.dintro .drules{grid-template-columns:36px 1fr 24px}
+.dintro .drules .dsym{position:static;justify-self:end;width:24px;height:24px;border-radius:50%;background:#e9d29a;display:grid;place-items:center;color:#14244d;font-style:normal;box-shadow:none}
+.dintro .drules .dsym svg{width:14px;height:14px;display:block}
+.dintro .drules .dsym.burn{color:#b43c12;font-size:14px}
