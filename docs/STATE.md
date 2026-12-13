@@ -3,9 +3,11 @@
 The single source of truth for what is live, what is in flight and what is next. Every session reads this first and
 updates it before finishing (see CLAUDE.md). History is in CHANGELOG.md.
 
-Last updated: 13 Dec 2026 11:20
+Last updated: 13 Dec 2026 12:40
 
 ## Live
+- 13 Dec: lesson swap is the player's own tap (branch swap-try, merged to main). Verify exit 0 (seeds 42, 7, 2026).
+- Open phone checks: swap screen layout, loading screens on a phone, online two-hand-card freeze, guest lobby.
 - Site: https://playshiphead.com (bought 4 Dec on Vercel, $12.03/yr, auto-renew; www redirects to it). Also https://shiphead.vercel.app and https://seven-lower-than.vercel.app. Invite links and the iPhone app's universal links use playshiphead.com.
 - Email: hello@, support@ and apple@playshiphead.com forward to Matt's Gmail through Forward Email's free DNS-only plan (MX mx1/mx2.forwardemail.net, TXT forward-email=..., SPF include:spf.forwardemail.net). Receive only; sending as hello@ needs a paid mailbox later. The TXT record shows the Gmail address publicly; Forward Email can encrypt it if that matters. Every push to `main` deploys to production.
 - Server: Supabase project fmgyzabdkityfyakmqhg (London, eu-west-2), edge function `shed` v20 (server/build/handler-28ed160e0513.mjs, deployed 6 Dec 23:10 after #29: adds save_put, save_get, marketing; v19 speed work kept: region pinned to eu-west-2, parallel reads, no second auth call, a move about 0.45s on the server). It is the whole stack: main (#12 table polish, #13 playtest polish) + v11 protection (rate limits, open-table caps, `delete_me`, `block`/`unblock`/`report`) + v12 push (`push_token`, APNs on deal and rematch, inactive until the APNS_* secrets are set) + v13 computer players (`add_bot`/`remove_bot`, `nudge`, `leave_game`). Backwards compatible with the live site.
