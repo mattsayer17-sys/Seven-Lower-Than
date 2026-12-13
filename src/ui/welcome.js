@@ -12,6 +12,7 @@ import { showSetup } from './setup.js';
 import { dailyTile } from './daily.js';
 import { openDaily } from './dailyshow.js';
 import { showOnline } from './online.js';
+import { showHome } from './home.js';
 
 // First launch: nothing stands between opening the app and playing. The cards are already dealt.
 // Once the deal settles, a small card on the felt (not a pop-up) offers the rules. Ignoring it is fine:
@@ -25,14 +26,16 @@ export function maybeWelcome() {
   if (!p.flags.welcomed && !p.flags.offer && p.g === 0 && (store.remote || (store.game && store.game.online))) { p.flags.welcomed = true; p.flags.knowAsked = true; save(); return true; }
   if (store.tour || store.demo || store.ui.intro || store.ui.busy || !$('#modal').classList.contains('hidden')) return false;
   // first launch: play straight away on the standard game, with one cue on the felt (Matt, 12 Dec)
+  // 14 Dec (Matt's first-open spec): one card, "New to Shiphead?". The demo, or X to dismiss for good, then Daily Deal or Play.
+  // The flags are set as the card appears, so it is never shown again whichever way it is closed.
   if (!p.flags.welcomed && !p.flags.offer && p.g === 0) {
     p.flags.welcomed = true;
-    p.flags.knowAsked = false;
+    p.flags.knowAsked = true;
     if (!p.name || p.name === 'Player 1' || p.name === 'You') p.name = Names.suggest();
     useStandard();
     save();
     updateStats();
-    showCue();
+    showFirstOpen();
     return true;
   }
   // after the first game is counted: the "Played Shiphead before?" question, asked once
@@ -45,24 +48,24 @@ export function maybeWelcome() {
   return false;
 }
 
-// The first deal's cue: one line on the felt, gone on the first move. Nothing to answer before playing.
-function showCue() {
+// The first-open card: shown once to a new player. X dismisses it for good and opens the home choices.
+export function showFirstOpen() {
   hideWelcome();
   const c = document.createElement('section');
   c.id = 'coach';
   c.setAttribute('role', 'region');
-  c.setAttribute('aria-label', 'Getting started');
-  c.innerHTML = '<button class="x" id="wPlay" aria-label="Close">×</button>' +
-    '<b>Get rid of all your cards</b><span>Tap a glowing card, then Play. <button class="lnk" id="wWatch">Show me (30 s)</button></span>';
+  c.setAttribute('aria-label', 'New to Shiphead');
+  c.innerHTML = '<button class="x" id="wPlay" aria-label="Dismiss">×</button>' +
+    '<b>New to Shiphead?</b><span>Get rid of all your cards. Whoever is left holding cards is the Shiphead.</span>' +
+    '<div class="cbtns"><button class="btn primary" id="wShow">Show me (30 s)</button></div>';
   $('#table').appendChild(c);
   void c.offsetWidth;
   c.classList.add('on');
-  $('#wWatch').onclick = () => { hideWelcome(); startDemo(); };
-  $('#wPlay').onclick = hideWelcome;
-  coachKeys = e => { if (e.key === 'Escape' && $('#modal').classList.contains('hidden')) hideWelcome(); };
-  document.addEventListener('keydown', coachKeys);
+  $('#wShow').onclick = () => { hideWelcome(); startDemo(); };
+  $('#wPlay').onclick = () => { hideWelcome(); showHome(); };
 }
 
+// The first deal's cue: one line on the felt, gone on the first move. Nothing to answer before playing.
 // Standard rules (Matt, 6 Dec): 2 resets, 7 lower than, 8 skip a go, 10 burns, ace high. Own rules stay saved, switched off.
 export function useStandard() {
   const s = store.settings;

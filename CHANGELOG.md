@@ -1,3 +1,4 @@
+- 14 Dec: first launch shows one card, "New to Shiphead?", with Show me (30 s) and an X. X dismisses it for good and opens the Daily Deal or Play choices; the card never returns.
 - 14 Dec: once the draw pile is finished, hand and face-up cards of one rank play together (Tali's four kings go out in one play). Online replays bind each card from its own zone.
 - 14 Dec: the Play button says "keep" only for a multi-card play with cards left back (Play 2 Qs, keep 1). A single card reads "Play Q".
 - 14 Dec: the burn no longer drops a fireball from above. The pile catches fire where it sits and flames rise off the cards.
