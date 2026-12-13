@@ -104,10 +104,10 @@ async function tapCard(id) {
   render();
   fingerAt(el);
   // the move is shown, not made by the player (Matt, 13 Dec): the glowing card slides to the pile after a beat
-  await sleep(1100);
+  await sleep(1800);
   if (store.demo && store.demo.abort) throw ABORT;
   if (el) el.click();
-  await sleep(450);
+  await sleep(900);
   const pb = $('#bPlay');
   if (pb && !pb.classList.contains('hidden')) pb.click();
   await until(() => store.tour.waiting, 1e9);
@@ -142,7 +142,7 @@ function restoreSettings(snap) {
 function setHands(g, pileSpec, meSpec, cpuSpec) {
   const all = allCards(g);
   // clear the stored face-up slots from the last hand, or the new face-up cards overlap (render.js reads _uslot)
-  all.forEach(c => { delete c._uslot; });
+  all.forEach(c => { delete c._uslot; delete c._slot; });
   const take = spec => {
     const r = spec.slice(0, -1), s = spec.slice(-1);
     const i = all.findIndex(c => c.rank === r && c.suit === s);
@@ -161,6 +161,8 @@ function setHands(g, pileSpec, meSpec, cpuSpec) {
   cp.down = [all.pop(), all.pop(), all.pop()];
   me.up.forEach((c, i) => { c._uslot = i; });
   cp.up.forEach((c, i) => { c._uslot = i; });
+  me.down.forEach((c, i) => { c._slot = i; });
+  cp.down.forEach((c, i) => { c._slot = i; });
   g.burned = [];
   g.draw = all;
   g.turn = 0;

@@ -67,6 +67,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
             phase: g.phase
           };
         });
+        const dn = await page.evaluate(() => { const g = window.__ms.game(); return g.players[0].down.map(c => { const el = document.querySelector('.card[data-id="' + c.id + '"]'); return el ? Math.round(el.getBoundingClientRect().left) : null; }); });
+        st.downX = dn;
+        if (st.draw > 0 && (dn.filter(x => x != null).length !== 3 || new Set(dn.map(x => Math.round((x || 0) / 20))).size < 3)) problems.push(label + ': face-down cards not all on screen in separate spots (' + dn.join(',') + ')');
         seen.push(st);
         const label = s.text.replace(/\s+/g, ' ').slice(0, 60);
         if (st.total !== 52) problems.push(label + ': ' + st.total + ' cards in play, not 52');
