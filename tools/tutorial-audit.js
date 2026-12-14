@@ -84,7 +84,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
         if (xs.length === 3 && new Set(xs.map(x => Math.round(x / 20))).size < 3) problems.push(label + ': face-up cards overlap (' + xs.join(',') + ')');
         console.log('CAP', label, JSON.stringify(st));
       }
-      if (s.text.indexOf('Swap first') >= 0) swapped = true;
+      if (s.text.indexOf('Your best cards') >= 0) swapped = true;
       if (false) {
         await page.evaluate(() => {
           const g = window.__ms.game(), me = g.players[0];

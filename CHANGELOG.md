@@ -1,3 +1,4 @@
+- 2026-12-14: lesson is one game: one deal, one draw order, the rules shown in turn (pickup, 7 lower, 8 skip then a 9, 2 reset, 10 burn and go again). The 10 burns a real pile.
 - 2026-12-13: lesson captions shortened (goal and swap); card moves are slower (about 1.5 s) so each move can be followed.
 - 2026-12-13: lesson restructured: each caption plays its own card move while it is read (no tap needed), and Continue appears only after the move. The separate Lock in caption is gone; the swap is one caption. tools/tutorial-audit.js passes 3 reviews; npm run verify exit 0.
 - 2026-12-13: lesson: face-down cards keep their own places (stale position reused from the last hand caused a missing face-down card); auto moves are slower and smoother; audit checks the face-down cards on screen. Passed 10 reviews.
