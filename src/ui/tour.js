@@ -160,9 +160,9 @@ function scriptDeal(g) {
   me.hand = ['10D', 'AS', '9C'].map(take);
   me.up = ['3S', '4H', 'KS'].map(take);
   cp.hand = ['3C', '7C', '8D'].map(take);
-  g.pile = ['6H'].map(take);
+  g.pile = []; // a game starts with an empty pile (Matt, 14 Dec)
   // draw order: the first card drawn is last in the array (refill takes from the end)
-  const order = ['5D', '2H', '3H', '6S', '10H', 'QS', '9S'].map(take);
+  const order = ['5D', '2H', '3H', '6S', 'QS', '10H', '9S', '7D'].map(take);
   me.down = [all.pop(), all.pop(), all.pop()];
   cp.up = [all.pop(), all.pop(), all.pop()];
   cp.down = [all.pop(), all.pop(), all.pop()];
@@ -205,7 +205,7 @@ async function startLearn() {
     if (store.demo.abort) throw ABORT;
 
     // ONE game, dealt once (Matt, 14 Dec): the draw pile is set so every refill is known.
-    // Pop order: 5D, 2H, 3H, 6S, 10H, QS, 9S. The CPU's moves are scripted to the same game.
+    // Pop order: 5D, 2H, 3H, 6S, QS, 10H, 9S, 7D. The CPU's moves are scripted to the same game.
     scriptDeal(store.game);
     const g0 = store.game;
     const cid = code => allCards(g0).find(c => c.rank + c.suit === code).id;
@@ -221,11 +221,10 @@ async function startLearn() {
     store.tour.free = false;
     g0.phase = 'play'; g0.turn = 0;
     render();
-    await say('Equal or higher', 'The pile shows a 6. A 9 is higher, so it goes on the pile.', () => tapCard(idIn(mine(), '9C')));
-    await say('CPU picks up', 'The CPU has nothing 9 or higher, so it picks up the pile.', cpuMove);
-    await say('Any card', 'The pile is empty, so any card goes. Play your 3.', () => tapCard(idIn(mine(), '3S')));
-    await say('7 means lower', 'The CPU plays a 7. Your next card must be a 7 or lower.', cpuMove);
-    await say('A lower card', 'You play a 5, which is lower than the 7.', () => tapCard(idIn(mine(), '5D')));
+    await say('Any card', 'The pile is empty, so any card goes. Play your 9.', () => tapCard(idIn(mine(), '9C')));
+    await say('CPU picks up', 'The CPU has nothing 9 or higher, so it picks up your 9.', cpuMove);
+    await say('Any card', 'The pile is empty again. Play your 3.', () => tapCard(idIn(mine(), '3S')));
+    await say('7 means lower', 'The CPU plays a 7. You must play a 7 or lower, so you play a 4.', async () => { await cpuMove(); await tapCard(idIn(mine(), '4H')); });
     await say('8 skips a go', 'The CPU plays an 8. You miss your go, so the CPU plays again: a 9 on the 8.', async () => { await cpuMove(); await cpuMove(); });
     await say('2 resets', 'You have no card higher than 9, so you play a 2. A 2 resets the pile: any card can go next.', () => tapCard(idIn(mine(), '2H')));
     await say('CPU plays', 'The CPU plays a 3 on the 2.', cpuMove);
