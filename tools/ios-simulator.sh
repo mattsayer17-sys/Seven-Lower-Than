@@ -1,0 +1,64 @@
+#!/bin/bash
+# Run from the repo root after cap sync. No user simulator is reset or removed.
+set -euo pipefail
+out="$PWD/build/iphone-check"
+mkdir -p "$out"
+id=""
+cleanup() {
+  if [[ -n "$id" ]]; then
+    xcrun simctl shutdown "$id" >/dev/null 2>&1 || true
+    xcrun simctl delete "$id" || true
+  fi
+}
+trap cleanup EXIT
+# Select an available large iPhone on the newest installed iOS runtime.
+read -r type runtime < <(xcrun simctl list -j | python3 -c '
+import sys,json
+d=json.load(sys.stdin)
+versions=sorted((r for r in d["runtimes"] if ".iOS-" in r["identifier"] and r["isAvailable"]),key=lambda r:tuple(map(int,r["version"].split("."))),reverse=True)
+for runtime in versions:
+    models=[m for m in runtime.get("supportedDeviceTypes",[]) if m["name"].startswith("iPhone")]
+    if models:
+        pick=max(models,key=lambda m: ("Pro Max" in m["name"],m["name"]))
+        print(pick["identifier"],runtime["identifier"])
+        break
+else:
+    for r in versions:
+        for device in d["devices"].get(r["identifier"],[]):
+            if device["name"].startswith("iPhone") and device["isAvailable"]:
+                print(device["deviceTypeIdentifier"],r["identifier"])
+                sys.exit()
+    sys.exit("No available iOS simulator runtime")
+')
+echo "$type $runtime $(git rev-parse HEAD)" | tee "$out/build.txt"
+id=$(xcrun simctl create ShipheadQA "$type" "$runtime")
+xcrun simctl boot "$id"
+xcrun simctl bootstatus "$id" -b
+derived=$(mktemp -d)
+xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+  -destination "platform=iOS Simulator,id=$id" -derivedDataPath "$derived" \
+  CODE_SIGNING_ALLOWED=NO -quiet build
+app="$derived/Build/Products/Debug-iphonesimulator/App.app"
+cmp dist/index.html "$app/public/index.html"
+xcrun simctl install "$id" "$app"
+bundle=com.playshiphead.app
+data=$(xcrun simctl get_app_container "$id" "$bundle" data)
+file="$data/Documents/layout-check.txt"
+SIMCTL_CHILD_SHIPHEAD_LAYOUT_CHECK="$(cat tools/ios-layout-check.js)" xcrun simctl launch "$id" "$bundle"
+last=""
+for ((i=0;i<150;i++)); do
+  sleep 1
+  [[ -s "$file" ]] || continue
+  result=$(cat "$file")
+  [[ "$result" != "$last" ]] || continue
+  last="$result"
+  echo "$result" | tee -a "$out/build.txt"
+  case "$result" in
+    PASS) exit 0 ;;
+    FAIL*) break ;;
+    home\ *|lesson\ *|setup\ *|swap\ *|play\ *) xcrun simctl io "$id" screenshot "$out/${result%% *}.png" ;;
+  esac
+done
+xcrun simctl io "$id" screenshot "$out/failed.png" || true
+echo "Simulator check failed or timed out" >&2
+exit 1

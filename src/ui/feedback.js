@@ -24,9 +24,11 @@ const platform = () => { const c = cap(); return c && c.isNativePlatform && c.is
 let build = null;
 (function () { try { const A = cap() && cap().Plugins && cap().Plugins.App; if (A && A.getInfo) A.getInfo().then(i => { build = i && (i.version + '(' + i.build + ')'); }).catch(() => {}); } catch (e) { /* web */ } })();
 const today = () => new Date().toISOString().slice(0, 10);
-// tests run from file:// and never send (so verify runs don't fill the real tables); __MS_STATS turns logging on for them
-const off = () => !CFG.url || !CFG.key || window.__MS_NO_STATS === true || (location.protocol === 'file:' && !window.__MS_STATS);
-const dry = () => location.protocol === 'file:';
+// A local HTTP test must be as isolated as one loaded from disk. Capacitor serves the real app on localhost.
+export const offlineReview = () => location.protocol === 'file:' || !!window.__MS_FAST || !!navigator.webdriver ||
+  (platform() === 'web' && (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) || location.hostname.endsWith('.preview.chatgpt.site') || location.hostname.endsWith('--preview.chatgpt.site')));
+const off = () => !CFG.url || !CFG.key || window.__MS_NO_STATS === true || (offlineReview() && !window.__MS_STATS);
+const dry = offlineReview;
 
 function post(table, row) {
   if (off()) return;

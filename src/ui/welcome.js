@@ -74,9 +74,9 @@ export function hideWelcome() {
 // with the card picker beside them. Change a switch and the game that's dealt plays by it. No pop-up, no form.
 const QUICK = [
   { key: 'sevensLower', rank: 'lowerRank', name: 'Lower than', tip: 'After this card, play the same or lower' },
-  { key: 'skipOn', rank: 'skipRank', name: 'Skip a go', tip: 'Next player misses a turn' },
+  { key: 'skipOn', rank: 'skipRank', name: 'Skip a go', tip: 'Skip the next player. With two players, go again.' },
   { key: 'transparentOn', rank: 'transparentRank', name: 'Invisible card', tip: 'Plays on anything, the card under still counts' },
-  { key: 'stinger', rank: 'stinger', name: 'Stinger', tip: 'Only the same card can go on it' },
+  { key: 'stinger', rank: 'stinger', name: 'Stinger', tip: 'Only a match or an enabled invisible card can follow. No 2 or 10.' },
   { key: 'fourBurns', name: 'Four of a kind burns', tip: 'Four the same in a row clears the pile' },
   { key: 'blindFollow', name: 'Face-down follow-up', tip: 'After a face-down card goes on, try another: a match goes on, a miss goes in your hand' }
 ];
@@ -155,8 +155,8 @@ export function showWelcome(opts) {
   // the Daily on the opening card, so it is the first thing people see (Matt, 9 Dec: "cannot see daily deal")
   const dailyRow = dailyTile('wDaily');
   c.innerHTML = '<button class="x" id="wPlay" aria-label="Just play">×</button>' + dailyRow +
-    '<b>Get rid of all your cards</b><span>Play the same or higher. Whoever\'s left holding cards is the Shiphead. <button class="lnk" id="wWatch">Show me (30 s)</button></span>' +
-    '<h4>Your house rules</h4><p class="qfixed">Always on: 2 resets, 10 burns, ace high</p>' +
+    '<b>Get rid of all your cards</b><span>Play the same or higher. Whoever\'s left holding cards is the Shiphead. <button class="lnk" id="wWatch">Try a hand</button></span>' +
+    '<h4>Your house rules</h4><p class="qfixed">2 resets play and leaves the pile. 10 burns it and gives you another turn. Ace is high.</p>' +
     '<div id="qrows">' + quickRows() + '</div>' +
     '<div class="cbtns"><button class="btn sm" id="wRead">How to play</button><button class="btn sm" id="wFriends">Play friends</button><button class="btn sm primary" id="wGo">Play</button></div>' +
     '<p class="qmore">' + (live ? 'Changes start with your next game. ' : '') + '<button class="lnk" id="wOwn">Your own rules, saved sets and share codes</button></p>';
@@ -177,16 +177,17 @@ export function showWelcome(opts) {
   document.addEventListener('keydown', coachKeys);
 }
 
-export function showPrimer() {
+export function showPrimer(back) {
   const specials = Meta.summarise(store.settings).map(t => '<li>' + esc(t) + '</li>').join('');
-  showModal('<h2>How it works</h2><ol class="primer">' +
-    '<li><b>Deal and swap.</b> You get three cards in hand, three face up and three face down. Before play you get one chance to swap hand cards with your face-up cards, then lock in.</li>' +
-    '<li><b>Play.</b> The lowest card starts. Play a card equal to or higher than the one on top of the pile.</li>' +
-    '<li><b>Special cards at this table.</b><ul>' + specials + '</ul></li>' +
-    '<li><b>Stuck?</b> Pick up the pile. While the draw pile lasts, your hand refills to three after you play.</li>' +
-    '<li><b>Running low.</b> When your hand is gone, play your face-up cards. After those, flip face-down cards without looking. If one cannot be played, you pick up the pile.</li>' +
+  showModal('<h2>How to play</h2><ol class="primer">' +
+    '<li><b>Deal and swap.</b> Three face down, three face up, three in your hand. Swap hand and face-up cards before you lock in.</li>' +
+    '<li><b>Play.</b> Lowest non-action card starts. Match or beat the pile. Play matching ranks together.</li>' +
+    '<li><b>Action cards at this table.</b><ul>' + specials + '</ul></li>' +
+    '<li><b>Stuck?</b> Take the pile if you can’t play. After a play, draw back to three while cards remain.</li>' +
+    '<li><b>Empty deck.</b> Finish your hand, then play face up, then blind. Matching face-up cards can join your last hand cards.</li>' +
+    '<li><b>Blind play.</b> Flip one card. If it can’t play, take the pile.' + (store.settings.blindFollow ? ' After your last face-up card or a successful flip, try another. A match plays immediately. Keep a miss in hand.' : '') + '</li>' +
     '<li><b>Winning.</b> Get rid of everything and you are out. The last player holding cards is the Shiphead.</li></ol>' +
-    '<div class="btns"><button class="btn" id="pmWatch">Watch the walkthrough</button><button class="btn primary" id="pmDone">Got it</button></div>');
+    '<div class="btns stick"><button class="btn" id="pmWatch">Guided hand</button><button class="btn primary" id="pmDone">Got it</button></div>');
   $('#pmWatch').onclick = () => { hideModal(); startDemo(); };
-  $('#pmDone').onclick = hideModal;
+  $('#pmDone').onclick = typeof back === 'function' ? back : hideModal;
 }

@@ -4,14 +4,14 @@ const puppeteer = require('puppeteer-core');
 const path = require('path');
 const assert = require('node:assert/strict');
 (async () => {
-  const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-gpu'] });
+  const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-gpu'] });
   const page = await browser.newPage();
   await page.setViewport({ width: 420, height: 900 });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   // this drive was written against the plain rules (no skip, invisible or stinger), so it starts from them
   await page.evaluateOnNewDocument(() => { window.__MS_FAST = true; localStorage.clear(); localStorage.setItem('ms.settings', JSON.stringify({ transparentOn: false, skipOn: false, custom: [] })); });
-  await page.goto('file://' + path.resolve(process.argv[2]));
+  await page.goto(process.env.AUDIT_URL || 'file://' + path.resolve(process.argv[2]));
   const ev = (fn, ...a) => page.evaluate(fn, ...a);
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const until = async (fn, label, ...a) => { for (let i = 0; i < 300; i++) { if (await ev(fn, ...a)) return; await wait(20); } throw new Error('timeout: ' + label); };
@@ -34,13 +34,18 @@ const assert = require('node:assert/strict');
   await pick('#tblChange', 'flag:skipOn');
   assert.equal(await ev(() => !document.querySelector('#tblRankBox').classList.contains('hidden')), true);
   await pick('#tblRank', '9');
-  await ev(() => document.querySelector('#tblPropose').click());
-  assert.match(await text('#tblVote'), /Player 1 proposes/);
-  assert.equal(await ev(() => document.querySelector('#tblPropose').disabled), true);
+  // Read the pending state in the same browser task, before the fast guests vote.
+  const pending = await ev(() => {
+    const button = document.querySelector('#tblPropose');
+    button.click();
+    return { vote: document.querySelector('#tblVote').textContent, disabled: button.disabled };
+  });
+  assert.match(pending.vote, /Player 1 proposes/);
+  assert.equal(pending.disabled, true);
   ok('proposal opens a vote and locks the propose button');
   await until(() => /Passed/.test(document.querySelector('#tblLast').textContent), 'vote passes');
   assert.equal(await text('#tblLast'), 'Passed: Turn on Skip a go (9s)');
-  assert.match(await text('#tblRules'), /9: Next player misses/);
+  assert.match(await text('#tblRules'), /9: Skips the next player/);
   assert.equal(await ev(() => document.querySelector('#tblPropose').disabled), false);
   ok('majority passes it and the rule list updates');
 

@@ -19,6 +19,7 @@ import { finalFlip, isFinalFlip } from './reveal.js';
 // ---------- new game: blank felt, then the deck, then the deal ----------
 function newGame(o) {
   o = o && o.type ? {} : o || {};
+  hideTableRules();
   store.gen++;
   if (pend) {
     clearTimeout(pend.t);
@@ -68,6 +69,7 @@ function newGame(o) {
     }, (_, i) => n === 2 ? 'CPU' : 'CPU ' + (i + 1)))
   });
   store.game.meta = {
+    lobby: !!o.lobby,
     tour: !!o.tour,
     daily: o.daily || null,
     // only the first go at today's deal counts; any replay is practice (8 Dec, agreed 6 Dec)
@@ -76,7 +78,7 @@ function newGame(o) {
     keys: lv.map(k => 'cpu-' + k),
     online: !!o.remote
   };
-  trackStart(store.game, prevGame); // anonymous play counts (8 Dec): a new deal, and a quit if the last game was unfinished
+  if (!o.lobby) trackStart(store.game, prevGame?.meta?.lobby ? null : prevGame); // anonymous play counts (8 Dec): a new deal, and a quit if the last game was unfinished
   if (o.daily) { markDailyTry(o.daily); hideWelcome(); } // the daily has fixed rules: its card says so, as every game's does (Matt, 12 Dec)
   chatSync();
   if (!o.remote) applySkill();
@@ -121,6 +123,12 @@ function newGame(o) {
   hideModal();
   setMsg('');
   render();
+  // The home screen needs a table backdrop, without a phantom match, deal sounds or timers.
+  if (o.lobby) {
+    Object.assign(store.ui, {intro: null, busy: false, hideui: false});
+    render();
+    return;
+  }
   void cardsEl.offsetWidth;
   const ids = Object.keys(store.els);
   later(() => {
@@ -134,7 +142,7 @@ function newGame(o) {
     });
     store.ui.intro = 'deck';
     render();
-  }, 1100);
+  }, o.tour ? 1100 : 180);
   later(() => {
     // 2. deal, one card at a time round the table
     const stag = n > 2 ? 62 : 90;
@@ -168,7 +176,7 @@ function newGame(o) {
       store.ui.busy = false;
       if (store.tour) {
         const g = store.game;
-        g.phase = 'play';
+        g.phase = 'swap';
         g.turn = 0;
         Shed.sortHand(g.rules, g.players[0].hand);
         store.tour.ready = true;
@@ -177,10 +185,10 @@ function newGame(o) {
       }
       showTableRules();
       if (store.remote) return store.remote.afterDeal();
-      hint('Swap a hand card with a face-up one, then lock in');
+      hint('Swaps end when you lock in');
       render();
     }, store.game.dealOrder.length * stag + 1100);
-  }, 2100);
+  }, o.tour ? 2100 : 680);
 }
 
 // ---------- layout ----------

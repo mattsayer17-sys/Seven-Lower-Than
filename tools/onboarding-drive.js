@@ -5,7 +5,7 @@ const path = require('path');
 const assert = require('node:assert/strict');
 let steps0 = [];
 (async () => {
-  const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-gpu'] });
+  const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-gpu'] });
   const page = await browser.newPage();
   await page.setViewport({ width: 390, height: 760 });
   const errors = [];
@@ -35,26 +35,20 @@ let steps0 = [];
   await until(() => !!document.querySelector('#hLearn'), 'home on first launch', 400);
   assert.equal(await modalOpen(), true, 'home is the first screen');
   assert.equal(await ev(() => !!document.querySelector('#coach')), false, 'no card over the table');
-  assert.match(await text('#hLearn'), /New to Shiphead\?/);
+  assert.match(await text('#hLearn'), /Learn by playing/);
   assert.match(await text('#hDaily'), /Daily Deal/); assert.match(await text('#hPlay'), /Play a game/);
   const order = await ev(() => [...document.querySelectorAll('#modal .homeBtns button')].map(b => b.id));
   assert.deepEqual(order, ['hLearn', 'hDaily', 'hPlay'], 'learn is the first choice');
-  ok('first launch: home first, with New to Shiphead? (30 s) as the first choice, then Daily Deal and Play a game');
+  ok('first launch: home first, with Learn by playing as the first choice, then Daily Deal and Play a game');
 
-  // 2. the lesson plays itself through: the rule card closes, each glowing card is tapped and played, then home opens
+  // 2. Skip returns home without completing the guided hand.
   await click('#hLearn');
-  await until(() => !!document.querySelector('#cap'), 'lesson starts', 400);
-  await ev(() => {
-    window.__drive = setInterval(() => {
-      const x = document.querySelector('#trX'); if (x) x.click();
-      const g = document.querySelector('#cards .card.glow'); if (g && !g.classList.contains('sel')) g.click();
-      const p = document.querySelector('#bPlay'); if (p && !p.classList.contains('hidden')) p.click();
-    }, 120);
-  });
+  await until(() => !!document.querySelector('.card.glow'), 'lesson starts', 400);
+  await click('#capSkip');
   await until(() => !!document.querySelector('#hDaily') && document.querySelector('#cap').classList.contains('hidden') && !document.querySelector('#modal').classList.contains('hidden'), 'home after the lesson', 1500);
-  await ev(() => clearInterval(window.__drive));
+
   assert.match(await text('#hDaily'), /Daily Deal/); assert.match(await text('#hPlay'), /Play a game/);
-  ok('New to Shiphead? plays its rule card and three example hands, then opens the home choices');
+  ok('Skip lesson returns to the home choices');
 
   // 3. after a reload the first-launch step is not repeated: the saved flag stays set, and home is not re-offered as a first screen
   await wait(1500);

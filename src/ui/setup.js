@@ -16,19 +16,19 @@ import { hideModal, showModal } from './sheets.js';
 import { applyMotion } from './fx.js';
 
 // What a card can do, in plain words. Every choice maps to one engine effect, so a rule can never be something the game can't play.
-const ACTIONS = [['stinger', 'Stinger: only the same card can follow'], ['pickup', 'Next player picks up the pile'], ['skip', 'Next player misses a go'], ['lower', 'Next player must play lower'], ['reverse', 'Reverse the direction'], ['again', 'Play again'], ['burn', 'Burn the pile'], ['reset', 'Reset: plays on anything'], ['transparent', 'Invisible: the card underneath counts'], ['redNext', 'Next card must be red'], ['blackNext', 'Next card must be black'], ['none', 'No special power']];
+const ACTIONS = [['stinger', 'Stinger: match or play an invisible card'], ['pickup', 'Next player picks up the pile'], ['skip', 'Next player misses a go'], ['lower', 'Next player must match or play lower'], ['reverse', 'Reverse the direction'], ['again', 'Play again'], ['burn', 'Burn the pile'], ['reset', 'Reset: leave the pile, any card next'], ['transparent', 'Invisible: the card underneath counts'], ['redNext', 'Next card must be red'], ['blackNext', 'Next card must be black'], ['none', 'No special power']];
 const MAX_SAVED = 12;
 let lastTab = 'game';
 const TABS = [['game', 'Game'], ['rules', 'Rules'], ['look', 'Look and feel']];
 
-function showSetup(tab) {
+function showSetup(tab, back) {
   if (typeof tab === 'string' && TABS.some(t => t[0] === tab)) lastTab = tab;
-  const inGame = store.game && store.game.phase !== 'over';
+  const inGame = !back && store.game && store.game.phase !== 'over';
   const seg = [2, 3, 4, 5].map(n => '<button data-n="' + n + '" class="' + (store.settings.players === n ? 'on' : '') + '">' + n + '</button>').join('');
   const sw = Object.keys(FELTS).map(k => '<button data-f="' + k + '" class="' + (store.settings.felt === k ? 'on' : '') + '" style="background:radial-gradient(circle at 35% 30%,' + FELTS[k][0] + ',' + FELTS[k][2] + ')" aria-label="' + k + '"></button>').join('');
-  showModal('<h2>New game</h2><p id="modeBlurb"></p>' + '<div class="tabs" role="tablist" aria-label="Setup sections">' + TABS.map(([k, n]) => '<button type="button" role="tab" class="tab" id="tab' + k[0].toUpperCase() + k.slice(1) + '" data-tab="' + k + '" aria-controls="p' + k[0].toUpperCase() + k.slice(1) + '">' + n + '</button>').join('') + '</div>' + '<div role="tabpanel" id="pGame" aria-labelledby="tabGame">' + '<h3>Play against</h3><div class="seg" id="mode" role="radiogroup" aria-label="Play against"><button data-m="cpu" role="radio">The computer</button><button data-m="online" role="radio">Friends online</button></div>' + '<h3 id="segHead">How many players</h3><div class="seg" id="seg">' + seg + '</div><div id="lv"></div>' + '<h3>More</h3>' + topPanel() + '</div><div role="tabpanel" id="pLook" aria-labelledby="tabLook"><h3>Card back</h3><div class="sw" id="swb">' + Object.keys(BACKS).map(k => '<button data-b="' + k + '" class="' + (store.settings.back === k ? 'on' : '') + '" style="background:' + BACKS[k][0] + ';border-radius:6px;width:30px;height:42px" aria-label="' + k + '"></button>').join('') + '</div>' + '<h3>Felt</h3><div class="sw" id="sw">' + sw + '</div>' + '<h3>Comfort</h3>' + '<label class="row"><span>Move hints<small>What you can play each turn. Also under the i at the top</small></span><input type="checkbox" id="rTips"' + (store.settings.tips ? ' checked' : '') + '></label>' + '<label class="row"><span>Card reminders<small>The first time a special card lands, say what it does. Off hides them</small></span><input type="checkbox" id="rHints"' + (store.settings.ruleHints !== false ? ' checked' : '') + '></label>' + '<label class="row"><span>One tap to play<small>Off: tap a card, then tap it again (or Play)</small></span><input type="checkbox" id="rInst"' + (store.settings.oneTap ? ' checked' : '') + '></label>' + '<label class="row"><span>Colour-blind suits<small>Diamonds blue, clubs green</small></span><input type="checkbox" id="rCb"' + (store.settings.cb ? ' checked' : '') + '></label>' + '<label class="row"><span>Sound<small>Card sounds and effects</small></span><input type="checkbox" id="rSnd"' + (store.settings.sound ? ' checked' : '') + '></label>' + '<label class="row"><span>Sideways table<small>Turn the table to landscape, for holding the phone sideways</small></span><input type="checkbox" id="rLand"' + (store.settings.landscape ? ' checked' : '') + '></label>' + '<label class="row"><span>Haptics<small>Taps and thumps you can feel</small></span><input type="checkbox" id="rHap"' + (store.settings.haptic !== false ? ' checked' : '') + '></label>' + '<label class="row"><span>Faster game<small>Quicker deals and computer turns</small></span><input type="checkbox" id="rFast"' + (store.settings.fast ? ' checked' : '') + '></label>' + '<div class="row"><span>Card effects<small>Fire, flames and flickers on special cards</small></span><span class="ctl"><select id="rMotion" aria-label="Card effects">' + [['normal', 'Full'], ['fast', 'Short'], ['off', 'Off']].map(([v, t]) => '<option value="' + v + '"' + (store.settings.motion === v ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></span></div>' + '</div><div role="tabpanel" id="pRules" aria-labelledby="tabRules">' + '<h3>House rules</h3>' + '<div class="row"><span>Preset<small id="presetBlurb"></small></span><span class="ctl"><select id="rPreset" aria-label="Rule preset"></select></span></div>' + '<div class="row"><span>Share these rules<small>A code a friend can paste in</small></span><span class="ctl"><button class="btn sm" id="codeCopy">Copy code</button></span></div>' + '<div class="inp"><input id="codeIn" placeholder="Paste a rules code" aria-label="Rules code" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn" id="codeUse">Use</button></div>' + '<div class="note" id="codeNote"></div>' + '<div class="row"><span><span id="saveLbl">Save these rules</span><small id="saveSub">Keep this mix and pick it from Preset next time</small></span><span class="ctl"><button class="btn sm" id="saveBtn">Save</button><button class="btn sm hidden" id="savedDel">Delete</button></span></div>' + '<div class="inp hidden" id="saveBox"><input id="saveName" maxlength="24" placeholder="Name it, e.g. Friday night" aria-label="Name for these rules" autocomplete="off"><button class="btn" id="saveGo">Save</button></div><div class="note" id="saveNote" role="status"></div>' + '<div class="row"><span>Lower than<small>After this card, the next player must play the same or lower</small></span><span class="ctl"><select id="rSevRank" aria-label="Lower than card"></select><input type="checkbox" id="rSev" aria-label="Lower than on"' + (store.settings.sevensLower !== false ? ' checked' : '') + '></span></div>' + '<div class="row"><span>Stinger<small>Plays on anything. Only the same card can go on it, or an invisible card. Burned when the pile is picked up</small></span><span class="ctl"><select id="rStRank" aria-label="Stinger card"></select><input type="checkbox" id="rSt" aria-label="Stinger on"></span></div>' + '<div class="row"><span>Invisible card<small>Plays on anything. The card underneath still counts</small></span><span class="ctl"><select id="rTrRank" aria-label="Invisible card"></select><input type="checkbox" id="rTr" aria-label="Invisible card on"' + (store.settings.transparentOn ? ' checked' : '') + '></span></div>' + '<div class="row"><span>Skip a go<small>Next player misses a turn. Two together skip two players. With 2 players you go again</small></span><span class="ctl"><select id="rSkRank" aria-label="Skip card"></select><input type="checkbox" id="rSk" aria-label="Skip a go on"' + (store.settings.skipOn ? ' checked' : '') + '></span></div>' + '<label class="row"><span>Four of a kind burns<small>Four matching cards in a row clear the pile</small></span><input type="checkbox" id="rFour"' + (store.settings.fourBurns ? ' checked' : '') + '></label>' + '<label class="row"><span>Face-down follow-up<small>After a face-down card goes on, tap another to try it. A match goes on, a miss goes in your hand. Anyone can race: a legal face-down tap by another player stops the try</small></span><input type="checkbox" id="rBf"' + (store.settings.blindFollow ? ' checked' : '') + '></label>' + '<div id="customRows"></div>' + '<h3>Add a card rule</h3><div class="builder">' + '<label class="bl"><span>When this card is played</span><select id="mRank"></select></label>' + '<label class="bl"><span>It does this</span><select id="mEff">' + ACTIONS.map(([v, t]) => '<option value="' + v + '">' + t + '</option>').join('') + '</select></label>' + '<p class="bdesc" id="mDesc"></p><button class="btn primary wide" id="mAdd">Add rule</button><div class="note" id="aiNote" role="status"></div></div>' + '</div>' + '<p class="ex hidden" id="ruleNote">Rule changes start with a new game. Press Start to play with them.</p>' + '<div class="btns stick">' + (inGame ? '<button class="btn" id="rClose">Keep playing</button>' : '') + '<button class="btn primary" id="rNew">Start</button></div>');
+  showModal('<h2>New game</h2><p id="modeBlurb"></p>' + '<div class="tabs" role="tablist" aria-label="Setup sections">' + TABS.map(([k, n]) => '<button type="button" role="tab" class="tab" id="tab' + k[0].toUpperCase() + k.slice(1) + '" data-tab="' + k + '" aria-controls="p' + k[0].toUpperCase() + k.slice(1) + '">' + n + '</button>').join('') + '</div>' + '<div role="tabpanel" id="pGame" aria-labelledby="tabGame">' + '<h3>Play against</h3><div class="seg" id="mode" role="radiogroup" aria-label="Play against"><button data-m="cpu" role="radio">The computer</button><button data-m="online" role="radio">Friends online</button></div>' + '<h3 id="segHead">How many players</h3><div class="seg" id="seg">' + seg + '</div><div id="lv"></div>' + '<button id="pickRules"><span>House rules</span><b></b></button><h3>More</h3>' + topPanel() + '</div><div role="tabpanel" id="pLook" aria-labelledby="tabLook"><h3>Card back</h3><div class="sw" id="swb">' + Object.keys(BACKS).map(k => '<button data-b="' + k + '" class="' + (store.settings.back === k ? 'on' : '') + '" style="background:' + BACKS[k][0] + ';border-radius:6px;width:30px;height:42px" aria-label="' + k + '"></button>').join('') + '</div>' + '<h3>Felt</h3><div class="sw" id="sw">' + sw + '</div>' + '<h3>Comfort</h3>' + '<label class="row"><span>Move hints<small>What you can play each turn. Also under the i at the top</small></span><input type="checkbox" id="rTips"' + (store.settings.tips ? ' checked' : '') + '></label>' + '<label class="row"><span>Card reminders<small>Explain each action card the first time it lands</small></span><input type="checkbox" id="rHints"' + (store.settings.ruleHints !== false ? ' checked' : '') + '></label>' + '<label class="row"><span>One tap to play<small>Off: tap a card, then tap it again (or Play)</small></span><input type="checkbox" id="rInst"' + (store.settings.oneTap ? ' checked' : '') + '></label>' + '<label class="row"><span>Colour-blind suits<small>Diamonds blue, clubs green</small></span><input type="checkbox" id="rCb"' + (store.settings.cb ? ' checked' : '') + '></label>' + '<label class="row"><span>Sound<small>Card sounds and effects</small></span><input type="checkbox" id="rSnd"' + (store.settings.sound ? ' checked' : '') + '></label>' + '<label class="row"><span>Sideways table<small>Turn the table to landscape, for holding the phone sideways</small></span><input type="checkbox" id="rLand"' + (store.settings.landscape ? ' checked' : '') + '></label>' + '<label class="row"><span>Haptics<small>Taps and thumps you can feel</small></span><input type="checkbox" id="rHap"' + (store.settings.haptic !== false ? ' checked' : '') + '></label>' + '<label class="row"><span>Faster game<small>Quicker deals and computer turns</small></span><input type="checkbox" id="rFast"' + (store.settings.fast ? ' checked' : '') + '></label>' + '<div class="row"><span>Card effects<small>Fire, flames and flickers on action cards</small></span><span class="ctl"><select id="rMotion" aria-label="Card effects">' + [['normal', 'Full'], ['fast', 'Short'], ['off', 'Off']].map(([v, t]) => '<option value="' + v + '"' + (store.settings.motion === v ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></span></div>' + '</div><div role="tabpanel" id="pRules" aria-labelledby="tabRules">' + '<h3>House rules</h3>' + '<div class="row"><span>Preset<small id="presetBlurb"></small></span><span class="ctl"><select id="rPreset" aria-label="Rule preset"></select></span></div>' + '<div class="row"><span>Share these rules<small>A code a friend can paste in</small></span><span class="ctl"><button class="btn sm" id="codeCopy">Copy code</button></span></div>' + '<div class="inp"><input id="codeIn" placeholder="Paste a rules code" aria-label="Rules code" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn" id="codeUse">Use</button></div>' + '<div class="note" id="codeNote"></div>' + '<div class="row"><span><span id="saveLbl">Save these rules</span><small id="saveSub">Keep this mix and pick it from Preset next time</small></span><span class="ctl"><button class="btn sm" id="saveBtn">Save</button><button class="btn sm hidden" id="savedDel">Delete</button></span></div>' + '<div class="inp hidden" id="saveBox"><input id="saveName" maxlength="24" placeholder="Name it, e.g. Friday night" aria-label="Name for these rules" autocomplete="off"><button class="btn" id="saveGo">Save</button></div><div class="note" id="saveNote" role="status"></div>' + '<div class="row"><span>Lower than<small>After this card, the next player must play the same or lower</small></span><span class="ctl"><select id="rSevRank" aria-label="Lower than card"></select><input type="checkbox" id="rSev" aria-label="Lower than on"' + (store.settings.sevensLower !== false ? ' checked' : '') + '></span></div>' + '<div class="row"><span>Stinger<small>Plays on anything. Only a match or an enabled invisible card can follow. No 2 or 10. Burned when the pile is picked up</small></span><span class="ctl"><select id="rStRank" aria-label="Stinger card"></select><input type="checkbox" id="rSt" aria-label="Stinger on"></span></div>' + '<div class="row"><span>Invisible card<small>Plays on anything. The card underneath still counts</small></span><span class="ctl"><select id="rTrRank" aria-label="Invisible card"></select><input type="checkbox" id="rTr" aria-label="Invisible card on"' + (store.settings.transparentOn ? ' checked' : '') + '></span></div>' + '<div class="row"><span>Skip a go<small>Next player misses a turn. Two together skip two players. With 2 players you go again</small></span><span class="ctl"><select id="rSkRank" aria-label="Skip card"></select><input type="checkbox" id="rSk" aria-label="Skip a go on"' + (store.settings.skipOn ? ' checked' : '') + '></span></div>' + '<label class="row"><span>Four of a kind burns<small>Four matching cards in a row clear the pile</small></span><input type="checkbox" id="rFour"' + (store.settings.fourBurns ? ' checked' : '') + '></label>' + '<label class="row"><span>Face-down follow-up<small>After a face-down card goes on, tap another to try it. A match goes on, a miss goes in your hand. Anyone can race: a legal face-down tap by another player stops the try</small></span><input type="checkbox" id="rBf"' + (store.settings.blindFollow ? ' checked' : '') + '></label>' + '<div id="customRows"></div>' + '<h3>Add a card rule</h3><div class="builder">' + '<label class="bl"><span>When this card is played</span><select id="mRank"></select></label>' + '<label class="bl"><span>It does this</span><select id="mEff">' + ACTIONS.map(([v, t]) => '<option value="' + v + '">' + t + '</option>').join('') + '</select></label>' + '<p class="bdesc" id="mDesc"></p><button class="btn primary wide" id="mAdd">Add rule</button><div class="note" id="aiNote" role="status"></div></div>' + '</div>' + '<p class="ex hidden" id="ruleNote">Rule changes start with a new game. Press Start to play with them.</p>' + '<div class="btns stick">' + (inGame || back ? '<button class="btn" id="rClose">' + (back ? 'Back' : 'Keep playing') + '</button>' : '') + '<button class="btn primary" id="rNew">Start</button></div>');
   // Daily rules are read-only (Matt, 12 Dec): today's Daily is the standard game for everyone, so its rule controls are locked
-  if (store.game && store.game.meta && store.game.meta.daily) {
+  if (inGame && store.game.meta && store.game.meta.daily) {
     $('#pRules').insertAdjacentHTML('afterbegin', '<p class="note" id="dailyLock">Today\'s Daily uses fixed rules, the same for everyone. To play with house rules, start a new game.</p>');
     $('#pRules').querySelectorAll('input,select,button').forEach(el => { if (!['rNew', 'rClose', 'codeCopy'].includes(el.id)) el.disabled = true; });
   }
@@ -54,6 +54,7 @@ function showSetup(tab) {
       else if (d) { e.preventDefault(); showTab(all[(i + d + all.length) % all.length].dataset.tab, true); }
     };
   });
+  $('#pickRules').onclick = () => showTab('rules', true);
   showTab(lastTab);
   document.querySelectorAll('#seg button').forEach(b => b.onclick = () => {
     store.settings.players = +b.dataset.n;
@@ -113,21 +114,16 @@ function showSetup(tab) {
     applyCB();
     save();
     applySkill();
-    if (store.game && !store.demo && store.game.phase !== 'over' && store.game.meta && !store.game.meta.daily && !store.game.meta.tour) {
-      const nr = Shed.makeRuleset(store.settings);
-      store.game.rules.ranks = nr.ranks;
-      store.game.rules.custom = nr.custom;
-      store.game.rules.fourOfAKindBurns = nr.fourOfAKindBurns;
-      store.game.rules.blindFollow = nr.blindFollow;
-    }
     refreshNote();
     if ($('#rSt')) syncStinger();
     syncPreset();
     if ($('#mRank')) drawBuilder();
   };
   function refreshNote() {
-    if (!inGame || !store.game || !store.game.meta || store.game.meta.daily || store.game.meta.tour) return;
-    const changed = JSON.stringify(Shed.makeRuleset(store.settings).ranks) !== JSON.stringify(store.game.rules.ranks);
+    if (!$('#ruleNote') || !inGame || !store.game || !store.game.meta || store.game.meta.daily || store.game.meta.tour) return;
+    const next = Shed.makeRuleset(store.settings), live = store.game.rules;
+    const changed = JSON.stringify(next.ranks) !== JSON.stringify(live.ranks) ||
+      next.blindFollow !== live.blindFollow || next.fourOfAKindBurns !== live.fourOfAKindBurns;
     $('#ruleNote').classList.toggle('hidden', !changed);
     $('#rClose').textContent = 'Keep playing';
   }
@@ -249,6 +245,7 @@ function showSetup(tab) {
     const hit = Presets.find(cur);
     const si = hit ? -1 : savedList().findIndex(x => same(x.opts, cur));
     sel.value = hit ? hit.id : si >= 0 ? 'saved:' + si : 'mix';
+    $('#pickRules b').textContent = sel.selectedOptions[0]?.textContent || 'Your own mix';
     $('#presetBlurb').textContent = hit ? hit.blurb : si >= 0 ? 'Your saved rules' : 'Your own mix of rules';
     $('#savedDel').classList.toggle('hidden', si < 0);
     $('#saveLbl').textContent = si >= 0 ? 'Saved as ' + savedList()[si].name : 'Save these rules';
@@ -401,9 +398,9 @@ function showSetup(tab) {
     // online tables always have 5 seats and the host starts when everyone is in, so there is no count to pick (6 Dec)
     $('#seg').classList.toggle('hidden', on);
     $('#segHead').classList.toggle('hidden', on);
-    $('#segHead').textContent = 'How many players, and how good the CPUs are';
-    $('#modeBlurb').textContent = on ? 'Make a table with these rules and share the code, or join a friend\'s. Last one holding cards is the Shiphead.' : 'You against 1 to 4 CPUs. Last one holding cards is the Shiphead.';
-    $('#rNew').textContent = on ? 'Next: online table' : 'Start';
+    $('#segHead').textContent = 'Players and difficulty';
+    $('#modeBlurb').textContent = on ? 'Host a table or join with a five-letter code.' : 'Choose your opponents and house rules.';
+    $('#rNew').textContent = on ? 'Continue' : 'Start';
   };
   document.querySelectorAll('#mode button').forEach(b => b.onclick = () => {
     store.settings.mode = b.dataset.m;
@@ -413,21 +410,22 @@ function showSetup(tab) {
   drawMode();
   const dp = $('#dPlay');
   if (dp) dp.onclick = () => {
-    openDaily();
+    openDaily(() => showSetup('game', back));
   };
   const ds = $('#dShare');
   if (ds) ds.onclick = () => shareResult(shareText(dayKey(), prof().daily[dayKey()]), ds);
   $('#tourBtn').onclick = startDemo;
-  $('#primerBtn').onclick = showPrimer;
-  $('#voteBtn').onclick = showTable;
-  if (inGame) $('#rClose').onclick = () => {
+  $('#primerBtn').onclick = () => showPrimer(() => showSetup('game', back));
+  $('#voteBtn').onclick = () => showTable(() => showSetup('game', back));
+  if (back) $('#rClose').onclick = back;
+  else if (inGame) $('#rClose').onclick = () => {
     apply();
     hideModal();
     if (store.game) render();
   };
   $('#rNew').onclick = () => {
     apply();
-    if (store.settings.mode === 'online') return showOnline();
+    if (store.settings.mode === 'online') return showOnline({ back: () => showSetup('game', back) });
     newGame();
   };
   $('#modal').onchange = () => {

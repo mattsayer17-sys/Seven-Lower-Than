@@ -24,9 +24,11 @@ workflows:
         - pattern: 'ios-*'
     scripts:
       - name: Web build
-        script: npm ci && npm run build:min
+        script: npm ci && npm run lint && npm test && npm run build:min
       - name: Copy into the iOS project
         script: npx cap sync ios
+      - name: Check the iPhone app on iOS Simulator
+        script: bash tools/ios-simulator.sh
       - name: Signing profiles
         script: xcode-project use-profiles
       - name: Build number
@@ -34,6 +36,7 @@ workflows:
       - name: Build the app
         script: xcode-project build-ipa --project ios/App/App.xcodeproj --scheme App
     artifacts:
+      - build/iphone-check/*
       - build/ios/ipa/*.ipa
     publishing:
       app_store_connect:

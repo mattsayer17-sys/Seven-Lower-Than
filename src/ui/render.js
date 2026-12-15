@@ -10,7 +10,7 @@ import { dailyBar } from './dailyshow.js';
 function computeLayout() {
   const g = store.game,
     W = table.clientWidth,
-    H = table.clientHeight,
+    H = table.clientHeight - (parseFloat(getComputedStyle(table).paddingBottom) || 0),
     pos = {};
   const me = g.players[0],
     cpus = g.players.slice(1),
@@ -21,6 +21,11 @@ function computeLayout() {
   // a short table (the sideways one on a phone) can't fit a 38pt card and its hand: let the cards shrink (Matt, 13 Dec)
   const floorCw = H < 420 ? 24 : 38;
   store.cw = wide ? Math.max(floorCw, Math.min(W / 5.1, (H - 152) / (hsT + 1.22 * scT + 3.92) / 1.4, 92)) : Math.max(floorCw, Math.min(W / 5.1, m > 1 ? (H - 130) / 5.9 / 1.4 : (H - 140) / 5.15 / 1.4, 92));
+  // Keep the player's cards at full size by compacting the opponent first.
+  const lesson = !!store.tour;
+  const compactDuel = m === 1 && H >= 460 && H < 680;
+  if (compactDuel) store.cw = Math.min(W / 5, (H - 141) / 4.32 / 1.4, 92);
+  if (lesson) store.cw = Math.max(38, Math.min(W / 5, (H - 126) / 4.22 / 1.4, 92));
   store.ch = store.cw * 1.4;
   table.style.setProperty('--cw', store.cw + 'px');
   const L = {
@@ -28,8 +33,8 @@ function computeLayout() {
     H
   };
   const panelW = wide ? W / nTop : W / m,
-    sc = m === 1 ? .8 : wide ? Math.min(scT, (panelW - 16) / (store.cw * 3.16)) : Math.min(.56, (panelW - 16) / (store.cw * 3.16)),
-    hs = m === 1 ? .52 : wide ? sc * hsT / scT : sc * .75,
+    sc = lesson || compactDuel ? .5 : m === 1 ? .8 : wide ? Math.min(scT, (panelW - 16) / (store.cw * 3.16)) : Math.min(.56, (panelW - 16) / (store.cw * 3.16)),
+    hs = lesson || compactDuel ? .29 : m === 1 ? .52 : wide ? sc * hsT / scT : sc * .75,
     t0 = m === 1 ? 6 : 24;
   L.panels = cpus.map((p, k) => W * (k + .5) / m);
   L.m = m;
@@ -40,7 +45,7 @@ function computeLayout() {
   L.cpuTableCy = cpuTop + store.ch * sc * .5;
   const cpuBot = cpuTop + store.ch * sc * 1.22;
   L.statusY = cpuBot + 4;
-  const cTop = cpuBot + 40;
+  const cTop = cpuBot + (lesson ? 30 : 53);
   L.centerCy = cTop + store.ch * .5;
   L.btnY = cTop + store.ch + 8;
   const meTop = L.btnY + 44;
@@ -197,12 +202,12 @@ function computeLayout() {
     }
     if (isMe && split && n > 1 && maxSpread / (n - 1) < 44) {
       const perRow = Math.max(2, Math.floor(maxSpread / 44) + 1);
-      const rows = Math.min(3, Math.ceil(n / perRow)), each = Math.ceil(n / rows), lift = Math.max(store.ch * .46, 46);
+      const rows = Math.min(3, Math.ceil(n / perRow)), each = Math.ceil(n / rows), lift = Math.max(store.ch * .46, 50);
       store.ui.handRaise = lift * (rows - 1); // your name plate and the chat button move up with the back rows
       for (let r = 0; r < rows; r++) fan(cards.slice(r * each, (r + 1) * each), cx, cy - lift * (rows - 1 - r), scale, down, isMe, maxW, zBase + r * 100, false);
       return;
     }
-    const step = n > 1 ? Math.min(isMe ? store.cw * .78 : store.cw * .3 * scale, maxSpread / (n - 1)) : 0;
+    const step = n > 1 ? Math.min(isMe ? store.cw * (n <= 3 ? 1.12 : .82) : store.cw * .3 * scale, maxSpread / (n - 1)) : 0;
     // a card picked with matching cards still in hand: the matching ones rise with it and the fan opens round them,
     // so in a big hand you can see and tap every card of that rank
     const selRank = isMe && store.ui.sel.length ? (findCard(store.ui.sel[0]) || {}).rank : null;
@@ -228,8 +233,8 @@ function computeLayout() {
       const twin = !sel && inGroup(c);
       pos[c.id] = {
         cx: x,
-        cy: cy + Math.min(mm * mm * .9, 16) * (isMe ? 1 : -.3) * (isMe ? 1 : scale) - (sel ? store.ch * .3 : twin ? store.ch * .2 : 0),
-        rot: mm * (n > 6 ? 1.1 : 2.2) * (isMe ? 1 : -1),
+        cy: cy + (isMe && store.ui.handRaise ? 0 : Math.min(mm * mm * .9, 16)) * (isMe ? 1 : -.3) * (isMe ? 1 : scale) - (sel ? store.ch * .3 : twin ? store.ch * .2 : 0),
+        rot: isMe && store.ui.handRaise ? 0 : mm * (n > 6 ? 1.1 : 2.2) * (isMe ? 1 : -1),
         s: scale,
         z: zBase + i + (sel || twin ? 500 : 0),
         down: down
@@ -258,7 +263,8 @@ function computeLayout() {
 function humanLegal(c) {
   const g = store.game;
   if (g.phase !== 'play' || g.turn !== 0 || store.ui.busy) return false;
-  return Shed.canPlayCard(g.rules, c, g.pile);
+  if (Shed.zone(g, g.players[0]) === 'down') return g.players[0].down.includes(c);
+  return (!g.openingRank || g.openingRank === c.rank) && Shed.playPool(g, g.players[0]).includes(c) && Shed.canPlayCard(g.rules, c, g.pile);
 }
 
 function render() {
@@ -280,6 +286,15 @@ function render() {
   table.classList.toggle('wide', L.m >= 3);
   table.classList.toggle('flipping', !!store.ui.big);
   if (store.ui.big && !$('#dim')) $('#cards').insertAdjacentHTML('afterbegin', '<div id="dim"></div>');
+  const exchange = store.tour && store.tour.exchange;
+  const cue = $('#swapCue');
+  cue.hidden = !exchange;
+  if (exchange) {
+    const a = pos[exchange.id], b = pos[exchange.dest];
+    cue.style.left = (a.cx + b.cx) / 2 + 'px';
+    cue.style.top = (a.cy + b.cy) / 2 + 'px';
+    cue.style.setProperty('--angle', Math.atan2(b.cx - a.cx, a.cy - b.cy) + 'rad');
+  }
   const tapIds = new Set(), dimIds = new Set();
   Object.keys(store.els).forEach(id => {
     const el = store.els[id],
@@ -319,6 +334,12 @@ function render() {
     el.classList.toggle('sel', store.ui.sel.includes(+id) || store.ui.swapSel === +id);
     el.classList.toggle('twin', !!(c && myTurn && store.ui.sel.length && !store.ui.sel.includes(+id) && (me.hand.includes(c) || me.up.includes(c)) && c.rank === (findCard(store.ui.sel[0]) || {}).rank));
     el.classList.toggle('pulse', canTapSwap && store.ui.swapSel != null && c && me.up.includes(c));
+    const swaps = me.up.includes(c) && (store.tour ? store.tour.swaps :
+      g.phase === 'swap' && (store.ui.locked ? 'locked' : canTapSwap && store.ui.swapSel != null && 'open'));
+    el.classList.toggle('swap-target', !!exchange && exchange.dest === +id);
+    el.classList.toggle('swap-open', swaps === 'open');
+    el.classList.toggle('swap-locked', swaps === 'locked');
+    if (swaps === 'locked') el.style.setProperty('--seal-delay', me.up.indexOf(c) * 110 + 'ms');
     el.classList.toggle('glow', !!(store.tour && store.tour.glow === +id));
   });
   // labels
@@ -389,6 +410,7 @@ function render() {
     ms = $('#msg');
   st.style.top = L.statusY + 'px';
   ms.style.top = L.statusY + 20 + 'px';
+  table.style.setProperty('--rules-room', Math.max(90, L.btnY - 16) + 'px');
   $('#actions').style.top = L.btnY + 'px';
   $('#flash').style.top = L.centerCy - 30 + 'px';
   const lk = $('#lock'),
@@ -398,21 +420,22 @@ function render() {
   lk.style.top = L.centerCy - store.ch * .5 - 10 + 'px';
   lk.classList.toggle('on', isSt && !store.ui.hold);
   if (isSt) {
-    // what may follow: the same card, plus the invisible card when that rule is on
-    const inv = Shed.RANK_LIST.find(r => r !== topc.rank && Shed.effect(g.rules, { rank: r }) === 'transparent');
-    $('#lockT').textContent = topc.rank + (inv ? ' or ' + inv : '') + ' only';
+    // The builder can assign invisibility to more than one rank.
+    const allowed = Shed.RANK_LIST.filter(rank => Shed.canPlayCard(g.rules, {rank}, g.pile));
+    const others = allowed.filter(rank => rank !== topc.rank);
+    $('#lockT').textContent = others.length > 2 ? topc.rank + ' or invisible' : [topc.rank, ...others].join(' or ') + ' only';
   }
   if (g.turn !== store.ui.turnOf || g.phase !== 'play') { store.ui.turnOf = g.phase === 'play' ? g.turn : null; store.ui.turnSince = Date.now(); }
   const stT = statusText();
   if (st.textContent !== stT) st.textContent = stT;
-  $('#bReady').classList.toggle('hidden', !(g.phase === 'swap' && !store.ui.busy && !store.ui.intro));
+  $('#bReady').classList.toggle('hidden', !(g.phase === 'swap' && !store.ui.busy && !store.ui.intro && (!store.tour || store.tour.lock)));
   $('#bPlay').classList.toggle('hidden', !(myTurn && store.ui.sel.length));
   $('#ring').classList.toggle('target', !!(myTurn && store.ui.sel.length));
   // a lifted group: Play sends exactly the lifted cards (keep any back by tapping them)
   if (store.ui.sel.length) {
     const c = findCard(store.ui.sel[0]), n = store.ui.sel.length;
     // how many of this rank stay in hand, so the button says what happens to them (Matt, 11 Dec)
-    const g0 = store.game, all = g0.players[0].hand.concat(g0.players[0].up);
+    const g0 = store.game, all = Shed.playPool(g0, g0.players[0]);
     const held = all.filter(o => o.rank === c.rank && !store.ui.sel.includes(o.id)).length;
     $('#bPlay').textContent = (n > 1 ? 'Play ' + n + ' ' + c.rank + 's' : 'Play ' + c.rank) + (n > 1 && held ? ', keep ' + held : '') // 14 Dec: 'keep' only when a group is played and some stay back;
     $('#bPlay').classList.toggle('primary', true);
@@ -431,17 +454,24 @@ function render() {
 
 function statusText() {
   const g = store.game;
+  if (store.tour && store.tour.ending) return '';
+  if (store.tour && g.phase === 'swap') {
+    if (store.tour.swaps === 'locked') return 'Face-up cards locked';
+    const pair = store.tour.exchange;
+    if (pair) return 'Swap ' + findCard(pair.id).rank + ' with ' + findCard(pair.dest).rank;
+    return store.tour.lock ? 'Ready to lock in' : 'Setup • Swaps open';
+  }
   if (store.ui.intro || store.ui.hideui) return '';
   if (!store.settings.tips && g.phase !== 'over' && !(g.phase === 'play' && g.players[0].out)) return g.phase === 'play' ? (g.turn !== 0 ? g.players[g.turn].name + '…' : 'Your turn') : '';
-  if (g.phase === 'swap') return store.ui.busy ? '' : 'Tap a card in your hand, then a face-up card to swap. Swap as often as you like, then press Lock in';
+  if (g.phase === 'swap') return store.ui.busy ? '' : store.ui.swapSel != null ? 'Choose a face-up card to swap' : 'Choose a hand card or lock in';
   if (g.phase === 'over') return '';
-  if (g.players[0].out) return 'You are out (' + ordinal(g.finished.indexOf(0) + 1) + '). Watching the rest';
+  if (g.players[0].out) return 'You finished ' + ordinal(g.finished.indexOf(0) + 1) + '. Watching play';
   if (g.turn !== 0) {
     // online, say how long it has been, so a long wait reads as "they've put the phone down", not as a broken game
     const n = g.players[g.turn].name;
     if (g.online && store.ui.turnSince) {
       const s = Math.floor((Date.now() - store.ui.turnSince) / 1000);
-      if (s >= 60) return n + ' hasn\'t played for ' + Math.floor(s / 60) + ' min. They may have left the app';
+      if (s >= 60) return 'Waiting for ' + n + ' · ' + Math.floor(s / 60) + ' min';
       if (s >= 15) return n + ' is thinking… ' + s + ' s';
     }
     return n + ' is thinking…';
@@ -449,15 +479,16 @@ function statusText() {
   if (store.ui.busy) return '';
   const me = g.players[0],
     z = Shed.zone(g, me);
-  if (g.follow && g.follow.pi === 0) return 'Another ' + g.follow.rank + '? Tap a face-down card to try. A miss goes in your hand';
+  if (g.follow && g.follow.pi === 0) return 'Another ' + g.follow.rank + '? Try a face-down card';
+  if (g.openingRank) return 'Your turn. Open with ' + g.openingRank;
   if (z === 'down') return 'Pick a hidden card';
   const top = Shed.effectiveTop(g.rules, g.pile);
   if (!g.pile.length || !top) return 'Your turn. Play anything';
   const e = Shed.effect(g.rules, top);
   if (e === 'reset') return 'Your turn. Play anything';
   if (e === 'lower') return 'Your turn. Play ' + top.rank + ' or lower';
-  if (e === 'stinger') return 'Your turn. Only a ' + top.rank + (Shed.RANK_LIST.some(k => g.rules.ranks[k].effect === 'transparent') ? ' (or an invisible card)' : '');
-  return top.rank === 'A' ? 'Your turn. Play an A, a 2 or a 10' : 'Your turn. Play ' + top.rank + ' or higher';
+  if (e === 'stinger') return 'Play a ' + top.rank + (Shed.RANK_LIST.some(k => g.rules.ranks[k].effect === 'transparent') ? ' or an invisible card' : ' only');
+  return top.rank === 'A' ? 'Match the Ace or use an action card' : 'Your turn. Play ' + top.rank + ' or higher';
 }
 
 function setMsg(t) {

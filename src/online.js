@@ -31,7 +31,7 @@
       rules: v.rules, players, draw: Array.from({ length: v.drawCount }, () => hiddenCard()), pile: v.pile.slice(),
       burned: Array.from({ length: v.burnedCount }, () => hiddenCard()), phase: v.phase, turn: to(v.turn, me, n), dir: v.dir || 1,
       winner: to(v.winner, me, n), loser: to(v.loser, me, n), finished: (v.finished || []).map(i => to(i, me, n)),
-      log: [], lastEvent: ev, lastBurn: null, turns: 0, stalemate: !!v.stalemate, online: true, seats: rotate(v.seats, me),
+      openingRank: v.openingRank, log: [], lastEvent: ev, lastBurn: null, turns: 0, stalemate: !!v.stalemate, online: true, seats: rotate(v.seats, me),
       follow: v.follow ? Object.assign({}, v.follow, { pi: to(v.follow.pi, me, n) }) : null,
     };
   }

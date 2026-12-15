@@ -246,7 +246,7 @@ function makeRemote(client, code) {
     const game = g();
     if (game.phase === 'swap') {
       store.ui.busy = !!game.players[0].ready;
-      hint(store.ui.busy ? waitingFor() : 'Swap a hand card with a face-up one, then lock in');
+      hint(store.ui.busy ? waitingFor() : 'Swaps end when you lock in');
       render();
     } else advance();
   };
@@ -518,7 +518,8 @@ function showOnline(opts) {
     note(''); try { await fn(); } catch (e) { note(friendly(e)); }
     if (b && b.isConnected) { delete b.dataset.busy; b.classList.remove('busy'); b.innerHTML = was; }
   };
-  $('#olClose').onclick = hideModal;
+  $('#olClose').onclick = opts?.back || hideModal;
+  if (opts?.back) $('#olClose').textContent = 'Back';
   // host picks the rules up front (Matt, 6 Dec): their own, or the standard game. Remembered for next time.
   const ruleOpts = () => (store.settings.hostRules === 'standard' ? JSON.parse(JSON.stringify(Meta.STANDARD)) : Table.optsFromSettings(store.settings));
   const drawRuleSeg = () => {
@@ -545,7 +546,7 @@ function showOnline(opts) {
 // The table's rules as a player new to it needs them: "Standard rules", or "Standard rules, plus:" and only the differences, in gold.
 function rulesBrief(opts) {
   const lines = Meta.houseLines(opts);
-  return lines.length ? '<small>House rules: changes from standard</small>' + lines.map(l => '<div class="hl">' + esc(l) + '</div>').join('') : '<small>House rules</small><div>Standard rules</div>';
+  return lines.length ? '<small>House rules: changes from standard</small>' + lines.map(l => '<div class="hl">' + esc(l) + '</div>').join('') : '<small>Standard rules</small><div>2 resets · 7 lowers · 8 skips · 10 burns</div>';
 }
 
 // Someone tapped an invite link. One screen: whose table, the rules in brief, who I'll be, and one big Sit down.
@@ -618,7 +619,7 @@ function showWaiting(c) {
     if ($('#olBot')) $('#olBot').onclick = act(async () => { $('#olBot').disabled = true; const x = await c.t.call({ op: 'add_bot', code }); if (x.status !== 200) throw new Error(x.body.error || 'Could not add'); });
     const lines = Meta.summarise(lob.rules), changes = Meta.houseLines(lob.rules).length;
     $('#olBrief').innerHTML = rulesBrief(lob.rules);
-    $('#olRules').innerHTML = '<h3>Every special card</h3>' + lines.map(l => '<div class="row"><span>' + esc(l) + '</span></div>').join('');
+    $('#olRules').innerHTML = '<h3>Every action card</h3>' + lines.map(l => '<div class="row"><span>' + esc(l) + '</span></div>').join('');
     $('#olRulesSum').textContent = 'House rules · ' + (changes ? changes + ' change' + (changes > 1 ? 's' : '') + ' from standard' : 'standard');
     // a guest sees the rules open the first time, with one Got it; the host chose them, so theirs stays folded
     cur = lob;

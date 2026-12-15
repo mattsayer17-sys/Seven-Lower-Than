@@ -1,0 +1,51 @@
+// Injected at document start by the debug simulator bridge only.
+window.__MS_NO_STATS = true;
+window.addEventListener('load', async () => {
+  const report = text => window.webkit.messageHandlers.layoutCheck.postMessage(text);
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const wait = async (check, label) => {
+    for (let i = 0; i < 200; i++) {
+      if (check()) return;
+      await sleep(100);
+    }
+    throw Error('Timed out waiting for ' + label);
+  };
+  const visible = selector => document.querySelector(selector)?.offsetWidth;
+  const click = selector => document.querySelector(selector).click();
+  const screen = async (name, selectors) => {
+    await sleep(550);
+    const app = getComputedStyle(document.querySelector('#app'));
+    const top = parseFloat(app.paddingTop), bottom = innerHeight - parseFloat(app.paddingBottom);
+    for (const selector of selectors) {
+      const el = document.querySelector(selector);
+      if (!el?.offsetWidth) throw Error(name + ' missing ' + selector);
+      const r = el.getBoundingClientRect();
+      if (r.top < top - 1 || r.bottom > bottom + 1 || r.left < -1 || r.right > innerWidth + 1)
+        throw Error(name + ' clipped ' + selector + ' ' + JSON.stringify(r));
+    }
+    report(name + ' ' + innerWidth + 'x' + innerHeight + ' safe ' + top + '..' + bottom);
+    await sleep(3000);
+  };
+  try {
+    await wait(() => visible('#hLearn') && !document.querySelector('#boot'), 'home');
+    await screen('home', ['#hLearn','#hPlay','#hHow']);
+    click('#hLearn');
+    await wait(() => visible('#capPause') && document.querySelector('#capT').textContent.includes('Your nine cards'), 'lesson');
+    click('#capPause');
+    await screen('lesson', ['#cap','#capPause','#capSkip']);
+    click('#capSkip');
+    await wait(() => visible('#hPlay'), 'return from lesson');
+    click('#hPlay');
+    await screen('setup', ['#rNew','#rClose','#pickRules']);
+    click('#rNew');
+    await wait(() => visible('#trOk') && visible('#bReady'), 'deal');
+    click('#trOk');
+    const me = window.__ms.game().players[0];
+    if (me.hand.length !== 3 || me.up.length !== 3 || me.down.length !== 3) throw Error('Wrong deal');
+    await screen('swap', ['#bReady', ...me.hand.concat(me.up).map(c=>'#cards [data-id="'+c.id+'"]')]);
+    click('#bReady');
+    await wait(() => window.__ms.game().phase === 'play', 'first turn');
+    await screen('play', ['#bNew','#bRules']);
+    report('PASS');
+  } catch (error) { report('FAIL ' + error.message); }
+}, {once:true});

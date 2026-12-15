@@ -118,7 +118,7 @@ function dailyTile(btnId) {
 }
 
 function topPanel() {
-  return dailyTile('dPlay') + '<div class="row"><span>How to play<small>Watch a short walkthrough or read it</small></span><span class="ctl"><button class="btn sm" id="tourBtn">Watch</button><button class="btn sm" id="primerBtn">Read</button></span></div>' + '<div class="row"><span>Practise a rules vote<small>See how a house-rules vote works before you play friends online</small></span><span class="ctl"><button class="btn sm" id="voteBtn">Try it</button></span></div>';
+  return dailyTile('dPlay') + '<div class="row"><span>How to play<small>Try a guided hand or read the rules</small></span><span class="ctl"><button class="btn sm" id="tourBtn">Play</button><button class="btn sm" id="primerBtn">Read</button></span></div>' + '<div class="row"><span>Practise a rules vote<small>See how a house-rules vote works before you play friends online</small></span><span class="ctl"><button class="btn sm" id="voteBtn">Try it</button></span></div>';
 }
 
 // ---------- effects: motion that explains play ----------

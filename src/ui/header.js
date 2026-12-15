@@ -46,7 +46,7 @@ function showSettings() {
   const st = store.settings;
   showModal('<div class="phead"><h2>Settings</h2><button class="x phx" id="setX" aria-label="Close">×</button></div>' +
     '<button class="setrow" role="switch" aria-checked="' + !!st.sound + '" id="setSound"><span>Sound</span>' + sw(st.sound) + '</button>' +
-    '<button class="setrow" role="switch" aria-checked="' + (st.ruleHints !== false) + '" id="setHints"><span>Show hints<small>Small cues when a special card first lands</small></span>' + sw(st.ruleHints !== false) + '</button>' +
+    '<button class="setrow" role="switch" aria-checked="' + (st.ruleHints !== false) + '" id="setHints"><span>Show hints<small>Small cues when a action card first lands</small></span>' + sw(st.ruleHints !== false) + '</button>' +
     '<button class="setrow" role="switch" aria-checked="' + !!st.landscape + '" id="setLand"><span>Sideways table<small>Turn the table to landscape</small></span>' + sw(st.landscape) + '</button>' +
     '<div class="btns col"><button class="btn" id="setHow">How to play</button><button class="btn" id="setFb">Send feedback</button></div>');
   $('#setX').onclick = hideModal;

@@ -6,13 +6,13 @@ const puppeteer = require('puppeteer-core');
 const path = require('path');
 const assert = require('node:assert/strict');
 (async () => {
-  const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-gpu'] });
+  const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-gpu'] });
   const page = await browser.newPage();
   await page.setViewport({ width: 390, height: 800 });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.evaluateOnNewDocument(() => { localStorage.clear(); });
-  await page.goto('file://' + path.resolve(process.argv[2]));
+  await page.goto((process.env.AUDIT_URL || 'file://' + path.resolve(process.argv[2])));
   const ev = (fn, ...a) => page.evaluate(fn, ...a);
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const until = async (fn, label, n = 600) => { for (let i = 0; i < n; i++) { if (await ev(fn)) return; await wait(25); } throw new Error('timeout: ' + label); };
@@ -36,6 +36,7 @@ const assert = require('node:assert/strict');
     ten.rank = '10'; five.rank = '5'; six.rank = '6';
     me.hand = [ten, five];
     me.up = me.up.filter(c => c !== ten && c !== five && c !== six);
+    g.openingRank = null; // This fixture replaces the opening deal with a mid-game turn.
     g.pile = [six];
     // no twin of the 5 in your table or in the draw pile: a second 5 would make a pair (lifted, not played) under one-tap
     me.up.forEach(c => { if (c.rank === '5') c.rank = '9'; });

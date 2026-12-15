@@ -72,6 +72,15 @@ function decode(code) {
   if (!b || typeof b !== 'object' || !Array.isArray(b.c)) return bad('The code is damaged');
   // rebuild from nothing, one rule at a time, so the same laws apply as in a vote
   let o = clone(BASE), r;
+  // The two pickers reserve different ranks even when switched off. Restore
+  // both choices before validating either so a moved 8 or 4 isn't blocked
+  // by the other picker's default. The code omits inactive choices.
+  if (b.t) o.transparentRank = String(b.t);
+  if (b.k) o.skipRank = String(b.k);
+  if (o.transparentRank === o.skipRank && (!b.t || !b.k)) {
+    const spare = Meta.PICKABLE.find(k => k !== o.transparentRank && k !== (b.s === 1 ? '7' : String(b.s)));
+    o[b.t ? 'skipRank' : 'transparentRank'] = spare;
+  }
   const step = ch => { r = Meta.applyChange(o, ch); if (r.ok) o = r.opts; return r.ok; };
   // s: 1 means lower than on 7 (codes made before the card could change), or the card it sits on
   if (b.s && !step(b.s === 1 ? { type: 'flag', key: 'sevensLower', value: true } : { type: 'flag', key: 'sevensLower', value: true, rank: String(b.s) })) return bad(r.error);

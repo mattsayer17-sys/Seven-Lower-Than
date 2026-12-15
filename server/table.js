@@ -66,6 +66,7 @@ const seatOf = (g, userId) => g.seats.indexOf(userId);
 function projectView(g, pi) {
   const hid = n => Array.from({ length: n }, () => null);
   const view = {
+    openingRank: pi === g.turn ? g.openingRank : undefined,
     phase: g.phase, turn: g.turn, me: pi, rules: g.rules, seats: g.seats, dir: g.dir,
     players: g.players.map((p, i) => ({
       id: p.id, name: p.name, out: p.out, ready: p.ready,

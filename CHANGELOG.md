@@ -1,3 +1,12 @@
+- 2026-12-15: Added a debug simulator check to the signed iOS workflow. Updated reviewer instructions, Daily disclosure and privacy review checklist.
+- 2026-12-15: Added iPhone Home Screen launch metadata, safe areas for menus and full-height felt. Added tools/iphone-layout.js for six phone sizes plus a browser viewport.
+- 2026-12-15: Refreshed launch, home, deck art, swap guidance, setup, profile, Daily and results. Isolated preview scores and analytics. See docs/PRODUCT_REVIEW.md.
+- 2026-12-15: The opening artwork advances automatically without a start prompt. Learn uses action cards, swap arrows and a padlock on each face-up card.
+- 2026-12-15: Shared codes restore moved skip and invisible ranks correctly. Stinger hints cover multiple invisible ranks.
+- 2026-12-15: The rules card distinguishes a reset from a burn. Stinger hints now show the invisible rank only when enabled.
+- 2026-12-15: The lowest ordinary card opens play. Matching face-up cards can join the last hand cards after the deck runs out. Learn shows a fourth Queen clearing the pile and a missed blind follow-up.
+- 2026-12-15: The tutorial gives the table 16 more pixels of height on most phones.
+- 2026-12-14: Learn shows the deal, swaps, lock-in and a full finish with larger player cards on short screens and pause controls.
 - 2026-12-14: lesson starts with an empty pile; the 7 caption plays the player's lower card (4) in the same step.
 - 2026-12-14: lesson is one game: one deal, one draw order, the rules shown in turn (pickup, 7 lower, 8 skip then a 9, 2 reset, 10 burn and go again). The 10 burns a real pile.
 - 2026-12-13: lesson captions shortened (goal and swap); card moves are slower (about 1.5 s) so each move can be followed.

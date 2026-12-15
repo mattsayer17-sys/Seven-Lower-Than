@@ -3,7 +3,23 @@
 The single source of truth for what is live, what is in flight and what is next. Every session reads this first and
 updates it before finishing (see CLAUDE.md). History is in CHANGELOG.md.
 
-Last updated: 13 Dec 2026 12:40
+Last updated: 15 Dec 2026
+
+## Local preview only
+The guided-practice candidate adds a Codemagic iPhone Simulator check before signing. Inspect build/iphone-check screenshots and the build log before release. No production server migration is included. Verify the live opening rule and mixed-rank-zone handling against server/table.js before App Review.
+Portrait layout checks and Home Screen installation instructions are in docs/PRODUCT_REVIEW.md. The private Cloud host still requires authentication.
+
+The guided-practice branch builds on unmerged PR #69. First-launch artwork advances after 2.6 seconds. Returning players go straight home. See docs/PRODUCT_REVIEW.md for the UX review and test isolation notes. Call the 2, 7, 8 and 10 action cards. The tutorial marks all three swap slots with open locks, highlights both sides of each exchange and closes the locks when the one setup window ends.
+
+House-rule checks in test/house-rules.test.js cover 990 lower/invisible/skip assignments, 110 stinger/invisible pairings, the 12 builder choices and 528 seeded games. The setup, vote and preset drives accept CHROME_PATH and AUDIT_URL for local testing. Shared codes now restore the intended skip and invisible ranks before validation.
+
+Guided hand. Learn shows the deal, two swaps, Lock in and an opening 3. A separate endgame example uses one Queen in hand, two face up and a blind fourth Queen, then shows a missed follow-up. Pause holds between moves. Skip returns home.
+
+15 Dec clarification supersedes the earlier hand-only rule. With the deck empty, face-up matches can join a play that empties the hand. A mixed play clearing the last face-up card can start a blind follow-up. The lowest non-magic rank must open when available. A 10 clears the pile and the player goes again. Server source and client changed together. No live deployment.
+
+Standard play uses 3 low and Ace high. A 2 leaves the pile. A 7 permits the same or lower, so another 7 renews the rule. An 8 skips the next player. A 10 discards the pile and gives another turn. Invisible cards preserve the underlying card, including a stinger. Only a match or an enabled invisible card may cover a stinger.
+
+Lint, 262 tests, onboarding, matching-rank tap and accelerated touch checks passed. Set CHROME_PATH to the Chromium executable and AUDIT_URL to the served build for tools/tutorial-audit.js. Set QUICK=1 for an accelerated run. Full verify still needs a compatible Chrome runner with local file navigation. Check Safari and the native build on iPhone before merge.
 
 ## Live
 - 13 Dec: lesson swap is the player's own tap (branch swap-try, merged to main). Verify exit 0 (seeds 42, 7, 2026).

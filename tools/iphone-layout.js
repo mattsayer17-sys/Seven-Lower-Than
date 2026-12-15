@@ -1,0 +1,68 @@
+// Portrait CSS geometry simulation. Use real devices for WebKit and native behaviour.
+'use strict';
+const puppeteer = require('puppeteer-core');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const url = process.env.AUDIT_URL || 'http://localhost:3000/';
+const out = process.env.SHOTS;
+if (out) fs.mkdirSync(out,{recursive:true});
+async function check(browser,[width,height,top,bottom,deviceScaleFactor]) {
+  const context = await browser.createBrowserContext();
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.setRequestInterception(true);
+  page.on('request',r=>!r.url().startsWith('http') || new URL(r.url()).origin===new URL(url).origin ? r.continue() : r.abort());
+  await page.setViewport({width,height,deviceScaleFactor,isMobile:true,hasTouch:true});
+  const client = await page.createCDPSession();
+  await client.send('Emulation.setSafeAreaInsetsOverride',{insets:{top,bottom,topMax:top,bottomMax:bottom}});
+  await page.evaluateOnNewDocument(()=>{window.__MS_FAST=true;window.__MS_WELCOME=true;});
+  await page.goto(url);
+  await page.addStyleTag({content:'.card,.inner{transition:none!important}'});
+  const visible = s=>page.waitForSelector(s,{visible:true,timeout:7000});
+  const tap = async s=>{await visible(s);await page.tap(s);};
+  const shot = async name=>{
+    if(out) await page.screenshot({path:out+'/'+width+'x'+height+'-'+name+'.png'});
+  };
+  const fit = async selector=>{
+    await visible(selector);
+    const bad = await page.$$eval(selector,(nodes,t,b)=>nodes.filter(n=>{
+      const r=n.getBoundingClientRect();
+      return r.left<-.5||r.right>innerWidth+.5||r.top<t-.5||r.bottom>innerHeight-b+.5;
+    }).map(n=>[n.id||n.dataset.id,n.getBoundingClientRect().toJSON()]),top,bottom);
+    assert.deepEqual(bad,[],width+' '+selector+' '+JSON.stringify(bad));
+  };
+  await visible('#hLearn');
+  assert.deepEqual(await page.evaluate(()=>[innerWidth,innerHeight,...['paddingTop','paddingBottom'].map(k=>parseFloat(getComputedStyle(document.querySelector('#app'))[k]))]),[width,height,top,bottom]);
+  await fit('.club button');
+  await shot('home');
+  await tap('#hLearn');
+  await visible('#capPause');
+  await tap('#capPause');
+  await fit('#capPause,#capSkip,#cap');
+  await shot('learn');
+  await tap('#capSkip');
+  await tap('#hPlay');
+  await fit('#rClose,#rNew');
+  await shot('setup');
+  await tap('#rNew');
+  await visible('#trOk');
+  await tap('#trOk');
+  await new Promise(r=>setTimeout(r,500));
+  await fit('#bReady,header button');
+  const ids=await page.evaluate(()=>{const p=window.__ms.game().players[0];return p.hand.concat(p.up).map(c=>c.id);});
+  await fit(ids.map(id=>'#cards [data-id="'+id+'"]').join(','));
+  await shot('swap');
+  await tap('#bReady');
+  await page.waitForFunction(()=>window.__ms.game().phase==='play');
+  await shot('play');
+  assert.deepEqual(errors,[]);
+  console.log('PASS',width,height,top,bottom);
+  await context.close();
+}
+(async()=>{
+  const browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/chromium',args:['--no-sandbox','--disable-gpu']});
+  try {
+    for(const size of [[393,852,59,34,3],[375,667,20,0,2],[390,844,47,34,3],[402,874,62,34,3],[430,932,59,34,3],[440,956,62,34,3],[393,645,0,0,3]]) await check(browser,size);
+  } finally {await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

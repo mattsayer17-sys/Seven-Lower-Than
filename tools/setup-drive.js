@@ -5,13 +5,13 @@ const path = require('path');
 const assert = require('node:assert/strict');
 let steps0 = [];
 (async () => {
-  const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-gpu'] });
+  const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-gpu'] });
   const page = await browser.newPage();
   await page.setViewport({ width: 390, height: 700 });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.evaluateOnNewDocument(() => { window.__MS_FAST = true; localStorage.clear(); });
-  await page.goto('file://' + path.resolve(process.argv[2]));
+  await page.goto(process.env.AUDIT_URL || 'file://' + path.resolve(process.argv[2]));
   const ev = (fn, ...a) => page.evaluate(fn, ...a);
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const until = async (fn, label) => { for (let i = 0; i < 300; i++) { if (await ev(fn)) return; await wait(20); } throw new Error('timeout: ' + label); };
@@ -79,6 +79,15 @@ let steps0 = [];
   await click('#bNew');
   await until(() => !!document.querySelector('#tabRules'), 'setup again');
   await click('#tabRules');
+
+  // A rule edit must survive in setup without changing the game under the sheet.
+  const currentFour = await ev(() => window.__ms.game().rules.fourOfAKindBurns);
+  await tick('#rFour', !currentFour);
+  assert.equal(await ev(() => window.__ms.settings().fourBurns), !currentFour);
+  assert.equal(await ev(() => window.__ms.game().rules.fourOfAKindBurns), currentFour);
+  assert.equal(await ev(() => document.querySelector('#ruleNote').classList.contains('hidden')), false);
+  await tick('#rFour', currentFour);
+  ok('rule edits wait for the next game');
 
   // rule clashes, now decided by rules-meta
   await pick('#rPreset', 'classic');
@@ -157,6 +166,58 @@ let steps0 = [];
   assert.equal(await ev(() => JSON.parse(localStorage.getItem('ms.settings')).saved.length), 0);
   ok('colour rule picked as an action; rules saved by name, reloaded from Preset, deleted');
 
+  const effects = await ev(() => [...document.querySelector('#mEff').options].map(o => o.value));
+  assert.deepEqual(effects.slice().sort(), [...require('../src/engine.js').EFFECTS,'none'].sort());
+  for (const effect of effects) {
+    await pick('#rPreset', 'standard');
+    await pick('#mRank', 'J');
+    await pick('#mEff', effect);
+    await click('#mAdd');
+    const opts = await ev(() => JSON.parse(localStorage.getItem('ms.settings')));
+    assert.equal(opts.custom.find(c=>c.rank==='J').effect,effect);
+    await click('#rNew');
+    assert.equal(await ev(() => window.__ms.game().rules.ranks.J.effect),effect==='none'?null:effect,effect);
+    await until(() => !window.__ms.ui().busy, 'ready after '+effect);
+    await click('#bNew');
+    await until(() => !!document.querySelector('#rPreset'), 'setup after '+effect);
+    await click('#tabRules');
+  }
+  ok('all builder choices saved and applied on Start');
+
+  await pick('#rPreset','standard');
+  await pick('#rSkRank','5');
+  await pick('#rTrRank','8');
+  await tick('#rTr',true);
+  await pick('#rStRank','K');
+  await tick('#rSt',true);
+  const code = require('../src/presets.js').encode(await ev(() => JSON.parse(localStorage.getItem('ms.settings'))));
+  await pick('#rPreset','standard');
+  await ev(c => { document.querySelector('#codeIn').value=c; },code);
+  await click('#codeUse');
+  assert.match(await text('#codeNote'), /loaded/i);
+  assert.equal(await checked('#rSt'),true);
+  assert.equal(await checked('#rTr'),true);
+  await click('#rNew');
+  assert.deepEqual(await ev(() => ['K','8','5'].map(k=>window.__ms.game().rules.ranks[k].effect)), ['stinger','transparent','skip']);
+  ok('a shared code restores Stinger on K, Invisible on 8 and Skip on 5');
+  await until(() => !window.__ms.ui().busy, 'ready for multiple invisible ranks');
+  await click('#bNew');
+  await until(() => !!document.querySelector('#rPreset'), 'setup for second invisible rank');
+  await click('#tabRules');
+  await pick('#mRank','J');
+  await pick('#mEff','transparent');
+  await click('#mAdd');
+  await click('#rNew');
+  await until(() => !window.__ms.ui().busy, 'table with multiple invisible ranks');
+  const lock = await ev(() => {
+    const g = window.__ms.game();
+    g.phase = 'play';
+    g.pile = ['K','8','J'].map(rank => ({rank, suit:'H'}));
+    window.__ms.render();
+    return document.querySelector('#lockT').textContent;
+  });
+  assert.equal(lock, 'K or 8 or J only');
+  ok('stinger prompt includes both invisible ranks');
   assert.deepEqual(errors, []);
   console.log(steps.join('\n') + '\npage errors: 0');
   await browser.close();

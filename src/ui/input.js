@@ -1,6 +1,7 @@
 import Shed from '../engine.js';
 import { $, table } from './dom.js';
 import { later, store, who } from './state.js';
+import { hideTableRules } from './tablerules.js';
 import { SFX, buzz } from './audio.js';
 import { findCard } from './cards.js';
 import { hint, humanLegal, render, setMsg } from './render.js';
@@ -16,7 +17,7 @@ function humanTap(id) {
     if (store.game && store.game.phase === 'play' && store.game.turn === 0) { (store.ui.queued = store.ui.queued || []).push(id); hurryOwn(); return; }
     hurryOwn();
   }
-  if (!store.game || store.ui.busy || store.ui.intro || (store.tour && !store.tour.want && !store.tour.free)) return;
+  if (!store.game || store.ui.busy || store.ui.intro || (store.tour && store.tour.want == null && !store.tour.free)) return;
   const g = store.game,
     me = g.players[0],
     c = findCard(id);
@@ -24,10 +25,11 @@ function humanTap(id) {
   // walkthrough: only the glowing card takes a tap for this step
   if (store.tour && store.tour.want != null && +id !== store.tour.want) {
     shake(id);
-    hint('Tap the glowing card for this step');
+    hint('Try the card outlined in gold');
     return;
   }
   if (g.phase === 'swap') {
+    if (!store.tour) hideTableRules();
     if (me.hand.includes(c)) store.ui.swapSel = store.ui.swapSel === id ? null : id;else if (me.up.includes(c) && store.ui.swapSel != null) {
       if (Shed.swap(g, 0, store.ui.swapSel, id) && store.remote) store.remote.send({ type: 'swap', hand: store.ui.swapSel, up: id });
       store.ui.swapSel = null;
@@ -63,7 +65,7 @@ function humanTap(id) {
     shake(id);
     SFX.bad();
     const top = Shed.effectiveTop(g.rules, g.pile);
-    hint(store.tour ? 'Tap the glowing card for this step' : "Can't play " + c.rank + ' on ' + (top ? top.rank : 'that'));
+    hint(store.tour ? 'Try the card outlined in gold' : "Can't play " + c.rank + ' on ' + (top ? top.rank : 'that'));
     return;
   }
   buzz('tick');
@@ -73,13 +75,15 @@ function humanTap(id) {
   const sel = store.ui.sel;
   if (sel.length && sel.includes(id)) {
     if (sel.length === 1) return humanPlay();
-    store.ui.sel = sel.filter(x => x !== id);
+    // Keeping a hand card back also keeps every face-up card back.
+    store.ui.sel = sel.filter(x => x !== id && (!me.hand.includes(c) || me.hand.includes(findCard(x))));
+    if (!store.ui.sel.length) { render(); return; }
     hint('Kept one back. Play ' + store.ui.sel.length + ' ' + c.rank + (store.ui.sel.length > 1 ? 's' : ''));
     render();
     return;
   }
   if (sel.length && pool.includes(findCard(sel[0])) && findCard(sel[0]).rank === c.rank) {
-    store.ui.sel = sel.concat(id);
+    store.ui.sel = me.up.includes(c) ? [...new Set([...me.hand.map(h => h.id), ...sel, id])] : sel.concat(id);
     hint('Play ' + store.ui.sel.length + ' ' + c.rank + 's');
     render();
     return;
@@ -99,6 +103,12 @@ function humanPlay(ids) {
   ids = ids || store.ui.sel.slice();
   if (store.ui.busy && !store.tour) hurryOwn();
   if (!ids.length || store.ui.busy) return;
+  const me = store.game.players[0];
+  if (me.up.some(c => ids.includes(c.id)) && me.hand.length) {
+    const pool = Shed.playPool(store.game, me);
+    if (!me.up.filter(c => ids.includes(c.id)).every(c => pool.includes(c))) return;
+    ids = [...new Set([...me.hand.map(c => c.id), ...ids])];
+  }
   store.ui.sel = [];
   store.ui.busy = true;
   const r = Shed.play(store.game, 0, ids);
@@ -247,17 +257,15 @@ $('#bDone').onclick = () => {
   afterAction(Shed.followDone(g, 0));
 };
 $('#bReady').onclick = () => {
+  if (store.tour) { store.tour.lock = false; return; }
   const g = store.game;
   if (g.phase !== 'swap' || store.ui.busy) return;
+  hideTableRules();
   store.ui.busy = true;
   store.ui.swapSel = null;
   if (store.remote) return store.remote.ready();
-  setMsg('Locked in');
-  const f = $('#flash');
-  f.textContent = 'LOCKED IN';
-  f.classList.remove('go');
-  void f.offsetWidth;
-  f.classList.add('go');
+  setMsg('Face-up cards locked');
+  store.ui.locked = true;
   render();
   later(() => {
     // CPUs rearrange in front of you
@@ -266,6 +274,7 @@ $('#bReady').onclick = () => {
     });
     render();
     later(() => {
+      store.ui.locked = false;
       Shed.startPlay(g);
       setMsg(who(g.turn) + (g.turn === 0 ? ' go' : ' goes') + ' first (lowest card)');
       render();

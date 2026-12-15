@@ -279,3 +279,37 @@ test('lower than can sit on another card, never on 2 or 10', () => {
   assert.equal(S.makeRuleset({ lowerRank: '10' }).ranks['10'].effect, 'burn');
   assert.equal(S.makeRuleset({ lowerRank: '9', sevensLower: false }).ranks['9'].effect, undefined);
 });
+
+test('a chain of sevens renews the restriction until a lower card lands', () => {
+  const r = S.makeRuleset({ transparentOn: true });
+  for (const pile of [['7S'], ['7S','7D'], ['7S','7D','4S','4H']]) {
+    assert.ok(can(r, '7H', pile));
+    assert.ok(can(r, '6D', pile));
+    assert.ok(!can(r, '8D', pile));
+    assert.ok(!can(r, '10C', pile));
+    assert.ok(can(r, '8D', [...pile, '6D']));
+  }
+});
+
+test('stinger permissions and hints follow the invisible toggle, even under two invisible cards', () => {
+  const meta = require('../src/rules-meta.js');
+  for (const transparentOn of [false, true]) {
+    const r = S.makeRuleset({ transparentOn, transparentRank:'4', custom:[{ rank:'3', effect:'stinger' }] });
+    const pile = transparentOn ? ['3S','4C','4D'] : ['3S'];
+    const allowed = S.RANK_LIST.filter(k => can(r, k+'H', pile));
+    assert.deepEqual(allowed, transparentOn ? ['3','4'] : ['3']);
+    assert.equal(meta.effectHint(r, '3'), 'Stinger: only ' + allowed.join(' or '));
+    assert.equal(meta.effectText(r, '3').includes('invisible 4'), transparentOn);
+  }
+});
+
+test('2 leaves the pile and passes the turn, 10 discards it and keeps the turn', () => {
+  const g = setup({hands:[['2H','5C'],['10D','6C']], pile:['AS']});
+  assert.ok(S.play(g,0,ids(g,0,'hand',['2H'])).ok);
+  assert.deepEqual(g.pile.map(c=>c.rank),['A','2']);
+  assert.equal(g.turn,1);
+  assert.ok(S.play(g,1,ids(g,1,'hand',['10D'])).ok);
+  assert.deepEqual(g.burned.map(c=>c.rank),['A','2','10']);
+  assert.equal(g.pile.length,0);
+  assert.equal(g.turn,1);
+});

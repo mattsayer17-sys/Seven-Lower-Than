@@ -9,6 +9,7 @@ import { newGame } from './flow.js';
 import { prof, recordGame, rivalryHTML, syncRivals } from './profile.js';
 import { saveNudgeHTML, wireSaveNudge } from './saveprogress.js';
 import { headerDot, resultHTML, submitDaily, wireResult } from './dailyshow.js';
+import { showHome } from './home.js';
 import { showSetup } from './setup.js';
 import { showOnline, wireRematch } from './online.js';
 import { showWelcome } from './welcome.js';
@@ -75,7 +76,7 @@ function initDialogs() {
   });
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape' || !seen() || walking()) return;
-    const b = ['#tblLeave', '#rClose', '#lClose', '#lgClose', '#pClose', '#olClose', '#lvStay'].map(s => m.querySelector(s)).find(Boolean);
+    const b = ['#dX', '#dClose', '#pmDone', '#tblLeave', '#rClose', '#lClose', '#lgClose', '#pClose', '#olClose', '#lvStay'].map(s => m.querySelector(s)).find(Boolean);
     e.preventDefault();
     if (b) b.click(); else hideModal();
   });
@@ -91,9 +92,9 @@ function showOver() {
   trackEnd(g);
   (youMouse ? SFX.lose : SFX.win)();
   const head = youMouse ? "You're the Shiphead" : meIdx === 0 ? "You won." : "You're safe";
-  let sub = youMouse ? 'Last one holding cards. Shuffle up and get revenge.' : meIdx === 0 ? 'Every card gone before anyone else. ' + g.players[g.loser].name + ' is the Shiphead.' : g.players[g.loser].name + ' is the Shiphead this round.';
+  let sub = youMouse ? 'Last one holding cards. Try another deal.' : meIdx === 0 ? 'Every card gone before anyone else. ' + g.players[g.loser].name + ' is the Shiphead.' : g.players[g.loser].name + ' is the Shiphead this round.';
   if (g.stalemate) sub = 'This one ran long, so the most cards left decided it. ' + sub;
-  const rows = g.finished.map((id, i) => '<div class="place' + (id === 0 ? ' me' : '') + '"><span>' + (i === g.finished.length - 1 ? 'Last' : ordinal(i + 1)) + '</span><b>' + g.players[id].name + '</b></div>').join('');
+  const rows = g.finished.map((id, i) => '<div class="place' + (id === 0 ? ' me' : '') + '"><span>' + (i === g.finished.length - 1 ? 'Last' : ordinal(i + 1)) + '</span><b>' + esc(g.players[id].name) + '</b></div>').join('');
   later(() => {
     const dh = g.meta && g.meta.daily ? resultHTML(g.meta.daily, g.meta.counted) : '';
     // fairness, after a solo game: see the cards the computer players were holding (decision 6 Dec)
@@ -102,11 +103,13 @@ function showOver() {
     const left = g.online ? [] : g.players.map((p, i) => ({ p, i, cards: p.hand.concat(p.up, p.down) })).filter(x => x.i > 0 && x.cards.length);
     const hands = left.length ? '<details class="fold hands"><summary>Show hands</summary>' + left.map(x => '<div class="row"><span><b>' + esc(x.p.name) + '</b><small>' + x.cards.map(nm).join('  ') + '</small></span></div>').join('') + '</details>' : '';
     // the Daily leads with its own result (Wordle-style), not the ordinary end-of-game sheet
-    const body = dh ? dh + hands : '<h2>' + head + '</h2><p>' + sub + '</p>' + rows + hands + rivalryHTML(g);
-    showModal(body + saveNudgeHTML(prof()) + askHTML(g) + endLineHTML(g) + '<div class="btns"><button class="btn" id="setup">Setup</button><button class="btn primary" id="again">' + (g.online ? 'Back to online' : g.meta && g.meta.daily ? 'New game' : 'Play again') + '</button></div>');
+    const recap = g.online ? '' : '<div class="recap"><span><b>' + g.turns + '</b>Table turns</span><span><b>' + (g._ach?.burns || 0) + '</b>Your burns</span></div>';
+    const body = dh ? dh + hands : '<div class="finish"><span aria-hidden="true">' + (youMouse ? '♠' : '♛') + '</span><h2>' + head + '</h2><p>' + esc(sub) + '</p></div>' + recap + rows + hands + rivalryHTML(g);
+    showModal(body + saveNudgeHTML(prof()) + askHTML(g) + endLineHTML(g) + '<div class="btns stick">' + (g.online ? '' : '<button class="btn" id="endHome">Home</button>') + '<button class="btn" id="setup">Setup</button><button class="btn primary" id="again">' + (g.online ? 'Back to online' : g.meta && g.meta.daily ? 'New game' : 'Play again') + '</button></div>');
     // an ad break, when one is due, comes here: after the tap on Play again and before the deal, so it never meets a card tap
     $('#again').onclick = g.online ? showOnline : async ev => { const b = ev.currentTarget; if (b.dataset.busy) return; b.dataset.busy = '1'; await beforeNextDeal(); newGame(); };
-    $('#setup').onclick = showSetup;
+    if (!g.online) $('#endHome').onclick = showHome;
+    $('#setup').onclick = () => showSetup('game', g.online ? showOnline : showHome);
     wireSaveNudge(hideModal);
     wireAsk(g);
     wireEndLine(() => { const el = $('#modal .adline'); if (el) el.outerHTML = endLineHTML(g) || ''; wireEndLine(); });
@@ -123,24 +126,24 @@ function showOver() {
 
 function showLegend() {
   const r = store.game.rules;
-  const order = Shed.RANK_LIST.slice().sort((a, b) => r.ranks[a].power - r.ranks[b].power || Shed.RANK_LIST.indexOf(a) - Shed.RANK_LIST.indexOf(b));
+  const order = Shed.RANK_LIST.filter(k => !r.ranks[k].effect).sort((a, b) => r.ranks[a].power - r.ranks[b].power || Shed.RANK_LIST.indexOf(a) - Shed.RANK_LIST.indexOf(b));
   const sp = Shed.RANK_LIST.filter(k => r.ranks[k].effect);
-  // special cards as small card tiles: the rank, its symbol, and one short line; house rules are tagged
+  // action cards as small card tiles: the rank, its symbol, and one short line; house rules are tagged
   const tiles = sp.map(k => {
     const e = r.ranks[k].effect, h = !!Meta.nonStandardHint(r, k);
-    return '<div class="rl-tile' + (h ? ' house' : '') + '"><div class="rl-card' + (Shed.RANK_LIST.indexOf(k) > 9 ? ' court' : '') + '"><b>' + k + '</b>' + (RSYM[e] ? '<span class="rl-sym ' + e + '">' + RSYM[e] + '</span>' : '') + '</div><div class="rl-txt">' + esc(Shed.EFFECT_INFO[e]) + (h ? '<span class="htag">HOUSE</span>' : '') + '</div></div>';
-  }).join('') || '<p class="legend-std">No special cards on this table.</p>';
+    return '<div class="rl-tile' + (h ? ' house' : '') + '"><div class="rl-card' + (Shed.RANK_LIST.indexOf(k) > 9 ? ' court' : '') + '"><b>' + k + '</b>' + (RSYM[e] ? '<span class="rl-sym ' + e + '">' + RSYM[e] + '</span>' : '') + '</div><div class="rl-txt">' + esc(Meta.effectText(r, k)) + (h ? '<span class="htag">HOUSE</span>' : '') + '</div></div>';
+  }).join('') || '<p class="legend-std">No action cards on this table.</p>';
   const std = Meta.isStandard(r);
   const off = Meta.houseLines(r).filter(l => / is a plain card here$| does not burn$/.test(l));
-  const steps = '<div class="rl-steps"><div><span>1</span>Lowest card starts</div><div><span>2</span>Play equal or higher</div><div><span>3</span>' + (r.fourOfAKindBurns ? 'Four in a row burns the pile' : 'Burn cards clear the pile') + '</div></div>';
+  const steps = '<div class="rl-steps"><div><span>1</span>Lowest ordinary card starts</div><div><span>2</span>Play equal or higher</div><div><span>3</span>' + (r.fourOfAKindBurns ? 'Four in a row burns the pile' : 'Burn cards clear the pile') + '</div></div>';
   const ranks = '<div class="rl-order">' + order.map(k => '<span class="' + (r.ranks[k].effect ? 'sp' : '') + '">' + k + '</span>').join('') + '</div>';
   showModal('<h2>This table</h2><p class="legend-std">' + (std ? 'Standard rules.' : 'Standard rules, with the house rules marked.') + (off.length ? ' ' + esc(off.join('. ')) + '.' : '') + '</p>'
     + steps
-    + '<h3>Special cards</h3><div class="rl-grid">' + tiles + '</div>'
-    + '<h3>Order, low to high</h3>' + ranks
+    + '<h3>Action cards</h3><div class="rl-grid">' + tiles + '</div>'
+    + '<h3>Ordinary cards, low to high</h3>' + ranks
     + '<h3>Pairs</h3><p class="rl-p">Tap a card, then tap a lifted card of the same rank to keep it back. Play sends the rest. Two queens, keep one: tap a queen, tap the other, then Play.</p>'
     + '<h3>Face-down tries</h3><p class="rl-p">After a face-down card goes on, tap another face-down card to try it. A match goes on and you try again. A miss goes into your hand and your go ends. Anyone can stop a try with a legal tap of their own face-down card. The first legal tap wins.</p>'
-    + '<label class="row"><span>Move hints<small>What you can play each turn. Your turn always shows</small></span><input type="checkbox" id="lTips"' + (store.settings.tips ? ' checked' : '') + '></label>' + '<label class="row"><span>Card reminders<small>The first time a special card lands, say what it does</small></span><input type="checkbox" id="lHints"' + (store.settings.ruleHints !== false ? ' checked' : '') + '></label>' + '<label class="row"><span>Sound<small>Card sounds and effects</small></span><input type="checkbox" id="lSnd"' + (store.settings.sound ? ' checked' : '') + '></label>' + '<div class="btns"><button class="btn" id="lClose">Close</button><button class="btn primary" id="lSetup">Change rules</button></div>');
+    + '<label class="row"><span>Move hints<small>What you can play each turn. Your turn always shows</small></span><input type="checkbox" id="lTips"' + (store.settings.tips ? ' checked' : '') + '></label>' + '<label class="row"><span>Card reminders<small>The first time a action card lands, say what it does</small></span><input type="checkbox" id="lHints"' + (store.settings.ruleHints !== false ? ' checked' : '') + '></label>' + '<label class="row"><span>Sound<small>Card sounds and effects</small></span><input type="checkbox" id="lSnd"' + (store.settings.sound ? ' checked' : '') + '></label>' + '<div class="btns"><button class="btn" id="lClose">Close</button><button class="btn primary" id="lSetup">Change rules</button></div>');
   $('#lClose').onclick = hideModal;
   // turn the move hints off or on mid-game, without leaving the table (Matt, 6 Dec)
   $('#lTips').onchange = () => { store.settings.tips = $('#lTips').checked; save(); render(); };

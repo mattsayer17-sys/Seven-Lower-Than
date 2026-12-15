@@ -7,13 +7,13 @@ const puppeteer = require('puppeteer-core');
 const path = require('path');
 const assert = require('node:assert/strict');
 (async () => {
-  const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-gpu'] });
+  const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-gpu'] });
   const page = await browser.newPage();
   await page.setViewport({ width: 390, height: 844 });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.evaluateOnNewDocument(() => { window.__MS_FAST = true; localStorage.clear(); });
-  await page.goto('file://' + path.resolve(process.argv[2]));
+  await page.goto((process.env.AUDIT_URL || 'file://' + path.resolve(process.argv[2])));
   const ev = (fn, ...a) => page.evaluate(fn, ...a);
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const until = async (fn, label, n = 1200) => { for (let i = 0; i < n; i++) { if (await ev(fn)) return; await wait(50); } throw new Error('timeout: ' + label); };
@@ -33,6 +33,7 @@ const assert = require('node:assert/strict');
     const nines = [five[0], five[4]];
     g.draw = all.slice(5);
     me.hand = five;
+    g.openingRank = null; // This fixture replaces the opening deal with a mid-game turn.
     g.pile = []; window.__ms.ui().sel = []; window.__ms.render();
     return nines.map(c => c.id);
   });

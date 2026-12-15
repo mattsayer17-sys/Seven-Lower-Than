@@ -150,7 +150,7 @@ function proposeHTML() {
     '<div class="inp"><button class="btn primary" id="tblPropose" style="flex:1">Propose</button></div>';
 }
 
-export function showTable() {
+export function showTable(back) {
   if (!store.table) openTable();
   showModal('<div id="tblRoot"><h2>Table rules</h2>' +
     '<p>Anyone can propose a change. Everyone votes, the majority wins, and the host settles a tie.</p>' +
@@ -163,7 +163,7 @@ export function showTable() {
     '<div class="btns"><button class="btn" id="tblLeave">Back</button><button class="btn primary" id="tblStart">Start game</button></div></div>');
   $('#tblChange').onchange = () => syncPickers(store.table.room.opts);
   $('#tblPropose').onclick = propose;
-  $('#tblLeave').onclick = () => { closeTable(); showSetup(); };
+  $('#tblLeave').onclick = () => { closeTable(); if (back) back(); else showSetup(); };
   $('#tblStart').onclick = () => dispatch({ type: 'start', by: ME });
   draw();
 }

@@ -21,7 +21,7 @@ function decide(g) {
 }
 
 (async () => {
-  const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-gpu'] });
+  const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-gpu'] });
   const page = await browser.newPage();
   await page.setViewport({ width: 420, height: 900 });
   const errors = [];
@@ -41,7 +41,7 @@ function decide(g) {
     if (!sessionStorage.getItem('kept')) { localStorage.clear(); sessionStorage.setItem('kept', '1'); }
     window.__MS_TRANSPORT = { uid: 'ui', call: b => window.__bridge('call', b), view: c => window.__bridge('view', c), lobby: c => window.__bridge('lobby', c), mine: () => window.__bridge('mine'), chat: (code, after) => window.__bridge('chat', { code, after }), chatHead: c => window.__bridge('chatHead', c) };
   });
-  await page.goto('file://' + path.resolve(process.argv[2]));
+  await page.goto((process.env.AUDIT_URL || 'file://' + path.resolve(process.argv[2])));
   const ev = (fn, ...a) => page.evaluate(fn, ...a);
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const until = async (fn, label, ...a) => { for (let i = 0; i < 600; i++) { if (await ev(fn, ...a)) return; await wait(20); } throw new Error('timeout: ' + label); };
@@ -260,7 +260,7 @@ function decide(g) {
     const host = 'host9';
     await handle(db, host, { op: 'profile', name: 'Tali' });
     const code = (await handle(db, host, { op: 'create', rules: {}, max: 4 })).body.code;
-    await page.goto('file://' + path.resolve(process.argv[2]) + '?join=' + code);
+    await page.goto((process.env.AUDIT_URL || 'file://' + path.resolve(process.argv[2])) + '?join=' + code);
     await until(() => /Tali invited you/.test((document.querySelector('#olInvTitle') || {}).textContent || ''), 'invite title');
     assert.match(await text('#olInvSub'), /1 of 4 seats taken/);
     assert.match(await text('#olInvRules'), /House rules/);
@@ -282,7 +282,7 @@ function decide(g) {
     await until(() => /Matt/.test(document.querySelector('#olSeats').textContent) && /Tali/.test(document.querySelector('#olSeats').textContent), 'seated');
     assert.ok(db.t.shed_seats.some(x => x.code === code && x.user_id === 'ui'));
     ok('one tap on Sit down: seated at Tali\'s table');
-    await page.goto('file://' + path.resolve(process.argv[2]) + '?join=ZZZZ9');
+    await page.goto((process.env.AUDIT_URL || 'file://' + path.resolve(process.argv[2])) + '?join=ZZZZ9');
     await until(() => /closed/.test((document.querySelector('#olInvTitle') || {}).textContent || ''), 'closed table');
     assert.equal(await text('#olSit'), 'Play the computer');
     ok('a dead link says the table has closed and offers the computer');
@@ -291,7 +291,7 @@ function decide(g) {
   // Online with a computer player: the host adds one in the waiting room, it plays its own moves through nudges
   {
     db.botGap = 30;
-    await page.goto('file://' + path.resolve(process.argv[2]));
+    await page.goto((process.env.AUDIT_URL || 'file://' + path.resolve(process.argv[2])));
     await until(() => window.__ms && window.__ms.game() && !window.__ms.ui().busy, 'ready for computer table');
     await ev(() => document.querySelector('#modal').classList.add('hidden'));
     await click('#bNew');
@@ -325,7 +325,7 @@ function decide(g) {
 
   // Delete my data from the profile: the server account and everything on the phone go (App Store 5.1.1(v))
   {
-    await page.goto('file://' + path.resolve(process.argv[2]));
+    await page.goto((process.env.AUDIT_URL || 'file://' + path.resolve(process.argv[2])));
     await until(() => !!document.querySelector('#bProf'), 'loaded for delete');
     await ev(() => { document.querySelector('#modal').classList.add('hidden'); document.querySelector('#bProf').click(); });
     await until(() => !!document.querySelector('#pDel'), 'delete link in profile');

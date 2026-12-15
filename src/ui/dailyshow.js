@@ -6,15 +6,15 @@ import Names from '../names.js';
 import { $, esc } from './dom.js';
 import { prof } from './profile.js';
 import { save, store } from './state.js';
-import { anonId } from './feedback.js';
+import { anonId, offlineReview } from './feedback.js';
 import { dailyDate, dailyStreak, dailyTried, dayKey, nextDealIn, shareResult } from './daily.js';
 import { newGame } from './flow.js';
 import { hideModal, showModal } from './sheets.js';
 import { RSYM } from './cards.js';
 
 // the third value is the card's symbol (the same one the cards wear), so the rules and the cards match (Matt, 12 Dec)
-const RULES = [['2', 'resets the pile', 'reset'], ['7', 'next card must be 7 or lower', 'lower'], ['8', 'skips the next player', 'skip'], ['10', 'burns the pile', 'burn'], ['4×', 'four of a kind burns', 'quad'], ['Ace', 'is high', null]];
-const dry = () => location.protocol === 'file:';
+const RULES = [['2', 'resets play. The pile stays', 'reset'], ['7', 'next card must be 7 or lower', 'lower'], ['8', 'skips your opponent. Go again', 'skip'], ['10', 'burns the pile. Go again', 'burn'], ['4×', 'four of a kind burns', 'quad'], ['Ace', 'is high, 3 is low', null]];
+const dry = offlineReview;
 
 // a name for the board: the profile's name if it is a real one, else a friendly made-up name that stays the same
 function boardName() {
@@ -47,11 +47,11 @@ export function showDailyIntro(showModal, hideModal, start) {
   if (rec) return showDailyResult(showModal, hideModal, start, k, true);
   const fan = '<div class="dfan" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>';
   showModal('<div class="dintro"><button class="x" id="dX" aria-label="Close">×</button>' + fan + '<p class="dkick">Today\'s deal · ' + dailyDate(k) + '</p><h2 class="dtitle">Daily Deal</h2>' +
-    '<p class="dlede">Everyone in the world gets the <b>same cards</b> today. Beat the computer in <b>as few turns as you can</b> and see where you rank.</p>' +
+    '<p class="dlede">Same cards for everyone. Beat the computer in <b>as few turns as possible</b>. Only your first deal counts.</p>' +
     '<div class="dfacts"><div><b>' + (st || 0) + '</b><small>day streak</small></div><div><b>' + nextDealIn() + '</b><small>next deal</small></div></div>' +
-    '<h3 class="dlock"><span aria-hidden="true">🔒</span> Same rules for everyone</h3>' +
+    '<h3 class="dlock">Same rules for everyone</h3>' +
     // a grid, no lines: each card on the left going down, what it does on the right (Matt, 12 Dec)
-    '<div class="drules" role="table" aria-label="Today\'s special cards">' +
+    '<div class="drules" role="table" aria-label="Today\'s action cards">' +
     RULES.map(r => '<span class="dc" role="cell" aria-hidden="true">' + r[0] + '</span><span class="dr" role="cell">' + r[1] + '</span>' + (r[2] && RSYM[r[2]] ? '<i class="dsym ' + r[2] + '" role="cell" aria-hidden="true">' + RSYM[r[2]] + '</i>' : '<span role="cell"></span>')).join('') + '</div>' +
     (used ? '<p class="dnote">You\'ve already used today\'s go, so this one is practice.</p>' : '') +
     '<div class="btns"><button class="btn" id="dBack">Not now</button><button class="btn primary big" id="dDeal">' + (used ? 'Practise (does not count)' : 'Play today\'s deal') + '</button></div></div>');
@@ -102,7 +102,7 @@ export async function fillBoard(day) {
   const b = await fetchBoard(day);
   lastBoard = b;
   const rank = $('#dRank'); if (!rank) return;
-  if (!b || !b.players) { rank.textContent = dry() ? '' : 'You\'re one of the first players today. Check back later to see your rank.'; return; }
+  if (!b || !b.players) { rank.textContent = dry() ? 'Preview score saved on this device only.' : 'You\'re one of the first players today. Check back later to see your rank.'; return; }
   // a ranking of three people means nothing, so it opens at 10 players (UX review, 13 Dec)
   if (b.players < 10) { rank.innerHTML = 'So far today: <b>' + b.players + '</b> player' + (b.players === 1 ? '' : 's') + '. Ranks appear at 10 players.'; const hh = $('#dHist'); if (hh) hh.innerHTML = ''; return fillTop(b); }
   rank.innerHTML = b.better != null ? 'Better than <b>' + b.better + '%</b> of ' + b.players + ' player' + (b.players === 1 ? '' : 's') + ' today' + (b.rank ? ' · #' + b.rank : '') : b.players + ' player' + (b.players === 1 ? '' : 's') + ' so far today';
@@ -147,10 +147,13 @@ export function headerDot() {
 }
 
 // one way in, from anywhere (header, opening card, setup): the intro, or today's result if already played
-export function openDaily() {
+export function openDaily(back) {
   // the Daily is its own game (Tally, 11 Dec): clear the opening card and any house-rule card, so no editable rules sit under the intro
   ['#coach', '#trules', '#trules-gone', '#rhint'].forEach(s => { const e = document.querySelector(s); if (e) e.remove(); });
   showDailyIntro(showModal, hideModal, () => newGame({ daily: dayKey() }));
+  if (typeof back === 'function') {
+    document.querySelectorAll('#dX,#dBack,#dClose').forEach(button => { button.onclick = back; });
+  }
 }
 
 // First open of each day: the Daily is offered once, with an X. Pressing X (or anything else) shows it no more today.

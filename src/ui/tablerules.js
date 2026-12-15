@@ -1,8 +1,8 @@
 // This table's rules, without stopping play (Matt, 6 Dec; 12 Dec: shown at the start of every game).
-// 1. At the deal, a small card on the felt lists every special card with its symbol, the same symbols the cards wear
+// 1. At the deal, a small card on the felt lists every action card with its symbol, the same symbols the cards wear
 //    and the This table sheet uses. House changes are added under it. Closing it (or your first move) shrinks it into
 //    the ⓘ at the top right, so players know where it lives.
-// 2. The first time a special card lands in a game, one short caption with its symbol shows by the pile for about
+// 2. The first time a action card lands in a game, one short caption with its symbol shows by the pile for about
 //    two seconds. It never needs a tap, never takes a tap (pointer-events: none) and shows once per rank per game.
 // Neither ever sits over the player's own cards.
 import Shed from '../engine.js';
@@ -25,22 +25,25 @@ export function showTableRules(force) {
   if (!force && !(g.phase === 'swap' || g.turns === 0)) return; // a fresh deal only, not a reconnect mid-game
   hideWelcome(); // the opening card goes once a game is dealt; the rules card takes its place (Matt, 12 Dec)
   const std = Meta.isStandard(g.rules);
+  const quick = std && !force;
+  const brief = {2:'Reset, pile stays', 7:'Same or lower', 8:'Skip next', 10:'Burn, go again'};
   const rows = Shed.RANK_LIST.filter(k => g.rules.ranks[k].effect).map(k => {
     const e = g.rules.ranks[k].effect;
-    return '<li><span class="rl-sym ' + e + '">' + (RSYM[e] || '') + '</span><b>' + esc(k) + '</b> ' + esc(Shed.EFFECT_INFO[e]) + '</li>';
+    return '<li><span class="rl-sym ' + e + '">' + (RSYM[e] || '') + '</span><b>' + esc(k) + '</b> ' + esc(quick && brief[k] || Meta.effectText(g.rules, k)) + '</li>';
   });
   // the standard rules that are not a card's job are listed too: ace high, and four of a kind burning (Matt, 13 Dec)
-  rows.push('<li><span class="rl-sym" style="visibility:hidden"></span><b>Ace</b> is high</li>');
+  rows.push('<li><span class="rl-sym" style="visibility:hidden"></span><b>Ace</b> is high' + (std ? ', 3 is low' : '') + '</li>');
   if (g.rules.fourOfAKindBurns) rows.push('<li><span class="rl-sym quad">' + RSYM.quad + '</span><b>4×</b> four of a kind burns</li>');
   // house changes that are not a card's job, e.g. "Four of a kind does not burn"
   const extra = Meta.houseLines(g.rules).filter(l => !/ = /.test(l));
   const c = document.createElement('section');
   c.id = 'trules';
+  if (!force) c.className = quick ? 'dealt quick' : 'dealt';
   c.setAttribute('role', 'region');
   c.setAttribute('aria-label', std ? 'Rules at this table' : 'House rules at this table');
   c.innerHTML = '<button class="x" id="trX" aria-label="Close">×</button><b>' + (std ? 'Standard rules' : 'House rules at this table') + '</b>' +
-    '<small>' + (std ? 'Each symbol on a card is what it does.' : 'Changes from the standard rules. Each symbol on a card is what it does.') + '</small>' +
-    (rows.length ? '<ul class="trl">' + rows.join('') + '</ul>' : '<p class="trnone">No special cards on this table.</p>') +
+    '<small>' + (quick ? 'Swap hand and face-up cards before you lock in.' : std ? 'Each symbol on a card is what it does.' : 'Changes from the standard rules. Each symbol on a card is what it does.') + '</small>' +
+    (rows.length ? '<ul class="trl">' + rows.join('') + '</ul>' : '<p class="trnone">No action cards on this table.</p>') +
     (extra.length ? '<small class="trx">' + esc(extra.join('. ')) + '.</small>' : '') +
     '<div class="cbtns"><button class="btn sm primary" id="trOk">Got it</button><span class="trnote">Find these any time under ⓘ</span></div>';
   $('#table').appendChild(c);

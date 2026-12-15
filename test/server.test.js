@@ -28,10 +28,9 @@ function choose(v) {
   const z = p.hand.length ? 'hand' : p.up.length ? 'up' : 'down';
   if (z === 'down') return { type: 'blind', id: p.myDown[0] };
   const by = {};
-  // the same pool as the engine: once the draw pile is finished, hand and face-up cards play together
-  const pool = v.drawCount === 0 ? p.hand.concat(p.up) : p[z];
+  const pool = p[z];
   for (const c of pool) (by[c.rank] = by[c.rank] || []).push(c);
-  const ok = Object.values(by).filter(g => Shed.canPlayCard(v.rules, g[0], v.pile)).sort((a, b) => v.rules.ranks[a[0].rank].power - v.rules.ranks[b[0].rank].power);
+  const ok = Object.values(by).filter(g => (!v.openingRank || g[0].rank === v.openingRank) && Shed.canPlayCard(v.rules, g[0], v.pile)).sort((a, b) => v.rules.ranks[a[0].rank].power - v.rules.ranks[b[0].rank].power);
   return ok.length ? { type: 'play', ids: ok[0].map(c => c.id) } : { type: 'pickup' };
 }
 

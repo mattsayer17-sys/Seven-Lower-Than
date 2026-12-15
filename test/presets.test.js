@@ -152,10 +152,10 @@ test('standard rules: the Standard preset is the standard game, and house lines 
   assert.deepEqual(M.houseLines(std), []);
   assert.deepEqual(M.houseLines({}), ['8 is a plain card here', 'No face-down follow-up']);
   const house = P.PRESETS.find(p => p.id === 'house').opts;
-  assert.deepEqual(M.houseLines(house), ['3 = Stinger: only a 3 goes on it', '4 = Invisible: the card under still counts']);
+  assert.deepEqual(M.houseLines(house), ['3 = Stinger: only 3 or 4', '4 = Invisible: the card under still counts']);
   const r = Shed.makeRuleset(house);
   assert.equal(M.nonStandardHint(r, '8'), null, 'a standard card gets no reminder');
-  assert.equal(M.nonStandardHint(r, '3'), '3 = Stinger: only a 3 goes on it');
+  assert.equal(M.nonStandardHint(r, '3'), '3 = Stinger: only 3 or 4');
   assert.equal(M.nonStandardHint(Shed.makeRuleset({ skipOn: true, skipRank: '9' }), '9'), '9 = Skip a go', 'a standard job on a different card is a house rule');
   assert.equal(M.isStandard(r), false);
 });

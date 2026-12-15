@@ -660,11 +660,11 @@ html.land #app{max-width:none}
 #boot{position:fixed;inset:0;z-index:5000;background:#0b1530;transition:opacity .5s ease}
 #boot.gone{opacity:0;pointer-events:none}
 .bs{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;opacity:0}
-.bs1{animation:bsSplash 3s ease forwards;background:#0c0d10;color:#ece8df}
+.bs1{animation:bsSplash 1.25s ease forwards;background:#0c0d10;color:#ece8df}
 .sayer .sy-a{margin:0;padding-left:.5em;font:300 34px/1 "Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:.5em;color:#ece8df}
 .sayer .sy-b{margin:12px 0 0;padding-left:.7em;font:500 12px/1 Helvetica,Arial,sans-serif;letter-spacing:.7em;color:#8f98a3}
 .sayer .sy-rule{display:block;width:48px;height:1px;background:#ece8df;margin-top:22px;opacity:.6}
-.bs2{animation:bsIn .5s ease 3s forwards;padding:0;justify-content:flex-start}
+.bs2{animation:bsIn .35s ease 1.25s forwards;padding:0;justify-content:flex-start}
 @keyframes bsSplash{0%{opacity:0}13%{opacity:1}87%{opacity:1}100%{opacity:0}}
 @keyframes bsIn{to{opacity:1}}
 .sslogo{width:132px;height:132px;display:block}
@@ -672,11 +672,9 @@ html.land #app{max-width:none}
 .bt{margin:0;font-family:Impact,"Archivo Narrow","Archivo Condensed",sans-serif;font-weight:400;font-size:clamp(52px,16vw,84px);letter-spacing:.02em;color:#e3c58e;line-height:1}
 .btop{flex:1 1 50%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px}
 .btag{margin:16px 0 0;max-width:300px;font-size:17px;line-height:1.4;color:#f3ecdc}
-.btap{margin:28px 0 0;font:600 12px/1 Helvetica,Arial,sans-serif;letter-spacing:.3em;text-transform:uppercase;color:#c9a56a;animation:btapPulse 1.6s ease-in-out infinite}
-@keyframes btapPulse{0%,100%{opacity:.35}50%{opacity:1}}
 .bword{width:250px;height:auto;display:block;margin:0 auto}
 .bdl{position:absolute;left:50%;top:16%;width:0;height:0;--cw:72px}
-.bdl .card{position:absolute;left:calc(var(--cw)*-.5 + var(--x,0px));top:0;width:var(--cw);transform-origin:50% 250%;opacity:0;transform:rotate(var(--r)) translateY(40px);animation:bsDeal .6s cubic-bezier(.2,.7,.2,1) calc(3s + var(--d)) forwards}
+.bdl .card{position:absolute;left:calc(var(--cw)*-.5 + var(--x,0px));top:0;width:var(--cw);transform-origin:50% 250%;opacity:0;transform:rotate(var(--r)) translateY(40px);animation:bsDeal .6s cubic-bezier(.2,.7,.2,1) calc(1.25s + var(--d)) forwards}
 @keyframes bsDeal{to{opacity:1;transform:rotate(var(--r)) translateY(var(--y))}}
 .bfelt{flex:1 1 50%;width:100%;position:relative;background:radial-gradient(ellipse at 50% 35%,#2a7a55,#1d5a3f 60%,#134330);border-top:1px solid rgba(227,197,142,.35);overflow:hidden}
 /* 13 Dec: opening choice for returning players */
@@ -685,3 +683,110 @@ html.land #app{max-width:none}
 .homeBtns .btn.big{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:72px;padding:12px 14px;font-size:19px}
 .homeBtns .btn.big small{font-size:13px;font-weight:400;opacity:.85}
 .homeHow{margin:0;text-align:center}
+
+/* Guided hand uses the header space so both players' cards stay visible. */
+#app.walk{--lesson-height:96px}
+#app.walk header{height:var(--lesson-height);visibility:hidden}
+#app.walk #cap{top:env(safe-area-inset-top);left:0;right:0;height:var(--lesson-height);box-sizing:border-box;padding:6px 14px;border:0;border-bottom:1px solid var(--brass);border-radius:0;background:#0b1530;box-shadow:none;animation:none;font-size:15px;line-height:1.3}
+#app.walk #cap b{font-size:14px;line-height:24px;margin-bottom:2px;padding-right:120px}
+#app.walk #cap .cb{position:absolute;top:0;right:10px;margin:0;gap:0}
+#app.walk #cap button{min-height:44px;padding:0 8px}
+#app.walk #capSkip{font-size:13px;color:var(--bone)}
+#app.walk #cap:has(#capNext:not(.hidden)) #capSkip,#app.walk #bPick{display:none}
+#app.walk .card.glow .front{box-shadow:0 0 0 3px #ffd476,0 6px 12px #07132966}
+#app.walk #capPause{font-size:13px;color:var(--brass2)}
+#app.walk #cap:has(#capNext:not(.hidden)) #capPause,#app.walk #msg{display:none}
+@media(max-width:365px){#app.walk #cap{font-size:14px;padding:6px 10px}#app.walk #cap b{padding-right:112px;font-size:12px}}
+@media(max-width:345px){#app.walk{--lesson-height:116px}}
+@media(prefers-reduced-motion:no-preference){#app.walk #table:not(.hideui) .card:not(.fly){transition-duration:.68s,.7s,.6s,.3s}}
+
+/* Setup badges follow each card through layout changes. */
+#swapCue{position:absolute;z-index:810;pointer-events:none;transform:translate(-50%,-50%) rotate(var(--angle));width:32px;height:32px;padding:3px;border:2px solid #f4d38c;background:#102041;color:#ffe3a3;border-radius:50%;box-shadow:0 3px 8px #07132955}
+#swapCue svg{display:block;width:100%;height:100%}
+#app.walk .card.swap-target .front{box-shadow:0 0 0 3px #ffd476,0 6px 12px #07132966}
+.card.swap-open::after,.card.swap-locked::after{content:"";position:absolute;pointer-events:none;top:-10px;left:50%;transform:translateX(-50%);width:22px;height:22px;border-radius:50%;background:#103d36 center/16px no-repeat;border:1.5px solid #f4d38c;box-shadow:0 2px 4px #07132955}
+.card.swap-open::after{background-color:#103d36;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff4da' stroke-width='2.3' stroke-linecap='round'%3E%3Cpath d='M14 11V6a4 4 0 0 1 8 0'/%3E%3Crect x='5' y='11' width='14' height='10' rx='2'/%3E%3Cpath d='M12 15v2'/%3E%3C/svg%3E")}
+.card.swap-locked::after{background-color:#f5d38c;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b1530' stroke-width='2.3' stroke-linecap='round'%3E%3Cpath d='M8 11V7a4 4 0 0 1 8 0v4'/%3E%3Crect x='5' y='11' width='14' height='10' rx='2'/%3E%3Cpath d='M12 15v2'/%3E%3C/svg%3E")}
+@media(prefers-reduced-motion:no-preference){.card.swap-locked::after{animation:sealCard .36s ease-out both;animation-delay:var(--seal-delay,0ms)}@keyframes sealCard{0%{transform:translate(-50%,-6px) scale(.65);opacity:0}65%{transform:translate(-50%,0) scale(1.15)}100%{transform:translate(-50%,0) scale(1);opacity:1}}}
+
+/* The same deck carries through from the lobby to the last trick. */
+.royal{position:absolute;left:26%;width:48%;top:8%;height:84%;border:1px solid currentColor;border-radius:4%}
+#modal:has(.club){background:radial-gradient(ellipse at 50% 36%,#226f5b,#104739 42%,#0b2330 74%,#09142b);padding:0}
+#modal .sheet:has(.club){background:transparent;border:none;box-shadow:none;padding:0;max-width:460px;height:100%}
+.club{display:flex;flex-direction:column;align-items:center;min-height:100%;padding:max(18px,env(safe-area-inset-top)) 22px max(6px,env(safe-area-inset-bottom));text-align:center}
+.sheet .club h2{color:#fff6e3;margin:auto 0 0;width:79%}
+.club .word{display:block;width:100%;height:auto}
+.sheet .club p{font-size:16px;color:#edf6ed;margin:6px 0 0}
+.spread{--cw:min(23vw,15dvh,110px);width:100%;height:calc(var(--cw)*2.18);position:relative;margin:auto 0}
+.spread i{position:absolute;left:calc(50% - var(--cw)*.5);top:9%;width:var(--cw);height:calc(var(--cw)*1.4);font-style:normal;transform-origin:center 216%;transform:rotate(var(--tilt));filter:drop-shadow(-3px 6px 5px #02091260)}
+.spread .back{transform:none}
+.club .homeBtns{width:100%;margin:0;gap:clamp(8px,1.6dvh,14px)}
+.club .homeBtns .btn.big{position:relative;align-items:start;justify-content:center;text-align:left;padding:9px 30px 9px 18px;min-height:clamp(60px,10.4dvh,80px);border-radius:16px;box-shadow:0 4px 0 #040e20, inset 0 1px #ffffff30}
+.club .homeBtns .btn:not(.primary){background:linear-gradient(#20385c,#14264a);border:1px solid #506580;color:white}
+.club .homeBtns .btn.primary{background:linear-gradient(#ffe5b6,#e2b973);color:#101c35;border:1px solid #ffeaca}
+.club .homeBtns .btn.big:after{content:"";position:absolute;right:19px;top:44%;width:8px;height:8px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg)}
+.club #hHow{min-height:46px;margin:6px 0 auto;color:#f1d8a7}
+.sheet .btns.stick{z-index:3}
+.sheet .btns.stick .btn{min-height:46px;padding-inline:10px}
+.sheet .finish{text-align:center;padding:4px 0 10px}
+.finish>span{display:block;font:50px/1 Georgia;color:#ebc788;margin-bottom:8px}
+.sheet .finish h2{font-size:28px;color:#fff4db}
+.sheet .finish p{margin:6px auto}
+#modal :focus-visible{outline:3px solid #ffda8d;outline-offset:2px}
+@media(max-height:730px){
+ .sheet .dintro .dfan{display:none}
+ .sheet .dintro .dfacts{margin:8px 0}
+ .sheet .dintro .drules{row-gap:5px}
+ .sheet .dintro .btns{margin-top:12px}
+}
+#modal .sheet:focus{outline:none}
+#pickRules{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:48px;padding:10px 13px;border-radius:12px;border:1px solid #55678d;background:#0c1a38;color:#fff;font-size:15px;margin-top:14px}
+#pickRules b{color:#edd1a0;overflow-wrap:anywhere}
+#pickRules b:after{content:" ›";padding-left:6px}
+.sheet:has(#rNew) .tabs{position:sticky;top:-20px;background:#14244d;z-index:2;padding-top:6px}
+.sheet .seg button,.sheet .tabs button{min-height:44px}
+.sheet .row small,.sheet h3,.sheet .tab:not(.on){color:#bac9e3}
+.sheet .dintro .btns .btn{min-height:50px;padding:9px;font-size:16px}
+@media(max-height:730px){
+ .sheet .dintro .drules .dc{height:37px;width:30px}
+ .sheet .dintro .dlock{margin:6px 0}
+ .sheet .dintro .dfacts>div{padding-block:5px}
+ .sheet .dintro .dkick{margin:0 24px 4px;font-size:12px}
+}
+body:has(#modal:not(.hidden)) #toast{visibility:hidden}
+#status,#msg{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#status{font-size:clamp(12px,3.6vw,15px)}
+.recap{display:flex;margin-bottom:14px;border-radius:12px;background:#0c1b3b;padding:12px 0}
+.recap span{width:50%;text-align:center;font-size:13px;color:#cad6ea}
+.recap span+span{border-left:1px solid #394a68}
+.recap b{display:block;color:#f6dcac;font-size:22px}
+.sheet:has(.primer) .btns{gap:8px}
+.sheet:has(.primer) .btns button{font-size:15px}
+@media(max-width:355px){
+ header{padding-inline:7px;gap:5px}
+ header .brand .word{height:17px}
+ .hbtns{gap:6px}
+ #trOk{white-space:nowrap}
+}
+#trules.dealt{max-height:var(--rules-room);overflow-y:auto;overscroll-behavior:contain;padding-right:14px;touch-action:pan-y}
+#trules.dealt>small:first-of-type{margin-right:28px}
+#trules.dealt .x{top:0;right:0;width:44px;height:44px}
+#trules.dealt #trOk{min-height:40px;white-space:nowrap}
+#trules.quick ul.trl{grid-template-columns:1fr 1fr;gap:8px 10px}
+#trules.quick ul.trl li{gap:5px;line-height:1.2}
+#trules.quick ul.trl li:nth-child(5) .rl-sym{display:none}
+#trules.quick .cbtns{border-top:1px solid #ffffff25;padding-top:8px}
+.sheet .phead{position:sticky;top:-20px;background:#14244d;z-index:2;padding:6px 0;border-bottom:1px solid #354b70}
+.sheet #pClose{width:44px;height:44px}
+.sheet:has(#pClose) .avs{display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:6px}
+.sheet:has(#pClose) .av{width:100%;height:44px}
+.sheet .stat3 b{font-variant-numeric:tabular-nums}
+/* The installed app extends behind iOS system UI. Absolute sheets need their own insets. */
+#modal:not(.walk):not(:has(.club)){
+ padding-top:max(14px,env(safe-area-inset-top));
+ padding-bottom:max(14px,env(safe-area-inset-bottom));
+ padding-inline:max(14px,env(safe-area-inset-left)) max(14px,env(safe-area-inset-right))
+}
+/* Continue the felt beneath the home indicator. The hand stays inside the safe area. */
+#table{margin-bottom:calc(0px - env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom)}
+#chatPanel{bottom:calc(6px + env(safe-area-inset-bottom))}

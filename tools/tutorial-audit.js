@@ -1,133 +1,102 @@
-// Audits the Learn lesson against the game rules. Runs the real lesson at phone size and, at every caption,
-// reads the game state and the on-screen card positions after they have settled.
-// Checks: 52 cards in play, 3 hand / 3 face-up / 3 face-down for each player, the face-up cards are on
-// separate spots, and the lesson ends with the CPU picking up.
-// Usage: node tools/tutorial-audit.js dist/index.html
+// Drive the real home button and touch targets through the final blind flip.
 'use strict';
 const puppeteer = require('puppeteer-core');
-const path = require('path');
-
-const file = path.resolve(process.argv[2] || 'dist/index.html');
-const wait = ms => new Promise(r => setTimeout(r, ms));
-
+const assert = require('node:assert/strict');
+const file = require('path').resolve(process.argv[2] || 'dist/index.html');
 (async () => {
-  const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-gpu'] });
+  const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', args: ['--no-sandbox', '--disable-gpu'] });
   const page = await browser.newPage();
-  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
-  await page.evaluateOnNewDocument(() => {
-    localStorage.clear();
-    localStorage.setItem('ms.settings', JSON.stringify({ transparentOn: false, skipOn: false, blindFollow: false, custom: [] }));
-    document.addEventListener('DOMContentLoaded', () => {
-      const st = document.createElement('style');
-      st.textContent = '#boot{display:none!important}*{transition:none!important}';
-      document.head.appendChild(st);
-    });
-  });
-  await page.goto('file://' + file);
-  await page.waitForFunction(() => window.__ms && window.__ms.demo, { timeout: 15000 });
-  await wait(300);
-  page.evaluate(() => { window.__ms.demo(); return true; }).catch(() => {});
-  await wait(1500);
-
-  const problems = [];
-  const seen = [];
-  let lastCap = '', swapped = false, tapped = null, shownAt = 0, quietSince = 0, done = false;
-  const t0 = Date.now();
-  while (!done && Date.now() - t0 < 240000) {
-    const rules = await page.evaluate(() => {
-      const b = document.querySelector('#trOk');
-      return !!(b && b.offsetParent !== null);
-    });
-    if (rules) { await wait(1500); await page.evaluate(() => document.querySelector('#trOk').click()); await wait(600); continue; }
-
-    const s = await page.evaluate(() => {
-      const cap = document.querySelector('#cap');
-      const visible = cap && !cap.classList.contains('hidden');
-      const btn = document.querySelector('#capNext');
-      const btnShown = btn && !btn.classList.contains('hidden');
-      const glow = document.querySelector('.card.glow');
-      return { visible, text: visible ? document.querySelector('#capT').textContent : '', btnText: btnShown ? btn.textContent : '', glowId: glow ? glow.dataset.id : null };
-    });
-
-    if (s.visible) {
-      quietSince = 0;
-      if (s.text !== lastCap) {
-        lastCap = s.text; shownAt = Date.now();
-        await wait(1600); // let the cards land before reading them
-        const st = await page.evaluate(() => {
-          const g = window.__ms.game();
-          const cnt = p => [p.hand.length, p.up.length, p.down.length].join('/');
-          const up = g.players[0].up.map(c => { const el = document.querySelector('.card[data-id="' + c.id + '"]'); return el ? Math.round(el.getBoundingClientRect().left) : null; });
-          return {
-            total: g.draw.length + g.pile.length + g.burned.length + g.players.reduce((n, p) => n + p.hand.length + p.up.length + p.down.length, 0),
-            me: cnt(g.players[0]), cpu: cnt(g.players[1]), draw: g.draw.length, pile: g.pile.map(c => c.rank + c.suit).join(','), up,
-            phase: g.phase
-          };
-        });
-        const dn = await page.evaluate(() => { const g = window.__ms.game(); return g.players[0].down.map(c => { const el = document.querySelector('.card[data-id="' + c.id + '"]'); return el ? Math.round(el.getBoundingClientRect().left) : null; }); });
-        st.downX = dn;
-        if (st.draw > 0 && (dn.filter(x => x != null).length !== 3 || new Set(dn.map(x => Math.round((x || 0) / 20))).size < 3)) problems.push(label + ': face-down cards not all on screen in separate spots (' + dn.join(',') + ')');
-        seen.push(st);
-        const label = s.text.replace(/\s+/g, ' ').slice(0, 60);
-        if (st.total !== 52) problems.push(label + ': ' + st.total + ' cards in play, not 52');
-        if (st.draw > 0) {
-          // while the draw pile has cards: at least 3 in hand (more after a pick-up is fine), exactly 3 face-up and 3 face-down
-          for (const [who, v] of [['me', st.me], ['cpu', st.cpu]]) {
-            const [h, u, d] = v.split('/').map(Number);
-            if (h < 3 || u !== 3 || d !== 3) problems.push(label + ': ' + who + ' has ' + v + ' (hand/up/down) while the draw pile has cards');
-          }
-        }
-        const xs = st.up.filter(x => x != null);
-        if (xs.length === 3 && new Set(xs.map(x => Math.round(x / 20))).size < 3) problems.push(label + ': face-up cards overlap (' + xs.join(',') + ')');
-        console.log('CAP', label, JSON.stringify(st));
-      }
-      if (s.text.indexOf('Your best cards') >= 0) swapped = true;
-      if (false) {
-        await page.evaluate(() => {
-          const g = window.__ms.game(), me = g.players[0];
-          document.querySelector('.card[data-id="' + me.hand[0].id + '"]').click();
-        });
-        await wait(900);
-        await page.evaluate(() => {
-          const g = window.__ms.game(), me = g.players[0];
-          document.querySelector('.card[data-id="' + me.up[0].id + '"]').click();
-        });
-        await wait(1200);
-        swapped = true;
-        await page.evaluate(() => document.querySelector('#capNext').click());
-        await wait(600);
-        continue;
-      }
-      if (s.btnText === 'Continue' && Date.now() - shownAt >= 3500) {
-        await page.evaluate(() => document.querySelector('#capNext').click());
-        await wait(500);
-        continue;
-      }
+  page.setDefaultTimeout(90000);
+  try {
+    await page.setViewport({width: Number(process.env.WIDTH || 390), height: Number(process.env.HEIGHT || 844), hasTouch: true});
+    if (process.env.QUICK) await page.evaluateOnNewDocument(() => { window.__MS_FAST = true; window.__MS_WELCOME = true; });
+    page.on('console', m => { if (m.type() === 'error') console.error(m.text()); });
+    await page.goto(process.env.AUDIT_URL || 'file://' + file);
+    if (process.env.QUICK) await page.addStyleTag({content:'.card,.inner{transition:none!important}'});
+    await page.waitForSelector('#hLearn', {visible:true});
+    await page.waitForSelector('#boot',{hidden:true});
+    await page.tap('#hLearn');
+    const caption = async text => {
+      await page.waitForFunction(t => document.querySelector('#capT').innerText.includes(t), {}, text);
+      console.log('Reached', text);
+    };
+    await caption('Your nine cards');
+    assert.equal(await page.$$eval('.swap-open', cards => cards.length), 3);
+    await page.tap('#capPause');
+    await new Promise(r => setTimeout(r, 800));
+    assert.equal(await page.$eval('#capPause',el=>el.textContent), 'Resume');
+    if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+'/start.png'});
+    await page.tap('#capPause');
+    for (const [title, from, to] of [['Save your best cards','10','3'],['Keep the King','A','4']]) {
+      await caption(title);
+      const pair = await page.evaluate(() => {
+        const p = window.__ms.game().players[0], t = window.__ms.tour().exchange;
+        return [p.hand.find(c=>c.id===t.id).rank,p.up.find(c=>c.id===t.dest).rank,!!document.querySelector('#swapCue').offsetWidth];
+      });
+      assert.deepEqual(pair,[from,to,true]);
     }
+    await caption('Lock in');
+    assert.deepEqual(await page.evaluate(()=>window.__ms.game().players[0].up.map(c=>c.rank)), ['10','A','K']);
+    await caption('Locked in');
+    assert.equal(await page.$$eval('.swap-locked', cards => cards.length), 3);
+    assert.equal(await page.$eval('#swapCue', el => el.hidden), true);
+    const step = async (prompt, code) => {
+      console.log(prompt, code);
+      await page.waitForFunction(t => document.querySelector('#capT').innerText.includes(t), {}, prompt);
+      if (process.env.SHOTS && !['3 of 5','4 of 5'].includes(prompt)) await page.screenshot({path:process.env.SHOTS + '/' + prompt + '.png'});
+      const state = await page.evaluate(code => {
+        const g = window.__ms.game(), me = g.players[0];
+        const cards = [...g.draw,...g.pile,...g.burned,...g.players.flatMap(p => [...p.hand,...p.up,...p.down])];
+        const target = code === '*' ? me.hand[0] : [...me.hand,...me.up].find(c=>c.rank+c.suit===code);
+        const sel = target ? '.card[data-id="'+target.id+'"]' : code;
+        const slots = row => new Set(row.map(c => Math.round(document.querySelector('.card[data-id="'+c.id+'"]').getBoundingClientRect().left/20))).size;
+        return {sel, count:cards.length, unique:new Set(cards.map(c=>c.id)).size, pile:g.pile.length, turn:g.turn, burned:g.burned.length,
+          valid:g.players.every(p=>p.hand.length>=3 && p.up.length===3 && p.down.length===3), slots:[slots(me.down),slots(me.up)]};
+      },code);
+      assert.equal(state.count,52);
+      assert.equal(state.unique,52);
+      assert.ok(state.valid);
+      if(prompt==='Your turn again') {
+        assert.equal(state.pile,0);
+        assert.equal(state.turn,0);
+        assert.ok(state.burned>0);
+      }
 
-    if (!process.env.NOTAP && s.glowId && s.glowId !== tapped && Date.now() - shownAt >= 1800) {
-      tapped = s.glowId;
-      await page.evaluate(id => document.querySelector('.card[data-id="' + id + '"]').click(), s.glowId);
-      await wait(900);
-      await page.evaluate(() => { const b = document.querySelector('#bPlay'); if (b && !b.classList.contains('hidden')) b.click(); });
-      await wait(900);
-      continue;
-    }
-
-    if (!s.visible) {
-      if (!quietSince) quietSince = Date.now();
-      if (Date.now() - quietSince > 4000 && swapped) done = true;
-    }
-    await wait(150);
-  }
-  await browser.close();
-
-  if (!seen.length) problems.push('the lesson showed no captions');
-  if (!swapped) problems.push('the swap step never appeared');
-  if (errors.length) problems.push('page errors: ' + errors.join(' | '));
-  console.log(problems.length ? 'FAIL\n' + problems.join('\n') : 'PASS: ' + seen.length + ' captions checked against the rules');
-  process.exit(problems.length ? 1 : 0);
-})().catch(e => { console.error(e); process.exit(1); });
+      if(prompt.startsWith('1 of')) assert.deepEqual(state.slots,[3,3]);
+      if (['3 of 5','4 of 5'].includes(prompt)) return;
+      await page.waitForSelector(state.sel,{visible:true});
+      await page.tap(state.sel);
+      if(code==='*') {
+        await page.waitForFunction(sel => document.querySelector('#bPlay').offsetWidth || !window.__ms.game().players[0].hand.some(c=>String(c.id)===document.querySelector(sel).dataset.id), {}, state.sel);
+        if(await page.$eval('#bPlay',b=>!!b.offsetWidth && !b.disabled)) await page.tap('#bPlay');
+      }
+    };
+    for(const [i,c] of ['3S','4H','2H','9C','10H'].entries()) await step((i+1)+' of 5',c);
+    await step('Your turn again','*');
+    await caption('Three Queens');
+    if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+'/up.png'});
+    await caption('Three face down');
+    if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+'/down.png'});
+    await caption('Four of a kind');
+    assert.equal(await page.evaluate(()=>window.__ms.game().pile.length),0);
+    await caption('The 5 stays with you');
+    assert.deepEqual(await page.evaluate(()=>window.__ms.game().players[0].hand.map(c=>c.rank)),['5']);
+    await caption('You’re out!');
+    assert.deepEqual(await page.evaluate(()=>{
+      const g=window.__ms.game(), p=g.players[0];
+      return [g.phase,p.out,p.hand.length,p.up.length,p.down.length,g.pile.slice(-3).map(c=>c.rank)];
+    }),['over',true,0,0,0,['6','7','5']]);
+    await page.waitForSelector('#capNext',{visible:true});
+    await page.tap('#capNext');
+    console.log('Tapped Finish',await page.$eval('#cap', el=>el.className));
+    await page.waitForSelector('#hLearn',{visible:true});
+    assert.deepEqual(errors,[]);
+    console.log('PASS guided hand');
+  } catch(e) {
+    console.error(e,errors); console.error( await page.$eval('#capT',el=>el.innerText));
+    await page.screenshot({path:'/tmp/shipfail.png'});
+    throw e;
+  } finally { await browser.close(); }
+})();

@@ -26,13 +26,13 @@ Shiphead is Sh*thead, also known as Shed: the card game everyone knows by one na
 Play the same or higher. Get rid of every card. The last one holding cards is the Shiphead.
 
 YOUR HOUSE RULES
-Twos reset, tens burn, four of a kind clears the pile. Then switch on your own: Lower than, Skip a go, Invisible card, Stinger, face-down follow-ups, and more. Pick which card does what. Save your rules and share them as a code.
+Twos reset, sevens mean the same or lower, eights skip and tens burn. Four of a kind clears the pile. Add a Stinger, make a card invisible or change how blind flips work. Pick which card does what. Save your rules and share them as a code.
 
 PLAY FRIENDS ONLINE
 Make a table and send the link. Friends tap it and sit straight down. No accounts, no passwords. Vote on rule changes at the table. Add a computer player to fill a seat. If someone wanders off, the computer plays their go.
 
 FEEL EVERY MOVE
-Pairs lift together and play with one tap. Tens burn the pile in a fireball. Stingers lock it down. And when it comes to the last face-down card, the heartbeat starts.
+Pairs lift together. Play both or keep one back. Tens burn the pile in a fireball. Stingers lock it down. And when it comes to the last face-down card, the heartbeat starts.
 
 ON YOUR OWN
 Play the computer at three levels, anytime, even offline. Daily deal: the same cards for everyone, one go a day, share your result and keep your streak going.
@@ -58,23 +58,23 @@ First release. Deal in, set your house rules, and play friends online.
 ## App Privacy (nutrition label)
 Tracking: **No.** Third-party advertising or analytics: **None.**
 
-Data collected, all for **App Functionality**, all **linked to the player's anonymous account**, none used for tracking:
+Data used for app functionality includes the following. Check linkage and analytics separately before submission.
 - Identifiers: User ID (a random account ID made when you first play online)
 - User Content: Gameplay Content (moves and results of online games), Other User Content (display name, preset reactions, reports)
 - Contact Info: Email Address, only if the player chooses Save your progress (App Functionality: sign-in code and restoring progress). If they also tick the news box, Developer's Advertising or Marketing too.
 
 Not collected: name, phone, location, contacts, photos, health, financial info, browsing, purchases, diagnostics.
-Solo play collects nothing; profiles and records stay on the device.
+The app also sends play events, including offline-mode games when connected. Review Product Interaction for analytics, the persistent random identifier and linkage, feedback content, and Daily Deal scores and leaderboard names before confirming the App Store privacy answers. Solo profiles stay on the device unless the player saves progress. Verify privacy answers against the shipping configuration and SDKs.
 
 ## Sign-in information for App Review
 No sign-in needed. Notes for the reviewer:
 
-> Shiphead needs no account. Solo play works offline from the first launch. To try online play on one device: tap New, choose Friends online, tap Next: online table, make a table, then tap "Add a computer player" and Start game. The computer plays its own moves. Press and hold an opponent's name to block or report them. Profile > Delete my data removes the online account and everything on the device.
+> No sign-in is required to play. Solo play works offline from the first launch. To try online play on one device, tap Play a game, Friends online, Continue, then Make a table. Add a computer player and start the game. The computer plays its own moves. Press and hold an opponent's name to block or report them. Profile > Delete my data removes the online account and everything on the device.
 
 ## Before submitting
 - [x] Apple Developer membership active (approved, Team ID 96F8Q7PUN7, individual, renews 4 Dec 2027); Team ID in public/.well-known/apple-app-site-association
 - [ ] APNs key: secrets APNS_KEY, APNS_KEY_ID, APNS_TEAM_ID, APNS_TOPIC=com.playshiphead.app in Supabase
 - [ ] App record created in App Store Connect with the bundle ID above
-- [ ] Codemagic connected; tag `ios-0.1.0` builds and uploads to TestFlight
+- [ ] Codemagic connected; verify the iOS TestFlight run for the candidate commit and confirm processing in App Store Connect
 - [ ] TestFlight check on a real iPhone: haptics, invite link opens the table, notification arrives, Delete my data
 - [ ] Screenshots uploaded (6.9-inch set), text above pasted, age rating and privacy answered

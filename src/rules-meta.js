@@ -121,11 +121,20 @@ function describeChange(change, opts) {
   }
 }
 
+function effectText(r, rank) {
+  const e = r.ranks[rank].effect;
+  if (e === 'burn') return 'Burns the pile. Discard it and go again';
+  if (e !== 'stinger') return Shed.EFFECT_INFO[e];
+  const invisible = Shed.RANK_LIST.filter(k => r.ranks[k].effect === 'transparent');
+  const exception = invisible.length ? ' or an invisible ' + invisible.join(' or ') : '';
+  return 'Stinger. Only another ' + rank + exception + ' can follow. No 2 or 10. Discard the stinger on pickup.';
+}
+
 // One line per active rule, for showing the table's current rules.
 function summarise(opts) {
   const r = opts && opts.ranks ? opts : Shed.makeRuleset(opts);
   const out = [];
-  for (const k of Shed.RANK_LIST) if (r.ranks[k].effect) out.push(k + ': ' + Shed.EFFECT_INFO[r.ranks[k].effect]);
+  for (const k of Shed.RANK_LIST) if (r.ranks[k].effect) out.push(k + ': ' + effectText(r, k));
   if (r.fourOfAKindBurns) out.push('Four of a kind in a row burns the pile');
   if (r.blindFollow) out.push('Face-down follow-up: after a face-down card goes on, try another; a match goes on, a miss goes in your hand');
   return out;
@@ -144,7 +153,7 @@ function diffStandard(opts) {
 }
 const isStandard = opts => { const d = diffStandard(opts); return !d.extra.length && !d.missing.length; };
 
-// The same difference as short lines a player can take in at a glance: "3 = Stinger: only a 3 goes on it", "8 is a plain card".
+// The same difference as short lines a player can take in at a glance: "3 = Stinger: only 3 or 4", "8 is a plain card".
 function houseLines(opts) {
   const r = opts && opts.ranks ? opts : Shed.makeRuleset(opts);
   const out = [];
@@ -156,19 +165,23 @@ function houseLines(opts) {
 }
 
 // One short line for a card whose job is not the standard one, for the first time it lands in a game.
-const SHORT = { transparent: 'Invisible: the card under still counts', stinger: 'Stinger: only a {r} goes on it', reverse: 'Reverse: play changes direction', again: 'Play again',
-  pickup: 'Next player picks up the pile', redNext: 'Next card must be red', blackNext: 'Next card must be black', skip: 'Skip a go', lower: 'Play the same or lower next', reset: 'Reset: anything goes on it', burn: 'Burns the pile' };
+const SHORT = { transparent: 'Invisible: the card under still counts', stinger: 'Stinger', reverse: 'Reverse: play changes direction', again: 'Play again',
+  pickup: 'Next player picks up the pile', redNext: 'Next card must be red', blackNext: 'Next card must be black', skip: 'Skip a go', lower: 'Play the same or lower next', reset: 'Reset. Pile stays, any card next', burn: 'Burns the pile' };
 const STD_EFFECT = { '2': 'reset', '7': 'lower', '8': 'skip', '10': 'burn' };
 function nonStandardHint(ruleset, rank) {
   const e = ruleset && ruleset.ranks && ruleset.ranks[rank] && ruleset.ranks[rank].effect;
   if (!e || STD_EFFECT[rank] === e) return null;
-  return rank + ' = ' + SHORT[e].replace('{r}', rank);
+  return rank + ' = ' + effectHint(ruleset, rank);
 }
 // The caption under a special card the first time it lands in a game: every special card, standard ones too (Matt, 12 Dec).
 function effectHint(ruleset, rank) {
   const e = ruleset && ruleset.ranks && ruleset.ranks[rank] && ruleset.ranks[rank].effect;
   if (!e || !SHORT[e]) return null;
-  return SHORT[e].replace('{r}', rank);
+  if (e === 'stinger') {
+    const invisible = Shed.RANK_LIST.filter(k => ruleset.ranks[k].effect === 'transparent');
+    return 'Stinger: only ' + [rank, ...invisible].join(' or ');
+  }
+  return SHORT[e];
 }
 
-module.exports = { STANDARD, diffStandard, isStandard, houseLines, nonStandardHint, effectHint, FLAGS, RANK_KEYS, PICKABLE, LABEL, heldRanks, applyChange, describeChange, summarise, rankOf };
+module.exports = { effectText, STANDARD, diffStandard, isStandard, houseLines, nonStandardHint, effectHint, FLAGS, RANK_KEYS, PICKABLE, LABEL, heldRanks, applyChange, describeChange, summarise, rankOf };

@@ -5,11 +5,11 @@
 
   // Every rank has a power (its order) and at most one effect. Nothing else in the engine knows about specific ranks.
   const EFFECT_INFO = {
-    reset: 'Plays on anything, next player starts fresh',
+    reset: 'Resets play. The pile stays and any card can follow',
     burn: 'Burns the pile, you go again',
-    lower: 'Next player must play equal or lower',
+    lower: 'Match or play lower. A match repeats the rule',
     transparent: 'Invisible, the card underneath still counts. Plays on anything',
-    skip: 'Next player misses their turn',
+    skip: 'Skips the next player. With two players, you go again',
     reverse: 'Reverses the direction of play (with 2 players you go again)',
     again: 'You play again',
     pickup: 'Next player must pick up the pile',
@@ -199,6 +199,7 @@
       }
     });
     g.turn = best < 0 ? 0 : best;
+    g.openingRank = best < 0 ? null : g.players[best].hand.find(c => !effect(g.rules, c) && power(g.rules, c) === bestPow).rank;
     g.phase = 'play';
   }
 
@@ -209,11 +210,12 @@
     return null;
   }
 
-  // 14 Dec (Matt, Tally's kings): once the draw pile is finished, hand and face-up cards play as one pool, so two kings in
-  // hand and two face-up can go out together. Before that, the hand comes first and face-up cards wait for an empty hand.
+  // Face-up matches can join a play that empties the entire hand without a refill.
   function playPool(g, p) {
-    if (!g.draw.length && (p.hand.length || p.up.length)) return p.hand.concat(p.up);
     const z = zone(g, p);
+    if (z === 'hand' && !g.draw.length && p.hand.every(c => c.rank === p.hand[0].rank)) {
+      return p.hand.concat(p.up.filter(c => c.rank === p.hand[0].rank));
+    }
     return z === 'hand' || z === 'up' ? p[z] : [];
   }
 
@@ -223,7 +225,7 @@
     const by = {};
     for (const c of playPool(g, p)) (by[c.rank] = by[c.rank] || []).push(c);
     const out = [];
-    for (const r of Object.keys(by)) if (canPlayCard(g.rules, by[r][0], g.pile)) out.push(by[r]);
+    for (const r of Object.keys(by)) if ((!g.openingRank || r === g.openingRank) && canPlayCard(g.rules, by[r][0], g.pile)) out.push(by[r]);
     return out;
   }
   function canAnyPlay(g, pi) {
@@ -326,10 +328,15 @@
     if (followOpen(g, pi)) return { ok: false, err: 'try a face-down card or tap Done' };
     const p = g.players[pi], z = zone(g, p);
     if (z !== 'hand' && z !== 'up') return { ok: false, err: 'bad zone' };
-    const cards = cardIds.map(id => playPool(g, p).find(c => c.id === id));
+    if (new Set(cardIds).size !== cardIds.length) return { ok: false, err: 'bad cards' };
+    const pool = playPool(g, p);
+    const cards = cardIds.map(id => pool.find(c => c.id === id));
     if (!cards.length || cards.some(c => !c)) return { ok: false, err: 'bad cards' };
     if (cards.some(c => c.rank !== cards[0].rank)) return { ok: false, err: 'mixed ranks' };
+    if (g.openingRank && cards[0].rank !== g.openingRank) return { ok: false, err: 'wrong opening rank' };
+    if (cards.some(c => p.up.includes(c)) && !p.hand.every(c => cardIds.includes(c.id))) return { ok: false, err: 'bad cards' };
     if (!canPlayCard(g.rules, cards[0], g.pile)) return { ok: false, err: 'illegal' };
+    g.openingRank = null;
     const zones = cards.map(c => (p.hand.includes(c) ? 'hand' : 'up'));
     p.hand = p.hand.filter(c => !cardIds.includes(c.id));
     p.up = p.up.filter(c => !cardIds.includes(c.id));
@@ -340,7 +347,7 @@
     g.lastEvent = ev;
     const out = checkOut(g, pi);
     // last face-up card gone: the go stays open so a face-down card of the same rank can follow it (Matt, 4 Dec)
-    if (z === 'up' && g.rules.blindFollow && !p.up.length && !p.hand.length && p.down.length && !burned && !out && g.phase === 'play') {
+    if (zones.includes('up') && g.rules.blindFollow && !p.up.length && !p.hand.length && p.down.length && !burned && !out && g.phase === 'play') {
       g.follow = { pi, rank: cards[0].rank, count: cards.length, last: cards[cards.length - 1] };
       ev.open = true;
       return { ok: true, burned, event: ev, out, over: false };

@@ -19,7 +19,7 @@ const sv = (s, cls) => '<svg' + (cls ? ' class="' + cls + '"' : '') + ' viewBox=
 
 // Symbols on the card face, one per rule (Matt, 11 Dec). Shown only when the table's rules give that rank the effect.
 const RSYM = {
-  burn: '🔥',
+  burn: '<svg viewBox="0 0 32 32" fill="none"><path fill="#ff663e" d="M14 1Q27 9 22 17Q26 16 26 11C37 34 2 37 4 19Q5 14 10 10Q9 16 12 16Q17 10 14 1"/><path fill="#ffda70" d="M17 13C16 20 8 21 12 27Q17 32 21 26Q24 21 17 13"/></svg>',
   // four of a kind: four cards in a stack, so it never shares the flame of a 10 (Matt, 13 Dec)
   quad: '<svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round"><rect x="8" y="32" width="28" height="42" rx="4"/><rect x="26" y="24" width="28" height="42" rx="4"/><rect x="44" y="16" width="28" height="42" rx="4"/><rect x="62" y="8" width="28" height="42" rx="4"/></svg>',
   lower: '<svg viewBox="0 0 100 100"><path d="M50 16V80M28 58L50 80L72 58" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -43,16 +43,43 @@ function ruleSym(c) {
   return eff && RSYM[eff] ? '<div class="rsym ' + eff + '" aria-hidden="true">' + RSYM[eff] + '</div>' : '';
 }
 
-function faceHTML(c) {
+// Each court is drawn twice around the centre of the card, like a printed deck.
+function portrait(c) {
+  const gold = '#eac16d', ink = '#13254a';
+  const trim = Shed.RED[c.suit] ? '#bb2439' : '#335685';
+  const hat = {
+    K: 'M8 6L21 16L30 3L39 16L52 6L47 24H13Z',
+    Q: 'M10 23L7 11L19 16L22 7L30 13L38 7L41 16L53 11L50 23Z',
+    J: 'M7 22Q13 -4 44 8L54 18L45 24Z'
+  };
+  const half = `<path fill="${trim}" d="M0 61V9L60 60V73Z"/>
+    <path fill="${ink}" d="M9 58L13 18H46L50 52L60 56V60H0Z"/>
+    <path fill="#ffe3ac" d="M21 22H44V31L49 36L44 37L42 44L33 46V53L21 47Z"/>
+    <path fill="${gold}" d="${hat[c.rank]}"/>
+    <path fill="${trim}" d="M11 18H49V24H11Z"/>
+    <path fill="#fff2c7" d="M30 15L35 21L30 26L25 21Z"/>
+    <path fill="${ink}" d="M33 29L43 28L39 32Z M37 39H44L41 41Z"/>
+    <path stroke="${gold}" stroke-width="2" fill="none" d="M16 26Q22 35 11 46M21 26Q27 36 16 48"/>
+    ${c.rank === 'K' ? '<path fill="#13254a" d="M25 31L36 42L43 43L38 55L25 48Z"/>' : ''}
+    <path fill="${trim}" d="M0 60V51L17 44L44 60Z"/>
+    <path stroke="${gold}" stroke-width="4" d="M5 50L21 60M16 45L41 60"/>
+    <path fill="${gold}" d="M51 47L56 54L51 61L46 54Z"/>`;
+  return `<svg class="royal" viewBox="0 0 60 120" preserveAspectRatio="none" aria-hidden="true"><rect width="60" height="120" fill="#fbefd4"/>${half}<g transform="rotate(180 30 60)">${half}</g><path stroke="${gold}" stroke-width="3" d="M0 60H60"/></svg>`;
+}
+
+export function displayCard(rank, suit) {
+  return rank ? faceHTML({ rank, suit }, false) : '<div class="back"></div>';
+}
+
+function faceHTML(c, effects = true) {
   if (c.hidden) return '<div class="front"></div>';
   const red = Shed.RED[c.suit] ? ' red' : '';
   let art = '';
   if (PIPS[c.rank]) art = '<div class="art">' + PIPS[c.rank].map(([x, y]) => '<span class="p' + (y > 50 ? ' f' : '') + '" style="left:' + x + '%;top:' + y + '%">' + sv(c.suit) + '</span>').join('') + '</div>';else if (c.rank === 'A') art = '<div class="art"><span class="p ace" style="left:50%;top:50%">' + sv(c.suit) + '</span></div>';else {
-    const cr = '<svg class="crown" viewBox="0 0 100 70"><use href="#crown' + c.rank + '"/></svg>';
-    art = '<div class="art" style="left:26%;right:26%;top:8%;bottom:8%"><div class="court"><div class="plate">' + cr + '<span class="L">' + c.rank + '</span>' + sv(c.suit, 'cs') + '</div></div></div>';
+    art = portrait(c);
   }
   const idx = '<b>' + c.rank + '</b>' + sv(c.suit);
-  return '<div class="front s' + c.suit + red + '"><div class="idx tl">' + idx + '</div><div class="idx br">' + idx + '</div>' + art + ruleSym(c) + '</div>';
+  return '<div class="front s' + c.suit + red + '"><div class="idx tl">' + idx + '</div><div class="idx br">' + idx + '</div>' + art + (effects ? ruleSym(c) : "") + '</div>';
 }
 
 function buildCard(c) {

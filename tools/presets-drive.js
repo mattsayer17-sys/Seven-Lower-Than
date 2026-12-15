@@ -5,13 +5,13 @@ const path = require('path');
 const assert = require('node:assert/strict');
 const P = require('../src/presets.js');
 (async () => {
-  const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-gpu'] });
+  const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-gpu'] });
   const page = await browser.newPage();
   await page.setViewport({ width: 420, height: 900 });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.evaluateOnNewDocument(() => { window.__MS_FAST = true; localStorage.clear(); });
-  await page.goto('file://' + path.resolve(process.argv[2]));
+  await page.goto(process.env.AUDIT_URL || 'file://' + path.resolve(process.argv[2]));
   const ev = (fn, ...a) => page.evaluate(fn, ...a);
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const until = async (fn, label) => { for (let i = 0; i < 300; i++) { if (await ev(fn)) return; await wait(20); } throw new Error('timeout: ' + label); };

@@ -419,8 +419,9 @@ function showProfile() {
   const achGot = ACH.filter(a => p.ach[a.id]), achTodo = ACH.filter(a => !p.ach[a.id]);
   const ach = (achGot.length ? '<h4 class="ahd">Unlocked</h4><div class="achs">' + achGot.map(achCard).join('') + '</div>' : '') + (achTodo.length ? '<h4 class="ahd">To unlock</h4><div class="achs">' + achTodo.map(achCard).join('') + '</div>' : '');
   const profs = store.P.list.map(q => '<button class="chip pb' + (q.id === p.id ? ' on' : '') + '" data-id="' + q.id + '"><span class="chav">' + avHTML(q.av) + '</span>' + esc(q.name) + '</button>').join('');
-  const avs = AVATARS.map(a => '<button class="av' + (a === p.av ? ' on' : '') + '" data-a="' + a + '" aria-label="Avatar">' + avHTML(a) + '</button>').join('');
-  showModal('<div class="phead"><h2>Profile</h2><button class="x phx" id="pClose" aria-label="Close">×</button></div>' + saveCardHTML() + '<h3>Players</h3><div class="chips">' + profs + '</div>' + '<label class="flab" for="pName">Your name</label><div class="inp"><input id="pName" maxlength="16" value="' + esc(p.name) + '"><button class="btn" id="pSave">Save name</button></div><div class="note err" id="pNote" role="status"></div>' + '<h3>Avatar</h3><div class="avs">' + avs + '</div>' + '<h3>Record</h3><div class="stat3"><div><b>' + p.g + '</b><small>Played</small></div><div><b>' + p.w + '</b><small>Won</small></div><div><b>' + p.m + '</b><small>Shiphead</small></div></div>' + '<h3>Head to head</h3>' + rows + (human ? '' : '<p class="note" style="margin-top:8px">Play friends online and your record against each of them builds here, the same on their phone as on yours.</p>') + '<h3>Achievements ' + Object.keys(p.ach).length + '/' + ACH.length + '</h3>' + ach + '<label class="flab" for="pNew">Add a player</label><div class="inp"><input id="pNew" maxlength="16" placeholder="Player name"><button class="btn" id="pAdd">Add player</button></div>' + adsProfileHTML() + fbButtonHTML() + LEGAL);
+  const names = ['Spade','Heart','Club','Diamond','Crown','Anchor'];
+  const avs = AVATARS.map((a, i) => '<button class="av' + (a === p.av ? ' on' : '') + '" data-a="' + a + '" aria-label="' + names[i] + ' avatar" aria-pressed="' + (a === p.av) + '">' + avHTML(a) + '</button>').join('');
+  showModal('<div class="phead"><h2>Profile</h2><button class="x phx" id="pClose" aria-label="Close">×</button></div>' + '<h3>Record</h3><div class="stat3"><div><b>' + p.g + '</b><small>Played</small></div><div><b>' + p.w + '</b><small>Won</small></div><div><b>' + p.m + '</b><small>Shiphead</small></div></div>' + saveCardHTML() + '<h3>Players</h3><div class="chips">' + profs + '</div>' + '<label class="flab" for="pName">Your name</label><div class="inp"><input id="pName" maxlength="16" value="' + esc(p.name) + '"><button class="btn" id="pSave">Save name</button></div><div class="note err" id="pNote" role="status"></div>' + '<h3>Avatar</h3><div class="avs">' + avs + '</div>' + '<h3>Head to head</h3>' + rows + (human ? '' : '<p class="note" style="margin-top:8px">Play friends online and your record against each of them builds here, the same on their phone as on yours.</p>') + '<h3>Achievements ' + Object.keys(p.ach).length + '/' + ACH.length + '</h3>' + ach + '<label class="flab" for="pNew">Add a player</label><div class="inp"><input id="pNew" maxlength="16" placeholder="Player name"><button class="btn" id="pAdd">Add player</button></div>' + adsProfileHTML() + fbButtonHTML() + LEGAL);
   wireAdsProfile(showProfile);
   wireFbButton(showModal, showProfile);
   wireLegal();
@@ -435,7 +436,13 @@ function showProfile() {
     p.av = b.dataset.a;
     save();
     updateStats();
-    showProfile();
+    // Keep focus, scroll position and any name still being edited.
+    document.querySelectorAll('.avs .av').forEach(option => {
+      option.classList.toggle('on', option === b);
+      option.setAttribute('aria-pressed', String(option === b));
+    });
+    const icon = $('.pb.on .chav');
+    if (icon) icon.innerHTML = avHTML(p.av);
   });
   $('#pSave').onclick = () => {
     const nc = Names.check($('#pName').value);

@@ -6,14 +6,14 @@ const puppeteer = require('puppeteer-core');
 const path = require('path');
 const assert = require('node:assert/strict');
 (async () => {
-  const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-gpu'] });
+  const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-gpu'] });
   for (const [w, h, n] of [[375, 667, 16], [375, 667, 24], [390, 844, 16], [320, 568, 14]]) {
     const page = await browser.newPage();
     await page.setViewport({ width: w, height: h });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.evaluateOnNewDocument(() => { window.__MS_FAST = true; localStorage.clear(); });
-    await page.goto('file://' + path.resolve(process.argv[2]));
+    await page.goto((process.env.AUDIT_URL || 'file://' + path.resolve(process.argv[2])));
     const ev = (fn, ...a) => page.evaluate(fn, ...a);
     const wait = ms => new Promise(r => setTimeout(r, ms));
     const until = async (fn, label, k = 600) => { for (let i = 0; i < k; i++) { if (await ev(fn)) return; await wait(25); } throw new Error('timeout: ' + label); };

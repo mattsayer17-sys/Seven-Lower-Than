@@ -64,7 +64,9 @@ window.__ms = {
 };
 updateStats();
 applyFelt();
-newGame();
+const returning = !!(prof()?.flags.welcomed || prof()?.flags.offer || prof()?.g);
+const params = new URLSearchParams(location.search);
+newGame({ lobby: !FAST && !params.has('show') });
 initShowcase();
 // Every visit starts on the setup sheet with the last choices ticked. First-timers get the welcome instead.
 // An invite link (?join=CODE) goes straight to that table instead.
@@ -79,6 +81,7 @@ initShowcase();
     if (p) p.flags.welcomed = true;
     showOnline({ join });
   } else if (p && (p.flags.welcomed || p.flags.offer || p.g > 0) && (!FAST || window.__MS_START)) { if (window.__MS_START) showSetup('game'); else showHome(); }
+  else if (!FAST && !params.has('show')) maybeWelcome();
 }
 // the iPhone app: invite links and notification taps open the table
 initNative({ onJoin: join => showOnline({ join }), onAuth: frag => finishSocialReturn(frag) });
@@ -92,19 +95,19 @@ const welcomeTimer = setInterval(() => { maybeWelcome(); const p = prof(); if (p
 let dailyTries = 0;
 const dailyTimer = setInterval(() => { if (maybeDailyPrompt() || ++dailyTries > 60) clearInterval(dailyTimer); }, 800);
 
-// 14 Dec: the loading screens (Sayer Studios, then the Shiphead title card) stay up 3 s each, then fade out
+// Both opening cards advance automatically.
 {
   const boot = document.getElementById('boot');
   const hide = () => { if (!boot) return; boot.classList.add('gone'); setTimeout(() => boot.remove(), 600); };
   const tbl = document.getElementById('table');
   if (boot && tbl) boot.style.setProperty('--backimg', getComputedStyle(tbl).getPropertyValue('--backimg')); // the same card back as the game
   if (boot) {
-    if (FAST) boot.style.display = 'none';
+    if (FAST || returning || params.has('join') || matchMedia('(prefers-reduced-motion: reduce)').matches) boot.remove();
     else {
-      // Apple: a splash should not hold a new player out of the game. The intro runs at least 2 s, then a tap skips it.
+      // An early tap can still dismiss the artwork.
       const t0 = performance.now();
-      boot.addEventListener('pointerdown', () => { if (performance.now() - t0 >= 2000) hide(); });
-      requestAnimationFrame(() => setTimeout(hide, 6000));
+      boot.addEventListener('pointerdown', () => { if (performance.now() - t0 >= 600) hide(); });
+      requestAnimationFrame(() => setTimeout(hide, 2600));
     }
   }
 }

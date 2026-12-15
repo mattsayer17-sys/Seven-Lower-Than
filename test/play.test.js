@@ -622,17 +622,44 @@ test('no Done: the computer keeps trying while it has face-down cards', () => {
   assert.equal(pick.kind, 'blind');
 });
 
-// 14 Dec (Matt, Tally): once the draw pile is finished, two kings in hand and two face-up go out together
-test('after the draw pile is finished, hand and face-up cards of one rank play together', () => {
-  const mk = draw => setup({ hands: [['KS', 'KH']], ups: [['KD', 'KC']], draw, pile: ['9D'] });
-  const allIds = g => g.players[0].hand.concat(g.players[0].up).map(c => c.id);
-  // draw pile still has cards: the hand comes first, so the face-up kings cannot join the play
-  const early = mk(['2S']);
-  assert.equal(S.play(early, 0, allIds(early)).err, 'bad cards');
-  // draw pile finished: all four kings go out in one play
-  const late = mk([]);
-  const r = S.play(late, 0, allIds(late));
-  assert.equal(r.ok, true);
-  assert.equal(late.players[0].hand.length + late.players[0].up.length, 0);
-  assert.equal(late.pile.length, 0, 'four of a kind burns the pile');
+test('the lowest ordinary rank must open, including for a computer', () => {
+  const g = setup({rules:{skipOn:true,skipRank:'8',sevensLower:true},hands:[['2S','7C','8D'],['3C','10H','KS']]});
+  S.startPlay(g);
+  assert.equal(g.turn,1);
+  assert.equal(g.openingRank,'3');
+  assert.equal(playSpecs(g,1,'hand',['KS']).ok,false);
+  assert.deepEqual(S.cpuChoose(g,1).ids,ids(g,1,'hand',['3C']));
+  assert.equal(playSpecs(g,1,'hand',['3C']).ok,true);
+  assert.equal(g.openingRank,null);
+});
+
+test('the last hand queen joins two face-up queens and a blind fourth burns', () => {
+  const g=setup({rules:{blindFollow:true,fourBurns:true},hands:[['QC']],ups:[['QD','QH']],downs:[['QS','6D']],pile:['9D']});
+  const p=g.players[0];
+  const group=S.legalGroups(g,0)[0].map(c=>c.id);
+  assert.equal(group.length,3);
+  assert.equal(S.play(g,0,group.slice(1)).ok,false);
+  assert.equal(S.play(g,0,group).ok,true);
+  assert.equal(g.follow.rank,'Q');
+  assert.equal(S.playBlind(g,0,p.down[0].id).burned,true);
+  assert.equal(g.pile.length,0);
+  assert.equal(g.turn,0);
+});
+
+test('face-up matches cannot bypass a refill, a different rank or a held-back hand card', () => {
+  for (const [hand,draw] of [[['KS'],['3S']],[['KS','3H'],[]],[['KS','KH'],[]]]) {
+    const g=setup({hands:[hand], ups:[['KD','KC']],draw,pile:['9D']});
+    const p=g.players[0];
+    assert.equal(S.play(g,0,[p.hand[0].id,p.up[0].id]).ok,false);
+    assert.equal(S.play(g,0,[p.hand[0].id]).ok,true);
+    assert.equal(p.up.length,2);
+    assert.equal(p.hand.length,1);
+  }
+});
+
+test('a playable face-up card cannot save an unplayable hand', () => {
+  const g = setup({ hands: [['3S']], ups: [['AD']], draw: [], pile: ['9D'] });
+  assert.equal(S.canAnyPlay(g, 0), false);
+  assert.equal(S.pickUp(g, 0).ok, true);
+  assert.equal(S.zone(g, g.players[0]), 'hand');
 });

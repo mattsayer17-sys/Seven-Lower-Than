@@ -7,13 +7,13 @@ const puppeteer = require('puppeteer-core');
 const path = require('path');
 const assert = require('node:assert/strict');
 (async () => {
-  const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-gpu'] });
+  const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-gpu'] });
   const page = await browser.newPage();
   await page.setViewport({ width: 390, height: 844 });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.evaluateOnNewDocument(() => { window.__MS_FAST = true; window.__dailyLog = []; window.__fakeBoard = { players: 42, wins: 30, rank: 7, better: 83, hist: [{ b: 2, n: 4 }, { b: 3, n: 11 }, { b: 4, n: 9 }, { b: 6, n: 5 }, { b: 11, n: 1 }], top: [{ rank: 1, name: 'Brave Otter', res: 'win', turns: 31, left: 0 }, { rank: 2, name: 'Lucky Heron', res: 'win', turns: 38, left: 0 }, { rank: 7, name: 'You', res: 'win', turns: 52, left: 0, me: true }] }; if (!localStorage.getItem('drive-run')) { localStorage.clear(); localStorage.setItem('drive-run', '1'); } });
-  await page.goto('file://' + path.resolve(process.argv[2]));
+  await page.goto((process.env.AUDIT_URL || 'file://' + path.resolve(process.argv[2])));
   const ev = (fn, ...a) => page.evaluate(fn, ...a);
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const until = async (fn, label, n = 2400) => { for (let i = 0; i < n; i++) { if (await ev(fn)) return; await wait(50); } throw new Error('timeout: ' + label); };
