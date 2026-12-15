@@ -27,6 +27,8 @@ workflows:
         script: npm ci && npm run lint && npm test && npm run build:min
       - name: Copy into the iOS project
         script: npx cap sync ios
+      - name: Scan release for secrets and vulnerable packages
+        script: bash tools/security-check.sh
       - name: Check the iPhone app on iOS Simulator
         script: bash tools/ios-simulator.sh
       - name: Signing profiles

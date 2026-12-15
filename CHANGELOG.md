@@ -1,3 +1,4 @@
+- Security pass: verified identity at the edge, bounded requests, restricted backup fields, staged client assets separately, updated build dependencies and added redacted release scanning.
 - Unified Daily and regular win, safe and loss screens with nautical artwork. Distinguished practice results from the counted Daily score.
 - Fixed Daily Deal alignment, Finish layout, tutorial burn example and flip/discard continuity. Added a one-time single-card shortcut tip.
 - 2026-12-15: On-table tutorial narration, shared burn and final blind flip, native heartbeat bridge, swap and lock feedback, web and installed app links.

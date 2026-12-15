@@ -1,7 +1,7 @@
 {
   "appId": "com.playshiphead.app",
   "appName": "Shiphead",
-  "webDir": "dist",
+  "webDir": "dist-ios",
   "backgroundColor": "#0b1530",
   "ios": {
     "contentInset": "never",

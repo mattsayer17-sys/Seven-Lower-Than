@@ -82,7 +82,7 @@ function turnstileToken() {
     const finish = (ok, v) => { if (done) return; done = true; clearTimeout(timer); window.removeEventListener('message', onMsg); if (box) box.remove(); ok ? resolve(v) : reject(new Error('Could not sign in')); };
     const timer = setTimeout(() => finish(false), TS_WAIT);
     const onMsg = e => {
-      if (e.origin !== 'https://playshiphead.com' || !e.data || !e.data.shTurnstile) return;
+      if (!box || e.source !== box.contentWindow || e.origin !== 'https://playshiphead.com' || !e.data || !e.data.shTurnstile) return;
       if (e.data.shTurnstile === 'ok') finish(true, e.data.token);
       else if (e.data.shTurnstile === 'show') { if (box) box.style.cssText += ';width:310px;height:72px'; }
       else finish(false);

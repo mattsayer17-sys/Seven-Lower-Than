@@ -1,6 +1,7 @@
 'use strict';
 // Everything the edge function does, minus the web plumbing. `db` is a Supabase-style client (service role).
 // handle() returns { status, body }. The same code runs under test against an in-memory db.
+const SaveFields = require('../src/savefields.js');
 const Shed = require('../src/engine.js');
 const T = require('./table.js');
 const Room = require('../src/room.js');
@@ -179,13 +180,15 @@ async function handle(db, uid, b, ip, ctx) {
     const data = b.data;
     if (!data || typeof data !== 'object' || Array.isArray(data)) return reply({ error: 'Nothing to save' }, 400);
     if (JSON.stringify(data).length > SAVE_MAX) return reply({ error: 'Save too large' }, 400);
-    const { error } = await db.from('shed_saves').upsert({ user_id: uid, data, updated_at: new Date().toISOString() });
+    const backup = SaveFields.portable(data);
+    if (!backup['ms.profiles']) return reply({ error: 'Missing game profile' }, 400);
+    const { error } = await db.from('shed_saves').upsert({ user_id: uid, data: backup, updated_at: new Date().toISOString() });
     if (error) return reply({ error: 'Could not save, try again' }, 500);
     return reply({ ok: true });
   }
   if (b.op === 'save_get') {
     const r = (await db.from('shed_saves').select('data,updated_at').eq('user_id', uid).maybeSingle()).data;
-    return reply({ ok: true, save: r ? r.data : null, at: r ? r.updated_at : null });
+    return reply({ ok: true, save: r ? SaveFields.portable(r.data) : null, at: r ? r.updated_at : null });
   }
   // Marketing emails only with a clear yes (PECR): the choice, when, and the exact words the player saw, kept as the record.
   if (b.op === 'marketing') {

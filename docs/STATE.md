@@ -6,6 +6,8 @@ updates it before finishing (see CLAUDE.md). History is in CHANGELOG.md.
 Last updated: 15 Dec 2026
 
 ## Guided practice candidate
+
+Release security pass. Local multiplayer and identity boundary checks passed. Live Supabase deployment and a physical iPhone test are outstanding. Keep production JWT verification enabled. Confirm integrations before any repository visibility change.
 Daily and regular results share outcome.js. Practice games lead with the current result and keep the counted score separate.
 Single-card guidance appears after two successful Play button uses and is remembered locally. Matching-rank selection is unchanged.
 
@@ -175,11 +177,8 @@ Contact address on the policy pages is hello@playshiphead.com (tools/legal-pages
 - "shed" goes in hidden App Store keywords (Google Play bans profanity in listings).
 
 ## How to deploy the edge function
-1. `node tools/build-fn.js` makes dist/srv/handler-<sha>.mjs and dist/fn/remote-index.ts.
-2. Copy dist/srv/handler-<sha>.mjs into server/build/ (remove old ones), commit, push.
-3. `curl https://raw.githubusercontent.com/mattsayer17-sys/seven-lower-than/<commit>/server/build/handler-<sha>.mjs | cmp - dist/srv/handler-<sha>.mjs`
-4. Supabase deploy_edge_function `shed` (project fmgyzabdkityfyakmqhg, verify_jwt true) with one file index.ts = server/entry.mjs importing the handler from that commit-pinned raw.githubusercontent URL. The Supabase bundler only allows Deno's default hosts, so not vercel.app.
-5. `node tools/live-test.js 2`.
+
+See docs/RELEASE_SECURITY.md. The generated .release/supabase/functions/shed/index.ts contains the server handler. Do not use the earlier public raw GitHub import instructions for new releases.
 
 ## Tech notes and gotchas
 - verify = lint, node tests, build, build-fn, puppeteer drivers, compare.js vs src/reference.html (REWORD maps old names and deliberate copy changes). vote-drive, onboarding-drive and compare seed 42 can fail once under load; rerun alone.

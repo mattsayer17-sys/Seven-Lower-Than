@@ -1,3 +1,4 @@
+import SaveFields from '../savefields.js';
 // Save your progress (6 Dec). Play stays instant and anonymous; after a few games the player can add an email so their
 // profiles, records, streaks, achievements and online head to head survive a new phone. The email gets a 6-digit code
 // (no password). Marketing email only with the unticked box ticked, and the exact wording is kept as the record.
@@ -17,19 +18,18 @@ const set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* stora
 export const isSaved = () => get(SAVED) === '1';
 const on = () => !!CFG.saveProgress;
 
-// Everything this game keeps on the phone, except the sign-in itself.
 function snapshot() {
-  const out = {};
-  try {
-    for (const k of Object.keys(localStorage)) if (k.indexOf('ms.') === 0 && k !== 'ms.online.session' && k !== SAVED) out[k] = localStorage.getItem(k);
-  } catch (e) { /* storage blocked */ }
-  return out;
+  return SaveFields.portable(Object.fromEntries(SaveFields.keys.map(k => [k, get(k)])));
 }
 function restore(data) {
+  const backup = SaveFields.portable(data);
+  if (!backup['ms.profiles']) return;
   try {
-    for (const k of Object.keys(localStorage)) if (k.indexOf('ms.') === 0 && k !== 'ms.online.session') localStorage.removeItem(k);
-    for (const k of Object.keys(data || {})) if (k.indexOf('ms.') === 0 && k !== 'ms.online.session') localStorage.setItem(k, data[k]);
-  } catch (e) { /* storage blocked */ }
+    for (const k of SaveFields.keys) {
+      if (k in backup) localStorage.setItem(k, backup[k]);
+      else localStorage.removeItem(k);
+    }
+  } catch (e) { return; }
   set(SAVED, '1');
 }
 

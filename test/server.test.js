@@ -689,7 +689,9 @@ test('save your progress: put, get, size cap, marketing record, no name needed',
   assert.equal((await handle(db, 'u9', { op: 'save_get' })).body.save, null);
   assert.equal((await handle(db, 'u9', { op: 'save_put', data: [] })).status, 400);
   assert.equal((await handle(db, 'u9', { op: 'save_put', data: { big: 'x'.repeat(300000) } })).status, 400);
-  assert.equal((await handle(db, 'u9', { op: 'save_put', data: { 'ms.profiles': '{"list":[]}' } })).status, 200);
+  assert.equal((await handle(db, 'u9', { op: 'save_put', data: { 'ms.profiles': '{"list":[]}', 'ms.online.session': 'local', 'ms.fb': 'device', 'ms.future': 'unknown' } })).status, 200);
+  assert.deepEqual(Object.keys(db.t.shed_saves[0].data), ['ms.profiles']);
+  db.t.shed_saves[0].data['ms.fb'] = 'legacy';
   const g = await handle(db, 'u9', { op: 'save_get' });
   assert.deepEqual(g.body.save, { 'ms.profiles': '{"list":[]}' });
   assert.equal((await handle(db, 'u8', { op: 'save_get' })).body.save, null, 'saves are per account');

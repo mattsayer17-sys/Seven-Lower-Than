@@ -1,0 +1,8 @@
+[extend]
+useDefault = true
+
+# Public Supabase client identifiers only. Never exempt an entire config file.
+[[allowlists]]
+description = "Supabase publishable client key"
+regexTarget = "secret"
+regexes = ['''^sb_publishable_[A-Za-z0-9_-]+$''']

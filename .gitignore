@@ -6,3 +6,20 @@ dist/
 !store/screenshots/6.9/*.png
 store/screenshots/raw/
 !ios/App/App/Assets.xcassets/**/*.png
+
+# Local credentials and generated app assets
+.env
+.env.*
+!.env.example
+*.p8
+*.p12
+*.pem
+*.key
+*.mobileprovision
+*.keystore
+*.jks
+*.cer
+*.pfx
+.netrc
+dist-ios/
+.release/

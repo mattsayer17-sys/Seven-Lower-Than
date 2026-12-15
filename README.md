@@ -43,20 +43,20 @@ Source for the single-file game. `npm run build` bundles everything into `dist/i
 
 ## Online play
 
-Server (Supabase project "shed", edge function `shed`): `server/handler.js` holds all the logic (profile, create, join, leave, start, act) and runs unchanged against an in-memory database in tests (`server/fakedb.js`). `server/entry.mjs` is the Deno wrapper. `node tools/build-fn.js` bundles everything, the shared engine included, into `dist/fn/index.ts` for deploying. Each seat only ever reads its own row in `shed_views`, which holds that seat's redacted picture of the table. `shed_games` (the real state) is server only.
+Server (Supabase project "shed", edge function `shed`): `server/handler.js` holds all the logic (profile, create, join, leave, start, act) and runs unchanged against an in-memory database in tests (`server/fakedb.js`). `server/entry.mjs` is the Deno wrapper. `node tools/build-fn.js` bundles everything, the shared engine included, into `.release/supabase/functions/shed/index.ts` for deploying. Each seat only ever reads its own row in `shed_views`, which holds that seat's redacted picture of the table. `shed_games` (the real state) is server only.
 
 Client: `src/online.js` turns a view into a game the UI can draw (you are always seat 0, unseen cards are placeholders), keeps a shadow game in step by replaying each opponent move through the same engine calls solo play uses, and falls back to a resync if the shadow ever disagrees with the server. `src/net.js` is the fetch transport (anonymous sign-in, function calls, own-row reads). `src/ui/online.js` is the lobby and the live game. `src/online-config.js` holds the project URL and public key.
 
 Tests: `test/server.test.js` (handler, hidden cards, whole games), `test/online.test.js` (shadows follow every move with no resync), `test/net.test.js`, and `tools/online-drive.js` (the real page against bots, including a mid-game reload). With network: `node tools/live-test.js 3` plays real games against the deployed function and `node tools/live-rls.js` checks what a stranger can and cannot read or do. Both create throwaway anonymous users and tables, so clean up afterwards.
 
-Not yet in the deployed function: the `stalemate` flag in views (added to `server/table.js`). Redeploy `dist/fn/index.ts` to pick it up.
+Not yet in the deployed function: the `stalemate` flag in views (added to `server/table.js`). Redeploy `.release/supabase/functions/shed/index.ts` to pick it up.
 
 ## Hosting (Vercel)
 
 The Vercel project is `seven-lower-than` (team mattsayer17-5269s-projects). It builds the single page from source with `npm ci && node tools/build.js --minify` and serves `dist/`.
 `vercel.json` sets the security headers: a content security policy that only lets the page talk to its own origin and the Supabase project, no framing, no sniffing, HSTS, and a locked-down permissions policy.
 To go live from git: push this folder to a GitHub repo, then in Vercel open the project, Settings, Git, Connect, and pick the repo. Every push to `main` then deploys to production and every other branch gets a preview URL.
-The edge function in `server/` is deployed to Supabase separately (`node tools/build-fn.js` makes `dist/fn/index.ts`).
+The edge function in `server/` is deployed to Supabase separately (`node tools/build-fn.js` makes `.release/supabase/functions/shed/index.ts`).
 
 ## Brand
 
