@@ -6,6 +6,7 @@ updates it before finishing (see CLAUDE.md). History is in CHANGELOG.md.
 Last updated: 15 Dec 2026
 
 ## Guided practice candidate
+Daily and regular results share outcome.js. Practice games lead with the current result and keep the counted score separate.
 Single-card guidance appears after two successful Play button uses and is remembered locally. Matching-rank selection is unchanged.
 
 Use /?play=learn for the narrated tutorial and /?play=home for the menu. The branch deployment and iOS entitlement both name the guided-practice Vercel alias. Verify association on a device after installing a fresh build. The live domain needs the updated Apple association file before these paths work there. A browser sheet can still open if iOS or the referring app chooses web navigation. No code can force Safari to expand that sheet. The simulator checks UI and bridge availability. Physical haptics require a phone.

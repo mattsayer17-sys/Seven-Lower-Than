@@ -1,3 +1,4 @@
+import { outcome, lossDetail } from './outcome.js';
 import Shed from '../engine.js';
 import Meta from '../rules-meta.js';
 import { $, esc } from './dom.js';
@@ -91,8 +92,10 @@ function showOver() {
   gameEnded(g);
   trackEnd(g);
   (youMouse ? SFX.lose : SFX.win)();
-  const head = youMouse ? "You're the Shiphead" : meIdx === 0 ? "You won." : "You're safe";
-  let sub = youMouse ? 'Last one holding cards. Try another deal.' : meIdx === 0 ? 'Every card gone before anyone else. ' + g.players[g.loser].name + ' is the Shiphead.' : g.players[g.loser].name + ' is the Shiphead this round.';
+  const result = youMouse ? 'mouse' : meIdx === 0 ? 'win' : 'safe';
+  const me = g.players[0];
+  let sub = youMouse ? lossDetail(me.hand.length + me.up.length + me.down.length) :
+    (meIdx === 0 ? 'You were first out. ' : '') + g.players[g.loser].name + ' is the Shiphead.';
   if (g.stalemate) sub = 'This one ran long, so the most cards left decided it. ' + sub;
   const rows = g.finished.map((id, i) => '<div class="place' + (id === 0 ? ' me' : '') + '"><span>' + (i === g.finished.length - 1 ? 'Last' : ordinal(i + 1)) + '</span><b>' + esc(g.players[id].name) + '</b></div>').join('');
   later(() => {
@@ -104,7 +107,9 @@ function showOver() {
     const hands = left.length ? '<details class="fold hands"><summary>Show hands</summary>' + left.map(x => '<div class="row"><span><b>' + esc(x.p.name) + '</b><small>' + x.cards.map(nm).join('  ') + '</small></span></div>').join('') + '</details>' : '';
     // the Daily leads with its own result (Wordle-style), not the ordinary end-of-game sheet
     const recap = g.online ? '' : '<div class="recap"><span><b>' + g.turns + '</b>Table turns</span><span><b>' + (g._ach?.burns || 0) + '</b>Your burns</span></div>';
-    const body = dh ? dh + hands : '<div class="finish"><span aria-hidden="true">' + (youMouse ? '♠' : '♛') + '</span><h2>' + head + '</h2><p>' + esc(sub) + '</p></div>' + recap + rows + hands + rivalryHTML(g);
+    const banner = outcome(result, sub);
+    const practice = '<p class="dkick">Practice</p>' + banner;
+    const body = dh ? (g.meta.counted ? '' : practice) + dh + hands : banner + recap + rows + hands + rivalryHTML(g);
     showModal(body + saveNudgeHTML(prof()) + askHTML(g) + endLineHTML(g) + '<div class="btns stick">' + (g.online ? '' : '<button class="btn" id="endHome">Home</button>') + '<button class="btn" id="setup">Setup</button><button class="btn primary" id="again">' + (g.online ? 'Back to online' : g.meta && g.meta.daily ? 'New game' : 'Play again') + '</button></div>');
     // an ad break, when one is due, comes here: after the tap on Play again and before the deal, so it never meets a card tap
     $('#again').onclick = g.online ? showOnline : async ev => { const b = ev.currentTarget; if (b.dataset.busy) return; b.dataset.busy = '1'; await beforeNextDeal(); newGame(); };

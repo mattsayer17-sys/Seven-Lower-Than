@@ -549,8 +549,10 @@ header .hbtn::after,header #bProf::after{content:"";position:absolute;inset:-7px
 .dnote{font-size:13px;color:#c9c5b8;margin:0 0 6px}
 .btn.big{font-size:17px;padding:12px 26px;font-weight:700}
 .dbig{display:flex;flex-direction:column;align-items:center;margin:6px 0 10px}
-.dbig .dicon{font-size:42px;line-height:1;animation:dpop .6s cubic-bezier(.2,1.6,.4,1) both}
-.dbig b{font-size:20px;margin-top:4px;color:var(--brass2)}
+.dbig .dicon{width:68px;height:58px;animation:dpop .6s cubic-bezier(.2,1.6,.4,1) both}
+.sheet .dbig h2{font:750 clamp(22px,6.5vw,30px)/1.15 system-ui;letter-spacing:-.03em;color:#ffe0ac;margin:5px 0}
+.sheet .dbig p{font-size:14px;line-height:1.35;color:#e4ebfb;margin:0;text-align:center}
+@media(max-height:700px){.dbig .dicon{width:50px;height:43px}}
 @keyframes dpop{from{transform:scale(.2);opacity:0}}
 .drank{font-size:15px;margin:2px 0 8px}.drank b{color:var(--brass2);font-size:18px}
 .dhist{margin:0 auto 10px;max-width:280px}.dhist small{font-size:11px;color:#c9c5b8}
@@ -739,10 +741,6 @@ html.land #app{max-width:none}
 .club #hHow{min-height:46px;margin:6px 0 auto;color:#f1d8a7}
 .sheet .btns.stick{z-index:3}
 .sheet .btns.stick .btn{min-height:46px;padding-inline:10px}
-.sheet .finish{text-align:center;padding:4px 0 10px}
-.finish>span{display:block;font:50px/1 Georgia;color:#ebc788;margin-bottom:8px}
-.sheet .finish h2{font-size:28px;color:#fff4db}
-.sheet .finish p{margin:6px auto}
 #modal :focus-visible{outline:3px solid #ffda8d;outline-offset:2px}
 @media(max-height:730px){
  .sheet .dintro .dfan{display:none}
