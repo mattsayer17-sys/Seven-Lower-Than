@@ -1,3 +1,4 @@
+- Updated the iOS privacy manifest, account deletion wording and six App Store screenshot drafts.
 - Separated scrolling game settings from fixed actions, compacted Daily Deal, added Daily layout tests and verified the Supabase v28 packaging migration.
 - Security pass: verified identity at the edge, bounded requests, restricted backup fields, staged client assets separately, updated build dependencies and added redacted release scanning.
 - Unified Daily and regular win, safe and loss screens with nautical artwork. Distinguished practice results from the counted Daily score.

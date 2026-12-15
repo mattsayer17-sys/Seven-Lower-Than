@@ -6,6 +6,7 @@ updates it before finishing (see CLAUDE.md). History is in CHANGELOG.md.
 Last updated: 15 Dec 2026
 
 ## Guided practice candidate
+The six 6.9-inch store screenshots are browser captures. Compare them with the signed build before publishing. Verify live retention for shed_events and shed_feedback before submission.
 
 Release security pass. Local multiplayer and identity boundary checks passed. The new gameplay and security changes still need a separate server release and a physical iPhone test. Keep production JWT verification enabled. Confirm integrations before any repository visibility change.
 Daily and regular results share outcome.js. Practice games lead with the current result and keep the counted score separate.

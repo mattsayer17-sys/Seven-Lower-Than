@@ -396,7 +396,7 @@ function wireLegal() {
   if (b) b.onclick = confirmDelete;
 }
 function confirmDelete() {
-  showModal('<h2>Delete everything?</h2><p>This removes your online account, your head to head with friends, and every profile, record and setting on this phone. It cannot be undone.</p><div class="note err" id="dNote" role="status"></div><div class="btns"><button class="btn" id="dNo">Keep it</button><button class="btn danger" id="dYes">Delete</button></div>');
+  showModal('<h2>Delete your data?</h2><p>This permanently removes your online account and all profiles, results and settings on this device.</p><p>Separate Daily scores, play counts and feedback remain. See the <a href="https://playshiphead.com/privacy" target="_blank" rel="noopener">privacy policy</a> for help removing them.</p><div class="note err" id="dNote" role="status"></div><div class="btns"><button class="btn" id="dNo">Keep it</button><button class="btn danger" id="dYes">Delete</button></div>');
   $('#dNo').onclick = showProfile;
   $('#dYes').onclick = async () => {
     $('#dYes').disabled = true;
@@ -404,7 +404,7 @@ function confirmDelete() {
     const ok = await deleteOnline();
     if (!ok) { $('#dNote').textContent = "Couldn't reach the server to delete your online account. Check your connection and try again"; $('#dYes').disabled = false; return; }
     try { Object.keys(localStorage).filter(k => k.indexOf('ms.') === 0).forEach(k => localStorage.removeItem(k)); } catch (e) { /* storage blocked: nothing saved */ }
-    showModal('<h2>Deleted</h2><p>Everything is gone. The game starts fresh.</p><div class="btns"><button class="btn primary" id="dDone">OK</button></div>');
+    showModal('<h2>Deleted</h2><p>Your account and local game data have been removed.</p><div class="btns"><button class="btn primary" id="dDone">OK</button></div>');
     $('#dDone').onclick = () => location.reload();
   };
 }

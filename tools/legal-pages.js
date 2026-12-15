@@ -1,5 +1,5 @@
 'use strict';
-// Writes public/privacy.html, terms.html and support.html from one template, so the three pages share a look
+// Writes terms.html and support.html from one template, so the three pages share a look
 // and the contact details live in one place. Run: node tools/legal-pages.js
 const fs = require('fs');
 const path = require('path');
@@ -23,29 +23,8 @@ ${body}
 </main></body></html>
 `;
 
-const privacy = page('Privacy policy', `
-<p>Shiphead is a card game. We collect as little as we can, and nothing at all if you only play against the computer.</p>
-<h2>Playing on your own</h2>
-<p>Your profiles, records, achievements and settings are saved only on your device. We never see them.</p>
-<h2>Playing online</h2>
-<p>When you first go online we create an anonymous account for you. No email, phone number or password is needed. We store:</p>
-<ul>
-<li>a random account ID and the name and avatar you pick</li>
-<li>the tables you join, the moves in those games and where you finished, so games work and head to head records match on every phone</li>
-<li>quick reactions you send at a table, kept for 7 days</li>
-<li>people you block and anything you report</li>
-<li>your network address, used only to stop abuse (request counts kept for 24 hours)</li>
-</ul>
-<p>We use this only to run the game and keep it safe. We do not sell it, and there is no advertising or tracking in the game today. If that changes we will update this page and ask you first where the law requires it.</p>
-<h2>Who processes it</h2>
-<p>Game data is stored with Supabase in London (UK). The website and app files are served by Vercel. Both act only on our instructions.</p>
-<h2>How long we keep it</h2>
-<p>Unused anonymous accounts that never went online are removed after 7 days. Finished games are kept for head to head records until you delete your account.</p>
-<h2>Your rights</h2>
-<p>You can delete everything at any time: open your profile and tap <b>Delete my data</b>. This removes your online account and all data on the device straight away. You can also email us to see, correct or delete your data. Under UK GDPR you can complain to the Information Commissioner's Office (ico.org.uk).</p>
-<h2>Children</h2>
-<p>Shiphead is not made for children under 13 and we do not knowingly collect their data.</p>
-`);
+// privacy.html is maintained directly alongside the app privacy manifest.
+const privacy = fs.readFileSync(path.join(__dirname, '..', 'public', 'privacy.html'), 'utf8');
 
 const terms = page('Terms of use', `
 <p>By playing Shiphead you agree to these terms. They are short on purpose.</p>
