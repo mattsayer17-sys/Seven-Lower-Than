@@ -83,7 +83,7 @@ function humanTap(id) {
   const pool = Shed.playPool(g, me);
   const sel = store.ui.sel;
   if (sel.length && sel.includes(id)) {
-    if (sel.length === 1) return humanPlay();
+    if (sel.length === 1) return humanPlay(null, 'repeat');
     // Keeping a hand card back also keeps every face-up card back.
     store.ui.sel = sel.filter(x => x !== id && (!me.hand.includes(c) || me.hand.includes(findCard(x))));
     if (!store.ui.sel.length) { render(); return; }
@@ -108,7 +108,26 @@ function humanTap(id) {
   render();
 }
 
-function humanPlay(ids) {
+// Persist across games. If storage is unavailable, remember for this session.
+const tipKey = 'ms.doubleTapTip';
+let tipState = null;
+function recordPlay(method) {
+  if (!method || store.tour || store.settings.oneTap) return;
+  try { tipState = localStorage.getItem(tipKey) || tipState; } catch { /* private browsing */ }
+  if (tipState === 'done') return;
+  if (method === 'repeat') tipState = 'done';
+  else if (tipState === 'once') {
+    store.ui.playTip = true;
+    tipState = 'done';
+  } else tipState = 'once';
+  try { localStorage.setItem(tipKey, tipState); } catch { /* session only */ }
+}
+$('#tipDone').onclick = () => {
+  store.ui.playTip = false;
+  $('#playTip').classList.add('hidden');
+};
+
+function humanPlay(ids, method) {
   ids = ids || store.ui.sel.slice();
   if (store.ui.busy && !store.tour) hurryOwn();
   if (!ids.length || store.ui.busy) return;
@@ -121,6 +140,7 @@ function humanPlay(ids) {
   store.ui.sel = [];
   store.ui.busy = true;
   const r = Shed.play(store.game, 0, ids);
+  if (r.ok) recordPlay(method);
   if (r.ok && store.remote) store.remote.send({ type: 'play', ids });
   afterAction(r);
 }
@@ -247,7 +267,7 @@ window.addEventListener('pointermove', e => {
 window.addEventListener('pointerup', e => endDrag(e, false));
 window.addEventListener('pointercancel', e => endDrag(e, true));
 // with a group lifted, Play is "just one" (the card you tapped) and Play all is the whole group
-$('#bPlay').onclick = () => humanPlay();
+$('#bPlay').onclick = () => humanPlay(null, 'button');
 $('#bAll').onclick = () => humanPlay();
 // the pot outline takes a tap too, for when the pile is empty
 $('#ring').onclick = () => {

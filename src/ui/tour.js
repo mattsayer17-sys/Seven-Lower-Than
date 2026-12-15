@@ -203,12 +203,12 @@ function rigTour(g) {
     return all.splice(i, 1)[0];
   };
   const me = g.players[0], cp = g.players[1];
-  me.hand = ['10D', 'AS', '9C'].map(take);
+  me.hand = ['10D', 'AS', 'JC'].map(take);
   me.up = ['3S', '4H', 'KS'].map(take);
-  cp.hand = ['9D', '7C', '8D'].map(take);
+  cp.hand = ['QD', '7C', '8D'].map(take);
   g.pile = []; // a game starts with an empty pile (Matt, 14 Dec)
   // draw order: the first card drawn is last in the array (refill takes from the end)
-  const order = ['5D', '3C', '2H', '6S', '5S', '10H', '4D', '9S', '7D'].map(take);
+  const order = ['5D', '3C', '2H', '9D', '5S', '10H', '4D', '3D', '4C', '6C'].map(take);
   me.down = [all.pop(), all.pop(), all.pop()];
   cp.up = [all.pop(), all.pop(), all.pop()];
   cp.down = [all.pop(), all.pop(), all.pop()];
@@ -266,7 +266,7 @@ async function startLearn() {
     const g0 = store.game;
     await setupHand(g0);
     const cid = code => allCards(g0).find(c => c.rank + c.suit === code).id;
-    store.tour.cpu = ['7C','8D','9D','3C'].map(code => ({id:cid(code)})).concat({pickup:true}, {id:cid('6S')});
+    store.tour.cpu = ['7C','8D','QD','3C'].map(code => ({id:cid(code)})).concat({pickup:true}, {id:cid('9D')});
     const play = (code, title, text, demo) => guide(title, text, idIn(mine(), code), demo);
     await play('3S', '1 of 5 · You start', 'Lowest card starts, ignoring action cards (2, 7, 8 and 10). Tap your 3.');
     capShow('Match or beat it', 'You draw back to three while the deck lasts. They must match your 3 or play higher.');
@@ -278,16 +278,16 @@ async function startLearn() {
     await play('2H', '3 of 5 · Reset', 'The 2 resets play. The pile stays, but any card can follow.', true);
     capShow('Fresh start', 'They can play anything on your 2.');
     await cpuMove();
-    await play('9C', '4 of 5 · Play higher', 'Watch your 9 beat their 3.', true);
-    capShow('They pick up', 'They can’t match or beat your 9, so they take the pile.');
+    await play('JC', '4 of 5 · Play higher', 'Watch your Jack beat their 3.', true);
+    capShow('They pick up', 'They can’t match or beat your Jack, so they take the pile.');
     await cpuMove();
     await play('5D', 'You lead again', 'After a pickup, any card can lead. Watch the 5 start a new pile.', true);
-    capShow('They play a 6', 'Their 6 beats your 5. Your 10 can clear both cards.');
+    capShow('They play a 9', 'Their 9 beats your 5. Your 10 can clear both cards.');
     await cpuMove();
     await play('10H', '5 of 5 · Burn the pile', 'Play your 10 to move the pile to the discard pile. You go again.');
-    await guide('Your turn again', 'The pile is gone. Choose any card to start again.', null);
+    await guide('Your turn again', store.settings.oneTap ? 'Tap any card to start again.' : 'Double-tap any card to play it, or tap once and press Play.', null);
     await finishExample(g0);
-    capShow('You’re out!', 'You cleared your hand, face-up cards and hidden cards. The last player left is the Shiphead.');
+    capShow('You’re out!', 'You played every card. The last player holding cards is the Shiphead.');
     $('#capNext').textContent = 'Finish';
     $('#capNext').classList.remove('hidden');
     await new Promise(resolve => { store.demo.release = resolve; });

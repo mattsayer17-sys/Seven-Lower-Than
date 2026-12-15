@@ -1,6 +1,6 @@
 import Shed from '../engine.js';
 import { $, table } from './dom.js';
-import { ordinal, store } from './state.js';
+import { ordinal, spd, store } from './state.js';
 import { allCards, findCard } from './cards.js';
 import { beatCheck } from './beat.js';
 import { syncMirror } from './access.js';
@@ -289,6 +289,8 @@ function render() {
     z = Shed.zone(g, me);
   const canTapSwap = g.phase === 'swap' && !store.ui.busy && !store.ui.intro;
   const myTurn = g.phase === 'play' && g.turn === 0 && !store.ui.busy && !store.ui.intro;
+  if (g.phase !== 'play' || store.tour || store.settings.oneTap) store.ui.playTip = false;
+  $('#playTip').classList.toggle('hidden', !store.ui.playTip);
   table.classList.toggle('blank', store.ui.intro === 'blank');
   dailyBar(g);
   table.classList.toggle('hideui', !!store.ui.hideui);
@@ -321,6 +323,7 @@ function render() {
     el.classList.toggle('stinging', !!p.sting);
     el.classList.toggle('peek', !!p.peek);
     const bg = store.ui.big && store.ui.big.id === +id ? store.ui.big : null;
+    if (bg) el.style.setProperty('--flip-time', spd(1800) + 'ms');
     el.classList.toggle('big', !!bg);
     el.classList.toggle('tease', !!bg && bg.stage === 'tease');
     el.classList.toggle('ok', !!bg && bg.stage === 'verdict' && bg.ok);
@@ -350,6 +353,7 @@ function render() {
     el.classList.toggle('swap-locked', swaps === 'locked');
     if (swaps === 'locked') el.style.setProperty('--seal-delay', me.up.indexOf(c) * 110 + 'ms');
     el.classList.toggle('lesson-focus', !!store.tour?.focus?.includes(+id));
+    el.classList.toggle('first-play', !!(store.tour && g.openingRank && store.tour.glow === +id && !store.ui.sel.length));
     el.classList.toggle('glow', !!(store.tour && store.tour.glow === +id));
   });
   // labels
