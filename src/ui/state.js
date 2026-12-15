@@ -111,7 +111,7 @@ const save = () => {
 };
 // ---------- sound and haptics (synthesised, no files) ----------
 
-const spd = ms => FAST ? Math.min(ms, 30) : store.settings.fast ? Math.round(ms * .45) : ms;
+export const spd = ms => FAST ? Math.min(ms, 30) : store.settings.fast ? Math.round(ms * .45) : ms;
 
 const later = (fn, ms) => {
   const g0 = store.gen;

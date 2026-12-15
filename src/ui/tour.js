@@ -285,7 +285,7 @@ async function startLearn() {
     capShow('They play a 9', 'Their 9 beats your 5. Your 10 can clear both cards.');
     await cpuMove();
     await play('10H', '5 of 5 · Burn the pile', 'Play your 10 to move the pile to the discard pile. You go again.');
-    await guide('Your turn again', store.settings.oneTap ? 'Tap any card to start again.' : 'Double-tap any card to play it, or tap once and press Play.', null);
+    await guide('Your turn again', store.settings.oneTap ? 'Tap any card to start again.' : 'Tap a card to select it. Tap it again or press Play.', null);
     await finishExample(g0);
     capShow('You’re out!', 'You played every card. The last player holding cards is the Shiphead.');
     $('#capNext').textContent = 'Finish';
