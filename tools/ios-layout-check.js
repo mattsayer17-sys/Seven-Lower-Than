@@ -28,6 +28,9 @@ window.addEventListener('load', async () => {
   };
   try {
     await wait(() => visible('#hLearn') && !document.querySelector('#boot'), 'home');
+    if (window.Capacitor?.isNativePlatform() && !window.Capacitor.isPluginAvailable('ShipNative')) {
+      throw Error('Missing ShipNative heartbeat plugin');
+    }
     await screen('home', ['#hLearn','#hPlay','#hHow']);
     click('#hLearn');
     await wait(() => visible('#capPause') && document.querySelector('#capT').textContent.includes('Your nine cards'), 'lesson');

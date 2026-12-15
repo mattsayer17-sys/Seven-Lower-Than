@@ -11,6 +11,20 @@
               "join": "?*"
             },
             "comment": "invite links open the table in the app"
+          },
+          {
+            "/": "/",
+            "?": {
+              "play": "learn"
+            },
+            "comment": "Open Shiphead learn"
+          },
+          {
+            "/": "/",
+            "?": {
+              "play": "home"
+            },
+            "comment": "Open Shiphead home"
           }
         ]
       }

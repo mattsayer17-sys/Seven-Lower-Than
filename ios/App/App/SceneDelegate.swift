@@ -12,7 +12,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         #if DEBUG && targetEnvironment(simulator)
         window?.rootViewController = SimulatorBridge()
         #else
-        window?.rootViewController = CAPBridgeViewController()
+        window?.rootViewController = ShipViewController()
         #endif
         window?.makeKeyAndVisible()
 
@@ -31,7 +31,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 #if DEBUG && targetEnvironment(simulator)
 // Codemagic provides a layout check only to this simulator process. Device builds
 // contain neither the script nor the message handler. The web bundle stays intact.
-private final class SimulatorBridge: CAPBridgeViewController, WKScriptMessageHandler {
+private final class SimulatorBridge: ShipViewController, WKScriptMessageHandler {
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
         guard let script = ProcessInfo.processInfo.environment["SHIPHEAD_LAYOUT_CHECK"],

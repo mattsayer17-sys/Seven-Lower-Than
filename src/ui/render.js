@@ -25,7 +25,9 @@ function computeLayout() {
   const lesson = !!store.tour;
   const compactDuel = m === 1 && H >= 460 && H < 680;
   if (compactDuel) store.cw = Math.min(W / 5, (H - 141) / 4.32 / 1.4, 92);
-  if (lesson) store.cw = Math.max(38, Math.min(W / 5, (H - 126) / 4.22 / 1.4, 92));
+  const notch = lesson ? parseFloat(getComputedStyle(table).paddingTop) || 0 : 0;
+  const narration = lesson ? (W <= 365 ? 128 : 120) : 0;
+  if (lesson) store.cw = Math.max(32, Math.min(W / 4.85, (H - notch - 102 - narration) / 4.32 / 1.4, 92));
   store.ch = store.cw * 1.4;
   table.style.setProperty('--cw', store.cw + 'px');
   const L = {
@@ -35,7 +37,8 @@ function computeLayout() {
   const panelW = wide ? W / nTop : W / m,
     sc = lesson || compactDuel ? .5 : m === 1 ? .8 : wide ? Math.min(scT, (panelW - 16) / (store.cw * 3.16)) : Math.min(.56, (panelW - 16) / (store.cw * 3.16)),
     hs = lesson || compactDuel ? .29 : m === 1 ? .52 : wide ? sc * hsT / scT : sc * .75,
-    t0 = m === 1 ? 6 : 24;
+    t0 = notch + (m === 1 ? 6 : 24);
+  L.inset = notch;
   L.panels = cpus.map((p, k) => W * (k + .5) / m);
   L.m = m;
   L.gap = wide ? .98 : 1.35;
@@ -45,7 +48,8 @@ function computeLayout() {
   L.cpuTableCy = cpuTop + store.ch * sc * .5;
   const cpuBot = cpuTop + store.ch * sc * 1.22;
   L.statusY = cpuBot + 4;
-  const cTop = cpuBot + (lesson ? 30 : 53);
+  if (lesson) $('#cap').style.setProperty('--voice-y', (cpuBot + 6) + 'px');
+  const cTop = cpuBot + (lesson ? narration : 53);
   L.centerCy = cTop + store.ch * .5;
   L.btnY = cTop + store.ch + 8;
   const meTop = L.btnY + 44;
@@ -127,12 +131,17 @@ function computeLayout() {
     }
     if (low >= 0) for (let i = low; i < pileList.length; i++) fire.add(pileList[i].id);
   }
+  // Show all four rank corners during the existing burn hold, without adding a wait.
+  const four = store.ui.hold && g.lastEvent?.burned && pileList.length >= 4 &&
+    pileList.slice(-4).every(card => card.rank === pileList[pileList.length - 1].rank);
   pileList.forEach((c, i) => {
+    const spread = four && i >= pileList.length - 4;
+    const slot = i - pileList.length + 2.5;
     pos[c.id] = {
-      cx: pileX + (c.id * 53 % 9 - 4) * 1.6,
-      cy: L.centerCy + (c.id * 29 % 9 - 4) * 1.6,
-      rot: (c.id * 37 % 13 - 6) * 1.6,
-      s: 1,
+      cx: spread ? pileX + slot * store.cw * .36 : pileX + (c.id * 53 % 9 - 4) * 1.6,
+      cy: spread ? L.centerCy : L.centerCy + (c.id * 29 % 9 - 4) * 1.6,
+      rot: spread ? slot * 3 : (c.id * 37 % 13 - 6) * 1.6,
+      s: spread ? .91 : 1,
       z: 100 + i,
       down: false,
       nosh: i < pileList.length - 4,
@@ -340,6 +349,7 @@ function render() {
     el.classList.toggle('swap-open', swaps === 'open');
     el.classList.toggle('swap-locked', swaps === 'locked');
     if (swaps === 'locked') el.style.setProperty('--seal-delay', me.up.indexOf(c) * 110 + 'ms');
+    el.classList.toggle('lesson-focus', !!store.tour?.focus?.includes(+id));
     el.classList.toggle('glow', !!(store.tour && store.tour.glow === +id));
   });
   // labels
@@ -365,7 +375,7 @@ function render() {
     if (!l) return;
     if (L.m === 1) {
       l.style.left = '12px';
-      l.style.top = '12px';
+      l.style.top = (L.inset + 12) + 'px';
     } else {
       l.style.left = L.seats[k].cx + 'px';
       l.style.top = L.seats[k].labelTop + 'px';

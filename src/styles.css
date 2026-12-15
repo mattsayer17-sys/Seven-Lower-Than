@@ -684,11 +684,13 @@ html.land #app{max-width:none}
 .homeBtns .btn.big small{font-size:13px;font-weight:400;opacity:.85}
 .homeHow{margin:0;text-align:center}
 
-/* Guided hand uses the header space so both players' cards stay visible. */
-#app.walk{--lesson-height:96px}
-#app.walk header{height:var(--lesson-height);visibility:hidden}
-#app.walk #cap{top:env(safe-area-inset-top);left:0;right:0;height:var(--lesson-height);box-sizing:border-box;padding:6px 14px;border:0;border-bottom:1px solid var(--brass);border-radius:0;background:#0b1530;box-shadow:none;animation:none;font-size:15px;line-height:1.3}
-#app.walk #cap b{font-size:14px;line-height:24px;margin-bottom:2px;padding-right:120px}
+/* Place narration on the felt between the opponent and the active pile. */
+#app.walk header{display:none}
+#app.walk #status{display:none}
+#app.walk #table{margin-top:calc(0px - env(safe-area-inset-top));padding-top:env(safe-area-inset-top)}
+#app.walk #cap{top:var(--voice-y,15%);left:10px;right:10px;margin:auto;max-width:470px;padding:5px 12px 8px;background:rgba(9,23,42,.96);border:1px solid #d9b77b;border-radius:15px;font-size:15px;line-height:1.25;box-shadow:0 5px 14px #01160e4d}
+#app.walk #cap b{font-size:14px;line-height:26px;margin-bottom:2px;padding-right:112px}
+#app.walk .card.lesson-focus .front{box-shadow:0 0 0 2px #ffe3ac,0 5px 10px #06172f80}
 #app.walk #cap .cb{position:absolute;top:0;right:10px;margin:0;gap:0}
 #app.walk #cap button{min-height:44px;padding:0 8px}
 #app.walk #capSkip{font-size:13px;color:var(--bone)}
@@ -697,8 +699,8 @@ html.land #app{max-width:none}
 #app.walk #capPause{font-size:13px;color:var(--brass2)}
 #app.walk #cap:has(#capNext:not(.hidden)) #capPause,#app.walk #msg{display:none}
 @media(max-width:365px){#app.walk #cap{font-size:14px;padding:6px 10px}#app.walk #cap b{padding-right:112px;font-size:12px}}
-@media(max-width:345px){#app.walk{--lesson-height:116px}}
-@media(prefers-reduced-motion:no-preference){#app.walk #table:not(.hideui) .card:not(.fly){transition-duration:.68s,.7s,.6s,.3s}}
+@media(max-width:345px){#app.walk #cap b{font-size:12px;line-height:18px;min-height:26px}}
+@media(prefers-reduced-motion:no-preference){#app.walk #table:not(.hideui):not(.slowmo):not(.flipping) .card:not(.fly):not(.burning):not(.ashing){transition-duration:.68s,.7s,.6s,.3s}}
 
 /* Setup badges follow each card through layout changes. */
 #swapCue{position:absolute;z-index:810;pointer-events:none;transform:translate(-50%,-50%) rotate(var(--angle));width:32px;height:32px;padding:3px;border:2px solid #f4d38c;background:#102041;color:#ffe3a3;border-radius:50%;box-shadow:0 3px 8px #07132955}

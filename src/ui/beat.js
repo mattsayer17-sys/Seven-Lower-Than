@@ -22,7 +22,7 @@ function beat() {
 // The final face-down card: two players left and this player has nothing else. Nobody knows what it is.
 // (A last card from the hand or face up is known to its owner, so it doesn't get this.)
 function onTheLine(g) {
-  if (!g || g.phase !== 'play' || store.ui.intro || store.tour || store.demo) return -1;
+  if (!g || g.phase !== 'play' || store.ui.intro || ((store.tour || store.demo) && !store.tour?.ending)) return -1;
   if (g.players.filter(p => !p.out).length !== 2 || g.draw.length) return -1;
   const p = g.players[g.turn];
   return p && !p.out && !p.hand.length && !p.up.length && p.down.length === 1 ? g.turn : -1;

@@ -84,7 +84,14 @@ initShowcase();
   else if (!FAST && !params.has('show')) maybeWelcome();
 }
 // the iPhone app: invite links and notification taps open the table
-initNative({ onJoin: join => showOnline({ join }), onAuth: frag => finishSocialReturn(frag) });
+function openPlayLink(mode) {
+  // A link must never abandon a match, a friend's lobby or an active lesson.
+  if (store.demo || store.remote || !store.game?.meta?.lobby || !document.querySelector('#modal:not(.hidden) #hLearn')) return;
+  document.getElementById('boot')?.remove();
+  if (mode === 'learn') startDemo();
+}
+if (!params.has('join') && ['learn','home'].includes(params.get('play'))) openPlayLink(params.get('play'));
+initNative({ onPlay: openPlayLink, onJoin: join => showOnline({ join }), onAuth: frag => finishSocialReturn(frag) });
 if (location.hash.indexOf('access_token=') > -1) { const f = location.hash; history.replaceState(null, '', location.pathname + location.search); finishSocialReturn(f); }
 initAds();
 trackOpen();

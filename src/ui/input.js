@@ -8,6 +8,19 @@ import { hint, humanLegal, render, setMsg } from './render.js';
 import { advance, afterAction, hurry, hurryOwn } from './flow.js';
 import { finalFlip, isFinalFlip } from './reveal.js';
 
+// Both the lesson and live solo game use this reveal and event sequence.
+export function revealBlind(c) {
+  const g = store.game, id = c.id;
+  store.ui.busy = true;
+  if (isFinalFlip(g, 0, id)) return finalFlip(id, Shed.canPlayCard(g.rules, c, g.pile), render, () => afterAction(Shed.playBlind(g, 0, id)));
+  store.ui.reveal = id;
+  render();
+  return later(() => {
+    store.ui.reveal = null;
+    afterAction(Shed.playBlind(g, 0, id));
+  }, store.ui.beat === 0 ? 1700 : 950);
+}
+
 // ---------- input: tap and drag ----------
 function humanTap(id) {
   // the law: a tap made while an animation plays on your go is queued, not lost. Play it the moment the animation ends.
@@ -31,7 +44,10 @@ function humanTap(id) {
   if (g.phase === 'swap') {
     if (!store.tour) hideTableRules();
     if (me.hand.includes(c)) store.ui.swapSel = store.ui.swapSel === id ? null : id;else if (me.up.includes(c) && store.ui.swapSel != null) {
-      if (Shed.swap(g, 0, store.ui.swapSel, id) && store.remote) store.remote.send({ type: 'swap', hand: store.ui.swapSel, up: id });
+      if (Shed.swap(g, 0, store.ui.swapSel, id)) {
+        buzz('play');
+        if (store.remote) store.remote.send({ type: 'swap', hand: store.ui.swapSel, up: id });
+      }
       store.ui.swapSel = null;
       Shed.sortHand(g.rules, me.hand);
     }
@@ -49,14 +65,7 @@ function humanTap(id) {
   const z = Shed.zone(g, me);
   if (z === 'down' && me.down.includes(c)) {
     if (store.remote) return store.remote.blind(id);
-    store.ui.busy = true;
-    if (isFinalFlip(g, 0, id)) return finalFlip(id, Shed.canPlayCard(g.rules, c, g.pile), render, () => afterAction(Shed.playBlind(g, 0, id)));
-    store.ui.reveal = id;
-    render();
-    return later(() => {
-      store.ui.reveal = null;
-      afterAction(Shed.playBlind(g, 0, id));
-    }, store.ui.beat === 0 ? 1700 : 950);
+    return revealBlind(c);
   }
   if (!Shed.playPool(g, me).includes(c)) return;
   if (!humanLegal(c)) {
@@ -192,7 +201,10 @@ function endDrag(e, cancel) {
     if (best && bd < store.cw * .9) {
       const h = toUp ? id : best.id,
         u = toUp ? best.id : id;
-      if (Shed.swap(g, 0, h, u) && store.remote) store.remote.send({ type: 'swap', hand: h, up: u });
+      if (Shed.swap(g, 0, h, u)) {
+        buzz('play');
+        if (store.remote) store.remote.send({ type: 'swap', hand: h, up: u });
+      }
       Shed.sortHand(g.rules, me.hand);
       store.ui.swapSel = null;
     }
@@ -263,6 +275,7 @@ $('#bReady').onclick = () => {
   hideTableRules();
   store.ui.busy = true;
   store.ui.swapSel = null;
+  buzz('lock');
   if (store.remote) return store.remote.ready();
   setMsg('Face-up cards locked');
   store.ui.locked = true;

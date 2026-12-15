@@ -3,11 +3,12 @@ import { $ } from './dom.js';
 import { FAST, applyCB, applyFelt, applySkill, save, store } from './state.js';
 import { allCards } from './cards.js';
 import { render } from './render.js';
-import { cpuStep, newGame } from './flow.js';
+import { afterAction, cpuStep, newGame } from './flow.js';
 import { prof, unlock } from './profile.js';
 import { hideModal } from './sheets.js';
 
-import { humanPlay, humanTap } from './input.js';
+import { humanPlay, humanTap, revealBlind } from './input.js';
+import { buzz } from './audio.js';
 import { showHome } from './home.js';
 
 const ABORT = {
@@ -51,10 +52,14 @@ async function setupHand(g) {
   const me = g.players[0];
   const tour = store.tour;
   tour.swaps = 'open';
+  tour.focus = me.hand.map(c => c.id);
   render();
-  await explain('Your nine cards', 'Three face down, three face up, then three in hand. Only you see your hand.', 6500);
+  await explain('Your nine cards', 'Empty your hand first, then play the three face-up cards. Finish with the three hidden underneath.', 7500);
+  tour.focus = null;
+  render();
+  await explain('Take turns', 'Play the same rank or higher. Can’t play? Take the pile. Draw back to three while the deck lasts.', 8000);
   for (const [code, target, title, text] of [
-    ['10D', '3S', 'Save your best cards', 'You get one setup round. Swap any of the three face-up cards with cards in your hand.'],
+    ['10D', '3S', 'Save your best cards', 'Before play, swap any of your three face-up cards with your hand. Save the 10 for later.'],
     ['AS', '4H', 'Keep the King', 'Ace is high and 3 is low. Keep the King and swap the Ace for the 4.']
   ]) {
     const id = idIn(me.hand, code);
@@ -64,7 +69,7 @@ async function setupHand(g) {
     render();
     await explain(title, text, 6000);
     tour.exchange = null;
-    Shed.swap(g, 0, id, dest);
+    if (Shed.swap(g, 0, id, dest)) buzz('play');
     tour.glow = id;
     render();
     await hold(1900);
@@ -76,6 +81,7 @@ async function setupHand(g) {
   for (let left = 6000; left > 0 && tour.lock; left -= FAST ? 500 : 50) await hold(50);
   tour.lock = false;
   tour.swaps = 'locked';
+  buzz('lock');
   capShow('Locked in', 'No more swaps this game. Play your hand, then the face-up cards, then flip blind.');
   render();
   await hold(5200);
@@ -120,7 +126,7 @@ async function cpuMove(readTime = 4800) {
 // Jump to a separate, legal endgame example. Keep all 52 cards and use the
 // engine for each play, including the matching blind follow-ups.
 async function finishExample(g) {
-  await explain('Later in the game', 'Jump to a different finish. The deck is empty. You have one Queen in hand and two face up.', 7000);
+  capShow('Later in the game', 'The draw pile is empty. They’ve played a Queen. You have one in hand and two face up.');
   const [me, cpu] = g.players;
   const rest = allCards(g);
   const take = code => {
@@ -130,15 +136,15 @@ async function finishExample(g) {
   };
   me.hand = ['QC'].map(take);
   me.up = ['QD','QH'].map(take);
-  me.down = ['QS','6H','5D'].map(take);
-  cpu.hand = ['7C','2C'].map(take);
+  me.down = ['6H','5D','AH'].map(take);
+  cpu.hand = ['7C','9C'].map(take);
   cpu.up = ['4S','5S','8H'].map(take);
   cpu.down = ['7S','9H','JC'].map(take);
   for (const p of g.players) {
     p.up.forEach((c,i) => { c._uslot = i; });
     p.down.forEach((c,i) => { c._slot = i; });
   }
-  g.pile = [take('4D')];
+  g.pile = [take('QS')];
   g.burned = rest;
   g.draw = [];
   g.turn = 0;
@@ -146,40 +152,44 @@ async function finishExample(g) {
   store.tour.ending = true;
   store.tour.swaps = null;
   render();
-  await hold(1300);
+  await hold(7000);
   async function playCards(pi, cards) {
     const result = Shed.play(g, pi, cards.map(c => c.id));
     if (!result.ok) throw new Error(result.err);
-    render();
-    await hold(1800);
+    afterAction(result);
+    await hold(2100);
   }
   async function flip() {
-    const id = me.down[0].id;
-    store.ui.reveal = id;
-    render();
-    await hold(2000);
-    store.ui.reveal = null;
-    const result = Shed.playBlind(g, 0, id);
-    if (!result.ok) throw new Error(result.err);
-    render();
+    const card = me.down[0];
+    const before = g.lastEvent;
+    revealBlind(card);
+    await until(() => g.lastEvent !== before);
+    if (g.lastEvent === before) throw new Error('Blind reveal did not finish');
     await hold(2000);
   }
-  await explain('Three Queens', 'Play cards of the same rank together. Your last hand card can take matching face-up cards with it.', 7000);
+  await explain('Three Queens', 'Play matching ranks together. Your last hand card can bring both face-up Queens with it.', 6500);
   const queens = Shed.playPool(g, me);
   store.ui.sel = queens.map(c => c.id);
   render();
-  await hold(2000);
+  await hold(2200);
   store.ui.sel = [];
+  capShow('Four of a kind', 'Four Queens clear the pile. Four of any rank in a row do this. You go again.');
   await playCards(0, queens);
-  await explain('Three face down', 'After your last face-up card, flip one blind straight away. A matching Queen joins the play.', 6500);
+  await hold(4700);
+  await explain('Three face down', 'After your last face-up card, try a blind match. Here the pile burned, so any card can start.', 7500);
   await flip();
-  await explain('Four of a kind', 'Four Queens in a row clear the pile. Four of any rank do that. You go again.', 6500);
+  await explain('Try for another 6', 'Flip again for a match. Another 6 joins the play. A miss goes into your hand.', 6500);
   await flip();
-  await explain('Try for another 6', 'After a blind play, flip again for a match. If you miss, only that card goes into your hand.', 7000);
-  await flip();
-  await explain('The 5 stays with you', 'The 5 missed. They play a 7, so you can play your 5 and go out.', 6000);
+  await explain('The 5 stays with you', 'You missed, so keep just the 5. Your opponent plays a 7.', 5000);
   await playCards(1, [cpu.hand[0]]);
+  await explain('Back to your hand', 'The 7 allows a 5. Play it before you turn over your last hidden card.', 5200);
   await playCards(0, me.hand);
+  capShow('One card left', 'They play a 9. Your last blind card must match or beat it, or you take the pile.');
+  await playCards(1, [cpu.hand[0]]);
+  await hold(4400);
+  capShow('The final flip', 'Can you beat the 9?');
+  await flip();
+  await explain('Ace beats 9', 'Your Ace plays. No cards left in your hand, face up or face down.', 4600);
 }
 
 // The opening deal. Hands, face-up and face-down rows, the pile, and the draw order are all fixed.
@@ -229,6 +239,8 @@ async function startLearn() {
   if (store.demo) return;
   store.demo = { abort: false, release: null };
 
+  const theme = document.querySelector('meta[name="theme-color"]');
+  const previousTheme = theme.content;
   const pause = $('#capPause');
   pause.onclick = () => {
     store.demo.paused = !store.demo.paused;
@@ -240,9 +252,11 @@ async function startLearn() {
     Object.assign(store.settings, { skipOn: true, skipRank: '8', sevensLower: true, lowerRank: '7', transparentOn: false, custom: [], players: 2 });
     store.settings.cpu = store.settings.cpu.map(() => 'normal');
     $('#app').classList.add('walk');
+    theme.content = '#10503a';
     hideModal();
     if ($('#trules')) $('#trules').remove(); // a standard card left behind the home sheet must not stand in for the lesson's
     newGame({ tour: true });
+    capShow('First out wins', 'Get rid of all your cards. You each get three face down, three face up and a private hand of three.');
     await until(() => store.tour && store.tour.ready, 15000);
     store.tour.manual = true;
     const mine = () => store.game.players[0].hand;
@@ -254,7 +268,7 @@ async function startLearn() {
     const cid = code => allCards(g0).find(c => c.rank + c.suit === code).id;
     store.tour.cpu = ['7C','8D','9D','3C'].map(code => ({id:cid(code)})).concat({pickup:true}, {id:cid('6S')});
     const play = (code, title, text, demo) => guide(title, text, idIn(mine(), code), demo);
-    await play('3S', '1 of 5 · You start', 'Tap your 3. The lowest ordinary card starts. The 2, 7, 8 and 10 are action cards.');
+    await play('3S', '1 of 5 · You start', 'Lowest card starts, ignoring action cards (2, 7, 8 and 10). Tap your 3.');
     capShow('Match or beat it', 'You draw back to three while the deck lasts. They must match your 3 or play higher.');
     await cpuMove(5800);
     await play('4H', '2 of 5 · Seven goes low', 'Match the 7 to pass the rule on, or play lower to end it. Try your 4.');
@@ -292,10 +306,12 @@ async function startLearn() {
     $('#finger').classList.add('hidden');
     $('#capNext').classList.add('hidden');
     $('#app').classList.remove('walk');
+    theme.content = previousTheme;
     restoreSettings(snap);
     if (felt) {
       store.tour = null;
-      newGame();
+      $('#table').classList.remove('slowmo');
+      newGame({lobby:true});
     }
     if (finished) unlock('tour');
     showHome(); // finished, Skip or X: the Daily Deal, Play a game and How to play choices

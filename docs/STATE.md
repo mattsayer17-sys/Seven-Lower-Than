@@ -5,7 +5,10 @@ updates it before finishing (see CLAUDE.md). History is in CHANGELOG.md.
 
 Last updated: 15 Dec 2026
 
-## Local preview only
+## Guided practice candidate
+
+Use /?play=learn for the narrated tutorial and /?play=home for the menu. The branch deployment and iOS entitlement both name the guided-practice Vercel alias. Verify association on a device after installing a fresh build. The live domain needs the updated Apple association file before these paths work there. A browser sheet can still open if iOS or the referring app chooses web navigation. No code can force Safari to expand that sheet. The simulator checks UI and bridge availability. Physical haptics require a phone.
+
 The guided-practice candidate adds a Codemagic iPhone Simulator check before signing. Inspect build/iphone-check screenshots and the build log before release. No production server migration is included. Verify the live opening rule and mixed-rank-zone handling against server/table.js before App Review.
 Portrait layout checks and Home Screen installation instructions are in docs/PRODUCT_REVIEW.md. The private Cloud host still requires authentication.
 
@@ -13,7 +16,7 @@ The guided-practice branch builds on unmerged PR #69. First-launch artwork advan
 
 House-rule checks in test/house-rules.test.js cover 990 lower/invisible/skip assignments, 110 stinger/invisible pairings, the 12 builder choices and 528 seeded games. The setup, vote and preset drives accept CHROME_PATH and AUDIT_URL for local testing. Shared codes now restore the intended skip and invisible ranks before validation.
 
-Guided hand. Learn shows the deal, two swaps, Lock in and an opening 3. A separate endgame example uses one Queen in hand, two face up and a blind fourth Queen, then shows a missed follow-up. Pause holds between moves. Skip returns home.
+Guided hand. Learn shows the deal, two swaps, Lock in and an opening 3. A separate endgame example uses one Queen on the pile and three from hand and table. A blind 6, a missed 5 and a final blind Ace demonstrate the real reveal. Pause holds between moves. Skip returns home.
 
 15 Dec clarification supersedes the earlier hand-only rule. With the deck empty, face-up matches can join a play that empties the hand. A mixed play clearing the last face-up card can start a blind follow-up. The lowest non-magic rank must open when available. A 10 clears the pile and the player goes again. Server source and client changed together. No live deployment.
 

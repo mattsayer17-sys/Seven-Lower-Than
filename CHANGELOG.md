@@ -1,3 +1,4 @@
+- 2026-12-15: On-table tutorial narration, shared burn and final blind flip, native heartbeat bridge, swap and lock feedback, web and installed app links.
 - 2026-12-15: Added a debug simulator check to the signed iOS workflow. Updated reviewer instructions, Daily disclosure and privacy review checklist.
 - 2026-12-15: Added iPhone Home Screen launch metadata, safe areas for menus and full-height felt. Added tools/iphone-layout.js for six phone sizes plus a browser viewport.
 - 2026-12-15: Refreshed launch, home, deck art, swap guidance, setup, profile, Daily and results. Isolated preview scores and analytics. See docs/PRODUCT_REVIEW.md.

@@ -77,17 +77,23 @@ const file = require('path').resolve(process.argv[2] || 'dist/index.html');
     await step('Your turn again','*');
     await caption('Three Queens');
     if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+'/up.png'});
+    await caption('Four of a kind');
+    assert.equal(await page.evaluate(()=>window.__ms.game().lastEvent.burned),true);
     await caption('Three face down');
     if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+'/down.png'});
-    await caption('Four of a kind');
     assert.equal(await page.evaluate(()=>window.__ms.game().pile.length),0);
     await caption('The 5 stays with you');
     assert.deepEqual(await page.evaluate(()=>window.__ms.game().players[0].hand.map(c=>c.rank)),['5']);
+    await caption('The final flip');
+    if (!process.env.QUICK) {
+      await page.waitForSelector('.card.big.ok',{visible:true,timeout:10000});
+      if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+'/verdict.png'});
+    }
     await caption('You’re out!');
     assert.deepEqual(await page.evaluate(()=>{
       const g=window.__ms.game(), p=g.players[0];
       return [g.phase,p.out,p.hand.length,p.up.length,p.down.length,g.pile.slice(-3).map(c=>c.rank)];
-    }),['over',true,0,0,0,['6','7','5']]);
+    }),['over',true,0,0,0,['5','9','A']]);
     await page.waitForSelector('#capNext',{visible:true});
     await page.tap('#capNext');
     console.log('Tapped Finish',await page.$eval('#cap', el=>el.className));

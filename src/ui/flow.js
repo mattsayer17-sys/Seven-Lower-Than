@@ -337,6 +337,8 @@ function afterAction(r) {
     // an invisible card shows itself, then the card beneath, then itself again before the next move
     else if (lastIs(ev, 'transparent') && fxOn()) delay = 2400;
   }
+  // The narrated finish controls the next move and never records a match result.
+  if (store.tour?.ending) return;
   if (slow) delay += 1100;
   // a CPU's move: shorter pause at busy tables, and a tap on the table can hurry it along
   if (!mine && !store.remote) {
