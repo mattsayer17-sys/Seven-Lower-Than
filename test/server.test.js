@@ -414,7 +414,9 @@ test('face-down follow-up: the open go shows in every view, a try turns the card
   const g = T.createTable({ rules: require('../src/engine.js').makeRuleset({ blindFollow: true }), seed: 5, players: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }] });
   g.phase = 'play'; g.turn = 0; g.pile = [];
   const p = g.players[0];
-  p.hand = []; p.up = [];
+  g.burned.push(...p.hand.splice(0), ...p.up.splice(0));
+  assert.equal(T.applyAction(g, 'a', { type: 'blind', id: p.down[0].id }).ok, false);
+  g.burned.push(...g.draw.splice(0));
   const r = T.applyAction(g, 'a', { type: 'blind', id: p.down[0].id });
   assert.equal(r.ok, true);
   assert.ok(g.follow);

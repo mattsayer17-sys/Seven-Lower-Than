@@ -140,9 +140,11 @@ function applyFelt() {
 
 // ---------- card drawing ----------
 
+export let loadedSettings = false;
 try {
   const s = JSON.parse(localStorage.getItem('ms.settings') || 'null');
   if (s) {
+    loadedSettings = true;
     store.settings = Object.assign(store.settings, s);
     // 21 Nov 2026: the house card back replaces the old red default once (a back someone picked stays)
     if (!s.backV) { if (!s.back || s.back === 'red') store.settings.back = 'shiphead'; store.settings.backV = 1; }

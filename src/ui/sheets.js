@@ -13,7 +13,8 @@ import { headerDot, resultHTML, submitDaily, wireResult } from './dailyshow.js';
 import { showHome } from './home.js';
 import { showSetup } from './setup.js';
 import { showOnline, wireRematch } from './online.js';
-import { showWelcome } from './welcome.js';
+import { hideWelcome, showWelcome } from './welcome.js';
+import { hideTableRules } from './tablerules.js';
 import { beforeNextDeal, endLineHTML, gameEnded, wireEndLine } from './ads.js';
 import { askHTML, trackEnd, wireAsk } from './feedback.js';
 
@@ -30,6 +31,8 @@ export function syncPressed() {
 }
 
 function showModal(html) {
+  hideTableRules(true);
+  hideWelcome(true);
   const m = $('#modal');
   if (!seen() && !walking()) returnTo = document.activeElement;
   m.onchange = null;

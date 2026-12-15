@@ -23,6 +23,14 @@ export function revealBlind(c) {
 
 // ---------- input: tap and drag ----------
 function humanTap(id) {
+  const pair = store.tour?.exchange;
+  if (pair) {
+    if (store.demo?.paused || store.demo?.abort) return;
+    if (id === pair.id) store.ui.swapSel = id;
+    else if (id === pair.dest && store.ui.swapSel === pair.id) pair.confirmed = true;
+    else return shake(id);
+    return render();
+  }
   // the law: a tap made while an animation plays on your go is queued, not lost. Play it the moment the animation ends.
   // Someone else's slow motion never holds your taps (Matt, 12 Dec). Taps wait in order: one plays per animation.
   // 13 Dec: queue first, then hurry. Hurrying finishes the animation at once, and a tap checked mid-update was rejected as illegal.
@@ -54,7 +62,7 @@ function humanTap(id) {
     return render();
   }
   // race (Matt, 12 Dec): another player's face-down try is open and I tap one of my face-down cards that is legal on the pile
-  if (g.phase === 'play' && g.follow && g.follow.pi !== 0 && me.down.includes(c)) {
+  if (g.phase === 'play' && g.follow && g.follow.pi !== 0 && Shed.zone(g, me) === 'down' && me.down.includes(c)) {
     if (!Shed.canPlayCard(g.rules, c, g.pile)) return;
     if (store.remote) return store.remote.race(id);
     return;

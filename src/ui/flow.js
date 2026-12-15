@@ -19,7 +19,8 @@ import { finalFlip, isFinalFlip } from './reveal.js';
 // ---------- new game: blank felt, then the deck, then the deal ----------
 function newGame(o) {
   o = o && o.type ? {} : o || {};
-  hideTableRules();
+  hideTableRules(true);
+  hideWelcome(true);
   store.gen++;
   if (pend) {
     clearTimeout(pend.t);

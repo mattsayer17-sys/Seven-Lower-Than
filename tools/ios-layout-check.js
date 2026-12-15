@@ -32,6 +32,14 @@ window.addEventListener('load', async () => {
       throw Error('Missing ShipNative heartbeat plugin');
     }
     await screen('home', ['#hLearn','#hPlay','#hHow']);
+    if (visible('#trules') || visible('#trules-gone')) throw Error('Rules visible behind home');
+    click('#hHow');
+    await wait(() => visible('.guide'), 'guide');
+    const guide = document.querySelector('.guide');
+    if (guide.scrollWidth > guide.clientWidth + 1) throw Error('Guide overflows horizontally');
+    await screen('guide', ['#pmDone','.guideMoves']);
+    click('#pmDone');
+    await wait(() => visible('#hDaily'), 'return from guide');
     click('#hDaily');
     await wait(() => visible('#dDeal'), 'daily');
     await screen('daily', ['#dDeal','#dBack','#dX']);

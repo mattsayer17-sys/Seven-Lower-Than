@@ -3,8 +3,8 @@
 import Meta from '../rules-meta.js';
 import Names from '../names.js';
 import Shed from '../engine.js';
-import { $, esc } from './dom.js';
-import { FAST, save, store } from './state.js';
+import { $ } from './dom.js';
+import { FAST, loadedSettings, save, store } from './state.js';
 import { prof, updateStats } from './profile.js';
 import { hideModal, showModal } from './sheets.js';
 import { startDemo } from './tour.js';
@@ -13,6 +13,8 @@ import { dailyTile } from './daily.js';
 import { openDaily } from './dailyshow.js';
 import { showOnline } from './online.js';
 import { showHome } from './home.js';
+import { hideTableRules } from './tablerules.js';
+import { guideHTML } from './guide.js';
 
 // First launch: nothing stands between opening the app and playing. The cards are already dealt.
 // Once the deal settles, a small card on the felt (not a pop-up) offers the rules. Ignoring it is fine:
@@ -32,10 +34,10 @@ export function maybeWelcome() {
     p.flags.welcomed = true;
     p.flags.knowAsked = true;
     if (!p.name || p.name === 'Player 1' || p.name === 'You') p.name = Names.suggest();
-    useStandard();
+    if (!loadedSettings) useStandard();
     save();
     updateStats();
-    showHome(); // 14 Dec (Matt): first screen is home, with the 30-second lesson as the first choice
+    showHome();
     return true;
   }
   // after the first game is counted: the "Played Shiphead before?" question, asked once
@@ -61,11 +63,12 @@ export function useStandard() {
 }
 
 let coachKeys = null;
-export function hideWelcome() {
+export function hideWelcome(immediate = false) {
   const c = $('#coach');
   if (!c) return;
   c.classList.remove('on');
-  setTimeout(() => c.remove(), FAST ? 0 : 250);
+  if (immediate === true) c.remove();
+  else setTimeout(() => c.remove(), FAST ? 0 : 250);
   if (coachKeys) document.removeEventListener('keydown', coachKeys);
   coachKeys = null;
 }
@@ -131,7 +134,10 @@ function wireQuick() {
 // First launch asks one thing: know the game, or learn it. Knowers go straight to their house rules; learners get the
 // one-minute walkthrough of the standard game. Either way the cards are already dealt behind it.
 export function showWelcome(opts) {
-  hideWelcome();
+  if (store.demo || store.tour) return;
+  hideModal();
+  hideTableRules(true);
+  hideWelcome(true);
   const g = store.game, live = !!(g && g.phase === 'play' && g.turns > 0);
   const c = document.createElement('section');
   c.id = 'coach';
@@ -146,7 +152,7 @@ export function showWelcome(opts) {
     void c.offsetWidth;
     c.classList.add('on');
     $('#wKnow').onclick = () => { c.remove(); if (coachKeys) document.removeEventListener('keydown', coachKeys); coachKeys = null; showWelcome(); };
-    $('#wLearn').onclick = () => { hideWelcome(); useStandard(); startDemo({ beginner: true }); };
+    $('#wLearn').onclick = () => { hideWelcome(true); startDemo(); };
     $('#wPlay').onclick = hideWelcome;
     coachKeys = e => { if (e.key === 'Escape' && $('#modal').classList.contains('hidden')) hideWelcome(); };
     document.addEventListener('keydown', coachKeys);
@@ -178,16 +184,8 @@ export function showWelcome(opts) {
 }
 
 export function showPrimer(back) {
-  const specials = Meta.summarise(store.settings).map(t => '<li>' + esc(t) + '</li>').join('');
-  showModal('<h2>How to play</h2><ol class="primer">' +
-    '<li><b>Deal and swap.</b> Three face down, three face up, three in your hand. Swap hand and face-up cards before you lock in.</li>' +
-    '<li><b>Play.</b> Lowest non-action card starts. Match or beat the pile. Play matching ranks together.</li>' +
-    '<li><b>Action cards at this table.</b><ul>' + specials + '</ul></li>' +
-    '<li><b>Stuck?</b> Take the pile if you can’t play. After a play, draw back to three while cards remain.</li>' +
-    '<li><b>Empty deck.</b> Finish your hand, then play face up, then blind. Matching face-up cards can join your last hand cards.</li>' +
-    '<li><b>Blind play.</b> Flip one card. If it can’t play, take the pile.' + (store.settings.blindFollow ? ' After your last face-up card or a successful flip, try another. A match plays immediately. Keep a miss in hand.' : '') + '</li>' +
-    '<li><b>Winning.</b> Get rid of everything and you are out. The last player holding cards is the Shiphead.</li></ol>' +
-    '<div class="btns stick"><button class="btn" id="pmWatch">Guided hand</button><button class="btn primary" id="pmDone">Got it</button></div>');
+  const g = store.game;
+  showModal(guideHTML(g && !g.meta?.lobby && !back ? g.rules : Shed.makeRuleset(store.settings)));
   $('#pmWatch').onclick = () => { hideModal(); startDemo(); };
   $('#pmDone').onclick = typeof back === 'function' ? back : hideModal;
 }

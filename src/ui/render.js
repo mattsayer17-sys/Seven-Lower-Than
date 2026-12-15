@@ -80,6 +80,7 @@ function computeLayout() {
     L.panels = L.seats.map(x => x.cx);
   }
   L.drawX = drawX;
+  L.burnX = burnX;
   L.pileX = pileX;
   // intro: everything stacked on the draw spot
   if (store.ui.intro) {
@@ -331,7 +332,7 @@ function render() {
     const c = findCard(+id);
     let tap = false,
       dim = false;
-    if (canTapSwap && c && (me.hand.includes(c) || me.up.includes(c))) tap = true;
+    if (canTapSwap && c && (me.hand.includes(c) || me.up.includes(c))) tap = !store.tour || exchange?.id === +id || exchange?.dest === +id;
     if (myTurn && c) {
       if (z === 'down' && me.down.includes(c)) tap = true;else if (Shed.playPool(g, me).includes(c)) {
         tap = true;
@@ -339,12 +340,13 @@ function render() {
       }
     }
     if (tap) tapIds.add(+id);
+    if (myTurn && c && me.up.includes(c) && !tap) dim = true;
     if (dim) dimIds.add(+id);
     el.classList.toggle('tap', tap);
     el.classList.toggle('dim', dim);
     el.classList.toggle('dragging', !!(store.ui.drag && store.ui.drag.active && store.ui.drag.id === +id));
     el.classList.toggle('sel', store.ui.sel.includes(+id) || store.ui.swapSel === +id);
-    el.classList.toggle('twin', !!(c && myTurn && store.ui.sel.length && !store.ui.sel.includes(+id) && (me.hand.includes(c) || me.up.includes(c)) && c.rank === (findCard(store.ui.sel[0]) || {}).rank));
+    el.classList.toggle('twin', !!(c && myTurn && tap && store.ui.sel.length && !store.ui.sel.includes(+id) && c.rank === (findCard(store.ui.sel[0]) || {}).rank));
     el.classList.toggle('pulse', canTapSwap && store.ui.swapSel != null && c && me.up.includes(c));
     const swaps = me.up.includes(c) && (store.tour ? store.tour.swaps :
       g.phase === 'swap' && (store.ui.locked ? 'locked' : canTapSwap && store.ui.swapSel != null && 'open'));
@@ -400,10 +402,14 @@ function render() {
   const dc = $('#drawCount');
   dc.style.left = L.drawX + 'px';
   dc.style.top = L.centerCy + store.ch * .5 + 4 + 'px';
-  dc.textContent = g.draw.length ? 'Draw: ' + g.draw.length + ' left' : '';
+  dc.textContent = g.draw.length ? 'Draw: ' + g.draw.length + ' left' : 'Draw empty';
+  const bc = $('#burnCount');
+  bc.style.left = L.burnX + 'px';
+  bc.style.top = L.centerCy + store.ch * .34 + 4 + 'px';
+  bc.textContent = g.burned.length && !store.ui.intro ? 'Burned ' + g.burned.length : '';
   const dr = $('#dir');
   dr.style.left = L.pileX + store.cw * L.gap + 'px';
-  dr.style.top = L.centerCy + store.ch * .5 - 2 + 'px';
+  dr.style.top = L.centerCy - store.ch * .34 - 24 + 'px';
   dr.textContent = g.dir === 1 ? '↻' : '↺';
   // which way play goes only matters when a card can reverse it and three or more are still in
   const canReverse = Shed.RANK_LIST.some(r => Shed.effect(g.rules, { rank: r }) === 'reverse');
@@ -434,10 +440,7 @@ function render() {
   lk.style.top = L.centerCy - store.ch * .5 - 10 + 'px';
   lk.classList.toggle('on', isSt && !store.ui.hold);
   if (isSt) {
-    // The builder can assign invisibility to more than one rank.
-    const allowed = Shed.RANK_LIST.filter(rank => Shed.canPlayCard(g.rules, {rank}, g.pile));
-    const others = allowed.filter(rank => rank !== topc.rank);
-    $('#lockT').textContent = others.length > 2 ? topc.rank + ' or invisible' : [topc.rank, ...others].join(' or ') + ' only';
+    $('#lockT').textContent = lockText(g, topc);
   }
   if (g.turn !== store.ui.turnOf || g.phase !== 'play') { store.ui.turnOf = g.phase === 'play' ? g.turn : null; store.ui.turnSince = Date.now(); }
   const stT = statusText();
@@ -460,10 +463,15 @@ function render() {
   // no Done button (Matt, 12 Dec): the go runs until a try misses
   $('#bDone').classList.add('hidden');
   // the race is open (Matt, 12 Dec): my face-down cards get a quiet outline while another player's try is running
-  $('#table').classList.toggle('race-open', !!(g.follow && g.follow.pi !== 0));
+  $('#table').classList.toggle('race-open', !!(g.follow && g.follow.pi !== 0 && z === 'down'));
   $('#bSkip').classList.toggle('hidden', !(g.phase === 'play' && me.out) || !!g.online);
   syncMirror(g, { tap: tapIds, dim: dimIds, picking: myTurn && z === 'down' });
   beatCheck();
+}
+
+function lockText(g, top) {
+  const others = Shed.RANK_LIST.filter(rank => rank !== top.rank && Shed.canPlayCard(g.rules, {rank}, g.pile));
+  return others.length > 2 ? top.rank + ' or invisible' : [top.rank, ...others].join(' or ') + ' only';
 }
 
 function statusText() {
@@ -501,7 +509,7 @@ function statusText() {
   const e = Shed.effect(g.rules, top);
   if (e === 'reset') return 'Your turn. Play anything';
   if (e === 'lower') return 'Your turn. Play ' + top.rank + ' or lower';
-  if (e === 'stinger') return 'Play a ' + top.rank + (Shed.RANK_LIST.some(k => g.rules.ranks[k].effect === 'transparent') ? ' or an invisible card' : ' only');
+  if (e === 'stinger') return Shed.canAnyPlay(g, 0) ? 'Play ' + lockText(g, top) : 'Pick up the pile';
   return top.rank === 'A' ? 'Match the Ace or use an action card' : 'Your turn. Play ' + top.rank + ' or higher';
 }
 

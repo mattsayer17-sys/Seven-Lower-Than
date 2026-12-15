@@ -5,6 +5,13 @@ updates it before finishing (see CLAUDE.md). History is in CHANGELOG.md.
 
 Last updated: 15 Dec 2026
 
+## TestFlight checkpoint
+Build 19 used main e12ceef, 22 commits behind guided-practice 6b2ab81. Apple shows Testing for Team and Friends. The affected iPhone ran 19. Hold store submission.
+
+Local branch codex/issue-73 covers issues #73–75. See [evidence and device checks](PLAYTEST-73.md). Production shed v28 still allows premature face-up plays. A phone update alone cannot enforce the rule online. No deployment or new TestFlight build.
+
+Play the hand first, then face-up cards, then face-down cards. With the draw pile empty, a play that uses the entire remaining hand of one rank may include any number of matching face-up cards. Picking up returns play to the hand.
+
 ## Guided practice candidate
 The six 6.9-inch store screenshots are browser captures. Compare them with the signed build before publishing. Verify live retention for shed_events and shed_feedback before submission.
 

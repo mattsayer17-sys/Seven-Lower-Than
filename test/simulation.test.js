@@ -51,6 +51,7 @@ test('engine source has no hard-coded rank or power comparisons outside the rule
   const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'engine.js'), 'utf8');
   // cut the schema builder and the rank list out, those are where rank names are allowed to live
   const body = src
+    .replace(/\r\n/g, '\n')
     .replace(/function makeRuleset[\s\S]*?\n  }\n/, '')
     .replace(/const RANK_LIST[^\n]*\n/, '');
   const offenders = [];

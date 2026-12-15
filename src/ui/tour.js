@@ -67,7 +67,9 @@ async function setupHand(g) {
     tour.glow = id;
     tour.exchange = {id, dest};
     render();
-    await explain(title, text, 6000);
+    capShow(title, text + ' Tap the highlighted hand card, then its partner, or watch.');
+    for (let left = 6000; left > 0 && !tour.exchange.confirmed; left -= FAST ? 500 : 50) await hold(50);
+    store.ui.swapSel = null;
     tour.exchange = null;
     if (Shed.swap(g, 0, id, dest)) buzz('play');
     tour.glow = id;
@@ -249,12 +251,10 @@ async function startLearn() {
   const snap = JSON.stringify(store.settings);
   let finished = false;
   try {
-    Object.assign(store.settings, { skipOn: true, skipRank: '8', sevensLower: true, lowerRank: '7', transparentOn: false, custom: [], players: 2 });
-    store.settings.cpu = store.settings.cpu.map(() => 'normal');
+    // newGame supplies the tutorial rules. Never persist temporary settings on interruption.
     $('#app').classList.add('walk');
     theme.content = '#10503a';
     hideModal();
-    if ($('#trules')) $('#trules').remove(); // a standard card left behind the home sheet must not stand in for the lesson's
     newGame({ tour: true });
     capShow('First out wins', 'Get rid of all your cards. You each get three face down, three face up and a private hand of three.');
     await until(() => store.tour && store.tour.ready, 15000);

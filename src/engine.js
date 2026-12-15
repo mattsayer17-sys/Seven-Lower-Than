@@ -133,7 +133,7 @@
     if (ce === 'transparent') return true;
     if (ce === 'reset') return true;
     // Lower than: a 10 (or any burn card) can never go on it; a 2 can (Matt, 6 Dec, every mode).
-    if (te === 'lower') return power(rules, card) <= power(rules, top);
+    if (te === 'lower') return ce !== 'burn' && power(rules, card) <= power(rules, top);
     if (ce === 'burn') return true;
     if (te === 'reset') return true;
     return power(rules, card) >= power(rules, top);
@@ -205,6 +205,7 @@
 
   function zone(g, p) {
     if (p.hand.length) return 'hand';
+    if (g.draw.length) return null; // refill must finish before the table unlocks
     if (p.up.length) return 'up';
     if (p.down.length) return 'down';
     return null;
@@ -408,6 +409,7 @@
   function raceTap(g, pi, cardId) {
     if (g.phase !== 'play' || !g.follow || g.follow.pi === pi) return { ok: false, err: 'no race' };
     const p = g.players[pi];
+    if (zone(g, p) !== 'down') return { ok: false, err: 'bad zone' };
     const c = p.down.find(x => x.id === cardId);
     if (!c) return { ok: false, err: 'no card' };
     if (!canPlayCard(g.rules, c, g.pile)) return { ok: false, err: 'illegal' };
@@ -431,9 +433,9 @@
 
   function playBlind(g, pi, cardId) {
     if (g.phase !== 'play' || g.turn !== pi) return { ok: false, err: 'not your turn' };
-    if (followOpen(g, pi)) return followFlip(g, pi, cardId);
     const p = g.players[pi];
     if (zone(g, p) !== 'down') return { ok: false, err: 'bad zone' };
+    if (followOpen(g, pi)) return followFlip(g, pi, cardId);
     const c = p.down.find(x => x.id === cardId);
     if (!c) return { ok: false, err: 'no card' };
     p.down = p.down.filter(y => y.id !== c.id);

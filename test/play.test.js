@@ -63,11 +63,14 @@ test('hand is kept sorted by power', () => {
 
 test('with an empty hand you play from face-up cards, and they are not refilled', () => {
   const g = setup({ hands: [[]], ups: [['5H', '5S']], downs: [['3C']], draw: ['KS'] });
+  assert.equal(playSpecs(g, 0, 'up', ['5H', '5S']).ok, false);
+  assert.equal(g.draw.length, 1);
+  g.burned.push(g.draw.pop());
   const r = playSpecs(g, 0, 'up', ['5H', '5S']);
   assert.equal(r.ok, true);
   assert.equal(r.event.from, 'up');
   assert.equal(g.players[0].hand.length, 0);
-  assert.equal(g.draw.length, 1);
+  assert.equal(g.draw.length, 0);
 });
 
 test('face-down cards cannot be played with play()', () => {

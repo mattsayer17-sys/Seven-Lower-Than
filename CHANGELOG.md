@@ -1,3 +1,7 @@
+- Corrected the play order for blind and race actions. Labelled the draw and burned stacks and tested optional matching plays across the hand and face-up cards (#75).
+- Added a visual How to play guide that follows table rules (#74).
+- Hardened the home screen, practice swap and last-card reveal. Added browser and simulator checks (#73).
+- Recorded build 19 provenance and made the rank audit tolerate Windows line endings.
 - Updated the iOS privacy manifest, account deletion wording and six App Store screenshot drafts.
 - Separated scrolling game settings from fixed actions, compacted Daily Deal, added Daily layout tests and verified the Supabase v28 packaging migration.
 - Security pass: verified identity at the edge, bounded requests, restricted backup fields, staged client assets separately, updated build dependencies and added redacted release scanning.

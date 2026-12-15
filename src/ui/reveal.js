@@ -23,17 +23,21 @@ export function isFinalFlip(g, pi, id) {
 
 // ok: whether the card can go on the pile (decides the verdict glow). render is passed in to avoid an import cycle.
 export function finalFlip(id, ok, render, done) {
-  const set = (stage, face) => { store.ui.big = { id, stage, face, ok }; render(); };
+  if (store.ui.big) return;
+  const flip = { id, ok };
+  store.ui.big = flip;
+  const set = (stage, face) => { Object.assign(flip, { stage, face }); render(); };
+  const during = (fn, ms) => later(() => { if (store.ui.big === flip) fn(); }, ms);
   set('rise', false);
   setTempo(620);
   SFX.rise();
-  later(() => { set('tease', false); setTempo(430); buzz('heartbeat'); }, T.hold);
-  later(() => buzz('heartbeat'), T.hold + 420);
-  later(() => buzz('heartbeat'), T.hold + 720);
-  later(() => { set('turn', true); buzz('turn'); }, T.turn);
-  later(() => setTempo(0), T.verdict - 200);
-  later(() => { set('verdict', true); SFX.verdict(ok); buzz(ok ? 'flipok' : 'flipno'); }, T.verdict);
-  later(() => {
+  during(() => { set('tease', false); setTempo(430); buzz('heartbeat'); }, T.hold);
+  during(() => buzz('heartbeat'), T.hold + 420);
+  during(() => buzz('heartbeat'), T.hold + 720);
+  during(() => { set('turn', true); buzz('turn'); }, T.turn);
+  during(() => setTempo(0), T.verdict - 200);
+  during(() => { set('verdict', true); SFX.verdict(ok); buzz(ok ? 'flipok' : 'flipno'); }, T.verdict);
+  during(() => {
     store.ui.big = null;
     done();
   }, T.release);

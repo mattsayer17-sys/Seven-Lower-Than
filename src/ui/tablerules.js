@@ -9,7 +9,6 @@ import Shed from '../engine.js';
 import Meta from '../rules-meta.js';
 import { $, esc } from './dom.js';
 import { FAST, store } from './state.js';
-import { hideWelcome } from './welcome.js';
 import { RSYM } from './cards.js';
 
 let keys = null;
@@ -17,13 +16,12 @@ let keys = null;
 // force: the lesson shows the rule card on its own felt (14 Dec), so the tutorial checks are skipped
 export function showTableRules(force) {
   const g = store.game;
-  if (!g || !g.rules) return;
+  if (!g || !g.rules || g.meta?.lobby || !$('#modal').classList.contains('hidden') || $('#coach')) return;
   // the lesson's own card replaces a standard card left on screen behind the home sheet (14 Dec)
-  if (force && $('#trules')) $('#trules').remove();
+  if (force) hideTableRules(true);
   if ($('#trules')) return;
   if (!force && (store.tour || store.demo)) return;
   if (!force && !(g.phase === 'swap' || g.turns === 0)) return; // a fresh deal only, not a reconnect mid-game
-  hideWelcome(); // the opening card goes once a game is dealt; the rules card takes its place (Matt, 12 Dec)
   const std = Meta.isStandard(g.rules);
   const quick = std && !force;
   const brief = {2:'Reset, pile stays', 7:'Same or lower', 8:'Skip next', 10:'Burn, go again'};
@@ -56,11 +54,13 @@ export function showTableRules(force) {
 }
 
 // Shrink into the ⓘ and give it a short glow, so the eye follows the card to where it lives.
-export function hideTableRules() {
+export function hideTableRules(immediate = false) {
+  if (immediate) document.querySelectorAll('#trules-gone').forEach(el => el.remove());
   const c = $('#trules');
   if (!c) return;
   if (keys) document.removeEventListener('keydown', keys);
   keys = null;
+  if (immediate) return c.remove();
   c.id = 'trules-gone';
   const b = $('#bRules');
   if (b && !FAST) {
