@@ -37,6 +37,7 @@ function showSetup(tab, back) {
     TABS.forEach(([t]) => {
       const id = t[0].toUpperCase() + t.slice(1);
       $('#p' + id).classList.toggle('hidden', t !== k);
+      if (t === k) $('#p' + id).scrollTop = 0;
       const b = $('#tab' + id);
       b.setAttribute('aria-selected', String(t === k));
       b.tabIndex = t === k ? 0 : -1;

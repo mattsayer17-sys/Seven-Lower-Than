@@ -752,7 +752,22 @@ html.land #app{max-width:none}
 #pickRules{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:48px;padding:10px 13px;border-radius:12px;border:1px solid #55678d;background:#0c1a38;color:#fff;font-size:15px;margin-top:14px}
 #pickRules b{color:#edd1a0;overflow-wrap:anywhere}
 #pickRules b:after{content:" ›";padding-left:6px}
-.sheet:has(#rNew) .tabs{position:sticky;top:-20px;background:#14244d;z-index:2;padding-top:6px}
+/* Only the active panel scrolls. Keep Start and the tabs out of its touch area. */
+@media(min-height:460px){
+ .sheet:has(#rNew){display:flex;flex-direction:column;overflow:hidden;padding-bottom:14px}
+ .sheet:has(#rNew)>:not([role=tabpanel]){flex:none}
+ .sheet:has(#rNew)>[role=tabpanel]{overflow-y:auto;min-height:0;overscroll-behavior:contain;scroll-padding-block:8px}
+ .sheet:has(#rNew) .tabs{margin-bottom:0}
+ .sheet:has(#rNew) .btns.stick{position:static;margin:0;padding-top:12px;box-shadow:none;border-top:1px solid #304774}
+}
+#pGame .wdaily{display:grid!important;grid-template-columns:1fr auto;align-items:center;gap:4px 9px;text-align:left;padding:12px}
+#pGame .wdaily .dfan{display:none}
+#pGame .wdaily .dk{grid-column:1/-1;font-size:11px;letter-spacing:.08em}
+#pGame .wdaily .dn{font:700 17px/1.2 system-ui;letter-spacing:0}
+#pGame .wdaily .ds{grid-column:1/-1;font-size:13px;margin:2px 0 0}
+#pGame .wdaily .dbtn{grid-area:2/2}
+#pGame .wdaily .btn{font-size:14px;padding:8px 10px;min-height:44px;justify-content:center;max-width:154px}
+@media(max-width:360px){#pGame .wdaily .dbtn{grid-area:4/1/5/-1;justify-content:start}}
 .sheet .seg button,.sheet .tabs button{min-height:44px}
 .sheet .row small,.sheet h3,.sheet .tab:not(.on){color:#bac9e3}
 .sheet .dintro .btns .btn{display:flex;flex-direction:row;justify-content:center;align-items:center;line-height:1.2;min-height:50px;padding:9px;font-size:16px}
@@ -799,3 +814,14 @@ body:has(#modal:not(.hidden)) #toast{visibility:hidden}
 /* Continue the felt beneath the home indicator. The hand stays inside the safe area. */
 #table{margin-bottom:calc(0px - env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom)}
 #chatPanel{bottom:calc(6px + env(safe-area-inset-bottom))}
+
+/* Compact setup keeps the Daily action visible above the fixed footer. */
+@media(min-height:460px) and (max-height:740px){
+ .sheet:has(#rNew){padding:12px 16px}
+ .sheet:has(#rNew) #modeBlurb{display:none}
+ .sheet:has(#rNew) .tabs{margin-top:0}
+ #pGame h3{margin:10px 0 5px}
+ #pGame .wdaily{padding:8px 10px}
+ #pGame .wdaily .dk{display:none}
+ #pGame .wdaily .dbtn{grid-area:1/2}
+}

@@ -36,6 +36,10 @@ async function check(browser,[width,height,top,bottom,deviceScaleFactor]) {
   assert.deepEqual(await page.evaluate(()=>[innerWidth,innerHeight,...['paddingTop','paddingBottom'].map(k=>parseFloat(getComputedStyle(document.querySelector('#app'))[k]))]),[width,height,top,bottom]);
   await fit('.club button');
   await shot('home');
+  await tap('#hDaily');
+  await fit('#dDeal,#dBack,#dX');
+  await shot('daily');
+  await tap('#dBack');
   await tap('#hLearn');
   await visible('#capPause');
   await tap('#capPause');
@@ -45,6 +49,19 @@ async function check(browser,[width,height,top,bottom,deviceScaleFactor]) {
   await tap('#hPlay');
   await fit('#rClose,#rNew');
   await shot('setup');
+  const blocked = await page.evaluate(()=>{
+    const panel=document.querySelector('#pGame');
+    const hidden=[];
+    for (const id of ['pickRules','dPlay','tourBtn','voteBtn','rClose','rNew']) {
+      const button=document.getElementById(id);
+      button.scrollIntoView({block:'nearest'});
+      const rect=button.getBoundingClientRect();
+      if(!button.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2))) hidden.push(id);
+    }
+    panel.scrollTop=0;
+    return hidden;
+  });
+  assert.deepEqual(blocked,[],width+' inaccessible setup buttons '+blocked);
   await tap('#rNew');
   await visible('#trOk');
   await tap('#trOk');

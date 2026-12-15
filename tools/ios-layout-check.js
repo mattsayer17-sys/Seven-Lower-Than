@@ -32,6 +32,11 @@ window.addEventListener('load', async () => {
       throw Error('Missing ShipNative heartbeat plugin');
     }
     await screen('home', ['#hLearn','#hPlay','#hHow']);
+    click('#hDaily');
+    await wait(() => visible('#dDeal'), 'daily');
+    await screen('daily', ['#dDeal','#dBack','#dX']);
+    click('#dBack');
+    await wait(() => visible('#hLearn'), 'return from daily');
     click('#hLearn');
     await wait(() => visible('#capPause') && document.querySelector('#capT').textContent.includes('Your nine cards'), 'lesson');
     click('#capPause');

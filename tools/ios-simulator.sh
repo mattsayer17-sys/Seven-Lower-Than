@@ -56,7 +56,7 @@ for ((i=0;i<150;i++)); do
   case "$result" in
     PASS) exit 0 ;;
     FAIL*) break ;;
-    home\ *|lesson\ *|setup\ *|swap\ *|play\ *) xcrun simctl io "$id" screenshot "$out/${result%% *}.png" ;;
+    home\ *|daily\ *|lesson\ *|setup\ *|swap\ *|play\ *) xcrun simctl io "$id" screenshot "$out/${result%% *}.png" ;;
   esac
 done
 xcrun simctl io "$id" screenshot "$out/failed.png" || true
