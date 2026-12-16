@@ -107,10 +107,13 @@ for (const seed of seeds) {
     // labels and empty Daily counts, preserving the original CPU and game totals.
     // Seeds 42 and 2026 each unlock Down to the wire on their only win.
     const lastFlips = ['42', '2026'].includes(String(seed)) ? 1 : 0;
+    // 42 ends L/L/W, 7 ends L/L and 2026 ends L/W. Capped games don't count.
+    const rate = {42: 33, 7: 0, 2026: 50}[seed];
+    const streak = String(seed) === '7' ? 0 : 1;
     const profile = expected.findIndex(line => line.startsWith('profile '));
     if (profile >= 0) expected[profile] = expected[profile].replace(
       'Save your progress Free. Keeps your record, streaks and friends if you change phone Save Saved on another phone? Sign in',
-      'Keep your record Sign in to back up your wins and streaks. Sign in Daily Deal 0 Day streak 0 Best streak 0 / 0 Won / played Winning moments ' + lastFlips + ' Last flip 0 Photo finish 0 Clean sweep Won on your final blind flip, with a rival one card away, or before anyone else played a table card.');
+      rate + '% Win rate ' + streak + ' Win streak ' + streak + ' Best recorded Keep your record Sign in to back up your wins and streaks. Sign in Daily Deal 0 Day streak 0 Best streak 0 / 0 Won / played Winning moments ' + lastFlips + ' Last flip 0 Photo finish 0 Clean sweep Won on your final blind flip, with a rival one card away, or before anyone else played a table card.');
     const i = expected.findIndex(line => line.startsWith('legend This table '));
     if (i >= 0) expected[i] = expected[i]
       .replace('legend This table ', 'legend This table \u00d7 ')

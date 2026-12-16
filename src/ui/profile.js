@@ -7,7 +7,7 @@ import { SFX } from './audio.js';
 import { isSting } from './flow.js';
 import { dailyStreak, dailyStats } from './daily.js';
 import { hideModal, showModal } from './sheets.js';
-import { deleteOnline, fetchRivals } from './online.js';
+import { deleteOnline, fetchRivals, getTransport } from './online.js';
 import { backupSoon, saveCardHTML, wireSaveCard } from './saveprogress.js';
 import { profileHTML as adsProfileHTML, wireProfile as wireAdsProfile } from './ads.js';
 import { buttonHTML as fbButtonHTML, wireButton as wireFbButton } from './feedback.js';
@@ -343,7 +343,9 @@ function recordGame(g, meIdx, youMouse) {
     picked: g.meta.picked || 0,
     left: lo ? lo.hand.length + lo.up.length + lo.down.length : 0
   };
+  p.bestWins = Math.max(p.bestWins || 0, p.ws || 0);
   p.ws = meIdx === 0 ? (p.ws || 0) + 1 : 0;
+  p.bestWins = Math.max(p.bestWins, p.ws);
   const L = g._ach || {};
   const hasSting = Shed.RANK_LIST.some(k => g.rules.ranks[k].effect === 'stinger');
   if (!youMouse && !L.picked) unlock('clean');
@@ -405,7 +407,25 @@ function applyRivals(map) {
 // Bring the online records up to date from the server, then redraw whatever is showing them.
 function syncRivals(uids, redraw) {
   const player = prof();
-  fetchRivals(uids).then(m => { if (player === prof() && applyRivals(m) && redraw) redraw(); });
+  const ids = [...new Set(uids.filter(Boolean))];
+  const owner = getTransport().uid;
+  const current = () => player === prof() && owner === getTransport().uid;
+  // The server accepts 20 people per call. A failed batch keeps its cached scores.
+  async function refresh() {
+    for (let i = 0; i < ids.length && current(); i += 20) {
+      const batch = ids.slice(i, i + 20);
+      const before = batch.map(id => player.h2h['h:' + id]?.at);
+      const scores = await fetchRivals(batch);
+      if (!current()) return;
+      if (!scores) continue;
+      // Don't replace a newer finish with an in-flight response.
+      batch.forEach((id, j) => {
+        if (before[j] !== player.h2h['h:' + id]?.at) delete scores[id];
+      });
+      if (applyRivals(scores) && redraw) redraw();
+    }
+  }
+  void refresh();
 }
 
 // Small print under the profile: the policies, help, and deleting everything (App Store 5.1.1(v)).
@@ -423,7 +443,7 @@ function confirmDelete() {
     const ok = await deleteOnline();
     if (!ok) { $('#dNote').textContent = "Couldn't reach the server to delete your online account. Check your connection and try again"; $('#dYes').disabled = false; return; }
     try { Object.keys(localStorage).filter(k => k.indexOf('ms.') === 0).forEach(k => localStorage.removeItem(k)); } catch (e) { /* storage blocked: nothing saved */ }
-    showModal('<h2>Deleted</h2><p>Your account and local game data have been removed.</p><div class="btns"><button class="btn primary" id="dDone">OK</button></div>');
+    showModal('<h2>Deleted</h2><p>Your account and local game data have been removed.</p><p>If you used Sign in with Apple, disconnect Shiphead in Settings under your name, then Sign in with Apple. Select Shiphead, tap Delete and confirm Stop Using.</p><div class="btns"><button class="btn primary" id="dDone">OK</button></div>');
     $('#dDone').onclick = () => location.reload();
   };
 }
@@ -432,6 +452,9 @@ function showProfile() {
   const p = prof(),
     ks = Object.keys(p.h2h);
   const daily = dailyStats(p);
+  const run = '<div class="stat3" id="runStats"><div><b>' + (p.g ? Math.round(100 * p.w / p.g) + '%' : '–') +
+    '</b><small>Win rate</small></div><div><b>' + (p.ws || 0) + '</b><small>Win streak</small></div><div><b>' +
+    (p.bestWins || p.ws || 0) + '</b><small>Best recorded</small></div></div>';
   const wins = p.highlights || {};
   const highlights = '<h3>Winning moments</h3><div class="stat3" id="finishStats"><div><b>' + (wins.blind || 0) +
     '</b><small>Last flip</small></div><div><b>' + (wins.close || 0) + '</b><small>Photo finish</small></div><div><b>' +
@@ -449,7 +472,7 @@ function showProfile() {
   const profs = store.P.list.map(q => '<button class="chip pb' + (q.id === p.id ? ' on' : '') + '" data-id="' + q.id + '"><span class="chav">' + avHTML(q.av) + '</span>' + esc(q.name) + '</button>').join('');
   const names = ['Spade','Heart','Club','Diamond','Crown','Anchor'];
   const avs = AVATARS.map((a, i) => '<button class="av' + (a === p.av ? ' on' : '') + '" data-a="' + a + '" aria-label="' + names[i] + ' avatar" aria-pressed="' + (a === p.av) + '">' + avHTML(a) + '</button>').join('');
-  showModal('<div class="phead"><h2>Profile</h2><button class="x phx" id="pClose" aria-label="Close">×</button></div>' + '<h3>Record</h3><div class="stat3"><div><b>' + p.g + '</b><small>Played</small></div><div><b>' + p.w + '</b><small>Won</small></div><div><b>' + p.m + '</b><small>Shiphead</small></div></div>' + saveCardHTML() + history + (human ? '<h3>Head to head</h3>' + rows : '') + highlights + '<h3>Players</h3><div class="chips">' + profs + '</div>' + '<label class="flab" for="pName">Your name</label><div class="inp"><input id="pName" maxlength="16" value="' + esc(p.name) + '"><button class="btn" id="pSave">Save name</button></div><div class="note err" id="pNote" role="status"></div>' + '<h3>Avatar</h3><div class="avs">' + avs + '</div>' + (human ? '' : '<h3>Head to head</h3>' + rows + '<p class="note" style="margin-top:8px">Play friends online and your record against each of them builds here, the same on their phone as on yours.</p>') + '<h3>Achievements ' + Object.keys(p.ach).length + '/' + ACH.length + '</h3>' + ach + '<label class="flab" for="pNew">Add a player</label><div class="inp"><input id="pNew" maxlength="16" placeholder="Player name"><button class="btn" id="pAdd">Add player</button></div>' + adsProfileHTML() + fbButtonHTML() + LEGAL);
+  showModal('<div class="phead"><h2>Profile</h2><button class="x phx" id="pClose" aria-label="Close">×</button></div>' + '<h3>Record</h3><div class="stat3"><div><b>' + p.g + '</b><small>Played</small></div><div><b>' + p.w + '</b><small>Won</small></div><div><b>' + p.m + '</b><small>Shiphead</small></div></div>' + run + saveCardHTML() + history + (human ? '<h3>Lifetime rivalries</h3><p class="note">Your score comes first. Each game counts once against each friend you finish ahead of or behind. 🪨 counts last places.</p>' + rows : '') + highlights + '<h3>Players</h3><div class="chips">' + profs + '</div>' + '<label class="flab" for="pName">Your name</label><div class="inp"><input id="pName" maxlength="16" value="' + esc(p.name) + '"><button class="btn" id="pSave">Save name</button></div><div class="note err" id="pNote" role="status"></div>' + '<h3>Avatar</h3><div class="avs">' + avs + '</div>' + (human ? '' : '<h3>Head to head</h3>' + rows + '<p class="note" style="margin-top:8px">Play friends online and your record against each of them builds here, the same on their phone as on yours.</p>') + '<h3>Achievements ' + Object.keys(p.ach).length + '/' + ACH.length + '</h3>' + ach + '<label class="flab" for="pNew">Add a player</label><div class="inp"><input id="pNew" maxlength="16" placeholder="Player name"><button class="btn" id="pAdd">Add player</button></div>' + adsProfileHTML() + fbButtonHTML() + LEGAL);
   wireAdsProfile(showProfile);
   wireFbButton(showModal, showProfile);
   wireLegal();
@@ -548,7 +571,10 @@ function rivalryHTML(g) {
     if (g.bots?.includes(j + 1)) return '';
     const h = p.h2h['h:' + uid];
     if (!h) return '';
-    return '<div class="rival"><span>You <b>' + h.w + ' – ' + h.l + '</b> ' + esc(h.n || g.players[j + 1].name) + '</span>' + (h.theyRb || h.meRb ? '<small>🪨 ' + esc(h.n || '') + ' ' + (h.theyRb || 0) + ' · you ' + (h.meRb || 0) + '</small>' : '') + '</div>';
+    const gap = h.w - h.l;
+    const next = gap === 0 ? 'All square · play for the lead' : gap === -1 ? 'One win to draw level' :
+      gap === 1 ? 'One ahead · defend your lead' : gap > 0 ? 'You lead by ' + gap : 'You trail by ' + -gap;
+    return '<div class="rival"><span>You <b>' + h.w + ' – ' + h.l + '</b> ' + esc(h.n || g.players[j + 1].name) + '</span><small>' + next + '</small>' + (h.theyRb || h.meRb ? '<small>🪨 ' + esc(h.n || '') + ' ' + (h.theyRb || 0) + ' · you ' + (h.meRb || 0) + '</small>' : '') + '</div>';
   }).join('');
   return lines ? '<div class="rivals" id="rivals">' + lines + '</div>' : '';
 }

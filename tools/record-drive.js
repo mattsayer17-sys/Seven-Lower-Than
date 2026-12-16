@@ -70,6 +70,26 @@ const db=new FakeDb();
   assert.deepEqual(await b.page.$$eval('#finishStats b',els=>els.map(e=>e.textContent)),['1','0','1']);
   console.log('PASS winning moments restored on a second device');
   if(process.env.SHOTS) await b.page.screenshot({path:process.env.SHOTS+'/record.png'});
+  assert.deepEqual(await b.page.$$eval('#runStats b',els=>els.map(e=>e.textContent)),['100%','1','1']);
+  await b.tap('#pClose');
+  await b.page.evaluate(()=>{
+    const p=window.__ms.prof();
+    for(let i=1;i<=40;i++) p.h2h['h:r'+i]={n:'Friend '+i,w:1,l:0};
+    window.batches=[];
+    const t=window.__MS_TRANSPORT, original=t.call;
+    t.call=async body=>{
+      if(body.op!=='h2h')return original(body);
+      window.batches.push(body.with.length);
+      if(window.batches.length===2)return {status:503};
+      const h2h=Object.fromEntries(body.with.map(id=>[id,{w:8,l:3}]));
+      if(body.with.includes('r1')) Object.assign(p.h2h['h:r1'],{at:1234,w:2});
+      return {status:200,body:{h2h}};
+    };
+  });
+  await b.tap('#hProfile');
+  await b.page.waitForFunction(()=>window.__ms.prof().h2h['h:r40'].w===8);
+  assert.deepEqual(await b.page.evaluate(()=>[window.batches,...['r1','r2','r20','r40'].map(id=>window.__ms.prof().h2h['h:'+id].w)]),[[20,20,1],2,8,1,8]);
+  console.log('PASS 41 rivals, failed middle batch, newer local finish and restored win streak');
   assert.deepEqual(errors,[]);
   console.log('PASS second device, cancelled overwrite, restore CPU and friend scores, streak, daily identity, rank at two players');
  }finally{await browser.close();}

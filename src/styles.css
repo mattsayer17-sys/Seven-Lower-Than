@@ -16,7 +16,7 @@ header{height:44px;flex:none;display:flex;align-items:center;justify-content:spa
 .quickGame .btns{margin-top:22px}
 .brand{display:flex;align-items:center;gap:7px;white-space:nowrap;font-family:"Archivo Narrow","Archivo Condensed","Arial Narrow",Impact,sans-serif;font-weight:700;letter-spacing:.1em;font-size:13px;color:var(--brass2)}
 .brand .word{height:22px;width:auto}#wm .wmword{display:block;height:44px;width:auto;margin:0 auto;color:currentColor}
-@media(max-width:440px){.brand{font-size:12px;letter-spacing:.06em}.stats{display:none}}
+@media(max-width:599px){.brand{font-size:12px;letter-spacing:.06em}.stats{display:none}}
 @media(max-width:370px){.hbtn.daily .dlab{display:none}}
 .hbtns{display:flex;gap:8px;align-items:center}
 .stats{white-space:nowrap;font-size:11px;color:#aaa79b;margin-right:4px}
@@ -853,6 +853,13 @@ body:has(#modal:not(.hidden)) #toast{visibility:hidden}
 .sheet #lX,.sheet #pClose{width:44px;height:44px}
 .sheet:has(#pClose) .avs{display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:6px}
 .sheet:has(#pClose) .av{width:100%;height:44px}
+#runStats{margin-top:8px}
+#pH2h .row span,.rival{overflow-wrap:anywhere}
+#pH2h .row>b,.rival b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.rivals{display:grid;gap:6px;margin:12px 0}
+.rival{padding:8px 10px;border-radius:12px;background:#ffffff0d;text-align:center}
+.rival b{color:#f6d38d}
+.rival small{display:block;margin-top:3px;color:#cccfe0}
 .sheet .stat3 b{font-variant-numeric:tabular-nums}
 /* The installed app extends behind iOS system UI. Absolute sheets need their own insets. */
 #modal:not(.walk):not(:has(.club)){

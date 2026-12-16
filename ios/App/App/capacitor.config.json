@@ -28,13 +28,11 @@
 		}
 	},
 	"packageClassList": [
-		"AdMobPlugin",
 		"AppPlugin",
 		"CAPBrowserPlugin",
 		"HapticsPlugin",
 		"PushNotificationsPlugin",
 		"SplashScreenPlugin",
-		"StatusBarPlugin",
-		"NativePurchasesPlugin"
+		"StatusBarPlugin"
 	]
 }

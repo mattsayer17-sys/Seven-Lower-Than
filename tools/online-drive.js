@@ -346,6 +346,7 @@ function decide(g, seen) {
     ok(label + ': played to the end in ' + moves + ' moves, over sheet offers Rematch and Back to online');
     if (nBots === 1) {
       const tally = await text('#modal .rival');
+      assert.match(tally, /One win to draw level|defend your lead|All square|lead by|trail by/);
       assert.match(tally, /^You \d+ – \d+ Bot1/);
       const myUid = await ev(() => window.__MS_TRANSPORT.uid);
       const truth = (await handle(db, myUid, { op: 'h2h', with: [bots[0].uid] })).body.h2h[bots[0].uid];
@@ -484,6 +485,7 @@ function decide(g, seen) {
     assert.ok(db.t.shed_profiles.some(p => p.id === 'ui'));
     await click('#dYes');
     await until(() => !!document.querySelector('#dDone'), 'deleted');
+    assert.match(await text('#modal'), /Sign in with Apple.*Stop Using/);
     assert.ok(!db.t.shed_profiles.some(p => p.id === 'ui'), 'online profile deleted');
     assert.equal(await ev(() => Object.keys(localStorage).filter(k => k.indexOf('ms.') === 0).length), 0, 'phone storage cleared');
     ok('Delete my data: confirm sheet, server account gone, nothing left on the phone');

@@ -1,6 +1,5 @@
 'use strict';
-// Writes terms.html and support.html from one template, so the three pages share a look
-// and the contact details live in one place. Run: node tools/legal-pages.js
+// Only regenerate the terms. Support and privacy are maintained in public/.
 const fs = require('fs');
 const path = require('path');
 const CONTACT = 'hello@playshiphead.com';
@@ -23,9 +22,6 @@ ${body}
 </main></body></html>
 `;
 
-// privacy.html is maintained directly alongside the app privacy manifest.
-const privacy = fs.readFileSync(path.join(__dirname, '..', 'public', 'privacy.html'), 'utf8');
-
 const terms = page('Terms of use', `
 <p>By playing Shiphead you agree to these terms. They are short on purpose.</p>
 <h2>The game</h2>
@@ -40,16 +36,5 @@ const terms = page('Terms of use', `
 <p>We may update these terms. If the change matters we will say so in the game. These terms are governed by the law of England and Wales.</p>
 `);
 
-const support = page('Help', `
-<h2>How do I play?</h2><p>Open the game and the first hand is already dealt. The welcome card shows the house rules; tap <b>Rules</b> for the full list, or replay the tour from the menu.</p>
-<h2>How do I play with friends?</h2><p>Tap <b>Online</b>, make a table and share the link or code. Friends tap the link and sit down, no sign-up needed.</p>
-<h2>Someone is being abusive</h2><p>Press and hold their name at the table to block or report them. Blocked players' reactions are hidden from you.</p>
-<h2>How do I delete my data?</h2><p>Open your profile and tap <b>Delete my data</b> at the bottom. See the <a href="/privacy">privacy policy</a>.</p>
-<h2>Something is broken</h2><p>Email us with what happened, your phone model and, if you can, a screenshot.</p>
-`);
-
-const out = path.join(__dirname, '..', 'public');
-fs.writeFileSync(path.join(out, 'privacy.html'), privacy);
-fs.writeFileSync(path.join(out, 'terms.html'), terms);
-fs.writeFileSync(path.join(out, 'support.html'), support);
-console.log('wrote privacy, terms, support');
+fs.writeFileSync(path.join(__dirname, '..', 'public', 'terms.html'), terms);
+console.log('wrote terms');
