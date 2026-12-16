@@ -100,16 +100,28 @@ test('Google or Apple sign-in: a new phone goes to the provider, an anonymous ph
   assert.equal(c.opt.headers.Authorization, 'Bearer tok1');
 });
 
-test('finishing a provider sign-in keeps the tokens it returns; a cancelled one says why', async () => {
-  const mem = {};
-  const store = { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = v; } };
-  const { f } = fakeFetch(() => ({ status: 200, body: { id: 'g1', email: 'matt@example.com', is_anonymous: false } }));
+test('Apple and Google sign-in bind the code exchange to this device', async () => {
+  const { f, calls } = fakeFetch(() => login());
   global.fetch = f;
-  const t = Net.supabaseTransport(cfg, store);
-  const ok = await t.finishOAuth('#access_token=at9&refresh_token=rt9&expires_in=3600&token_type=bearer');
-  assert.deepEqual(ok, { ok: true, uid: 'g1', email: 'matt@example.com' });
-  assert.equal(JSON.parse(mem['ms.online.session']).access, 'at9');
-  const no = await t.finishOAuth('#error=access_denied&error_description=User+cancelled');
-  assert.equal(no.ok, false);
-  assert.equal(no.error, 'User cancelled');
+  const t = Net.supabaseTransport(cfg);
+  for (const name of ['apple','google']) {
+    const url = new URL(await t.oauthUrl(name,'com.playshiphead.app://callback',false,'hash'));
+    assert.equal(url.searchParams.get('code_challenge'), 'hash');
+    assert.equal(url.searchParams.get('code_challenge_method'), 's256');
+  }
+  assert.equal((await t.finishOAuth('', 'verifier')).ok,false);
+  assert.equal(calls.length,0);
+  assert.equal((await t.finishOAuth('code', 'verifier')).uid,'u1');
+  assert.deepEqual(JSON.parse(calls[0].opt.body), { auth_code:'code', code_verifier:'verifier' });
+  assert.equal(t.token,'tok1');
+});
+
+test('saved records never fall back to a new anonymous account after a 401', async () => {
+  const mem = { 'ms.saved':'1', 'ms.online.session':JSON.stringify({uid:'saved',access:'expired',refresh:'old',exp:Date.now()+100000}) };
+  const { f, calls } = fakeFetch(() => ({status:401,body:{}}));
+  global.fetch = f;
+  const t = Net.supabaseTransport(cfg,{getItem:k=>mem[k]});
+  await assert.rejects(t.call({op:'save_put'}), /sign in again/);
+  assert.equal(t.uid,'saved');
+  assert.equal(calls.some(c=>c.url.includes('signup')),false);
 });

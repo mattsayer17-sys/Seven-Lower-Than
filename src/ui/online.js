@@ -1,3 +1,4 @@
+import { backupSoon } from './saveprogress.js';
 // Online play: the lobby (make or join a table by code), then the game itself.
 // The server owns the game. This file keeps a shadow of it on screen (see src/online.js) and sends my moves.
 import Shed from '../engine.js';
@@ -509,6 +510,7 @@ function wireIdent(onValid) {
       p.name = nc.name;
       p.av = av;
       save();
+      backupSoon();
       updateStats();
     }
   };

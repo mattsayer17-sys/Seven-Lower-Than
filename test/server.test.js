@@ -771,3 +771,44 @@ test('a game action is sent once on conflict and carries the revision at tap tim
   await assert.rejects(c.act({type:'blind',id:5},12),/Out of date/);
   assert.deepEqual(calls.map(b=>b.version),[12]);
 });
+
+test('backup versions protect the first save and stop a stale phone replacing wins', async () => {
+  const db = new FakeDb();
+  const put = (expected, wins) => handle(db,'u1',{op:'save_put',expected,data:{'ms.profiles':JSON.stringify({wins})}});
+  const first = await put(null,1);
+  assert.equal(first.status,200);
+  assert.equal((await put(null,0)).status,409);
+  const next = await put(first.body.at,2);
+  assert.equal(next.status,200);
+  assert.notEqual(first.body.at,next.body.at);
+  assert.equal((await put(first.body.at,0)).status,409);
+  const {body} = await handle(db,'u1',{op:'save_get'});
+  assert.equal(JSON.parse(body.save['ms.profiles']).wins,2);
+  assert.equal(body.at,next.body.at);
+});
+
+test('five-seat rival records survive the database row limit and never return a partial page', async () => {
+  const db = new FakeDb();
+  const ids=['me','a','b','c','d'];
+  for(let i=0;i<501;i++) ids.forEach((user_id,k)=>db.t.shed_results.push({code:String(i),user_id,players:5,place:k+1,finished_at:i}));
+  const from=db.from.bind(db);
+  let calls=0, fail=false;
+  db.from=name=>{
+    const q=from(name);
+    if(name==='shed_results') {
+      const run=q.run.bind(q);
+      q.run=()=>{
+        if(fail && ++calls===3) return {data:null,error:{message:'offline'}};
+        const r=run();
+        r.data=r.data.slice(0,1000);
+        return r;
+      };
+    }
+    return q;
+  };
+  const request=()=>handle(db,'me',{op:'h2h',with:ids.slice(1)});
+  const scores=(await request()).body.h2h;
+  for(const id of ids.slice(1)) assert.equal(scores[id].w,501);
+  fail=true;
+  assert.equal((await request()).status,503);
+});

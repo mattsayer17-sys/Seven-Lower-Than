@@ -466,6 +466,8 @@ function decide(g, seen) {
     assert.equal(await ev(() => window.__ms.game().phase), 'over');
     assert.ok(botMoves > 3, 'computer moved ' + botMoves);
     assert.equal(db.t.shed_results.filter(r => r.code === code).length, 2);
+    await until(()=>!!window.__ms.prof().h2h['cpu-online'], 'computer result counted as CPU');
+    assert.equal(await ev(()=>!!window.__ms.prof().h2h['h:'+window.__ms.game().seats[1]]),false);
     ok('online with a computer player: added in the waiting room, it played its own moves (' + botMoves + ' seen), game finished and counted');
   }
 

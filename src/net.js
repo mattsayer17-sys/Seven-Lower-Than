@@ -22,9 +22,11 @@
     try { session = JSON.parse(kv.getItem(KEY) || 'null'); } catch (e) { session = null; }
 
     const save = s => { session = s; try { kv.setItem(KEY, JSON.stringify(s)); } catch (e) {} };
-    const keep = j => save({ access: j.access_token, refresh: j.refresh_token, uid: j.user.id, exp: Date.now() + (j.expires_in || 3600) * 1000 - 60000 });
+    const keep = j => save({ access: j.access_token, refresh: j.refresh_token, uid: j.user.id, linked: j.user.is_anonymous === false || !!j.user.email, exp: Date.now() + (j.expires_in || 3600) * 1000 - 60000 });
 
+    const protectedSession = () => session?.linked || kv.getItem('ms.saved') === '1';
     async function signIn() {
+      if (protectedSession()) throw new Error('Please sign in again to sync your record');
       // a test harness may supply its own sign-in (live-test uses confirmed accounts, so no captcha is needed); the app never sets this
       if (cfg.testSignIn) { keep(await cfg.testSignIn()); return; }
       // With captcha switched on in Supabase Auth, a new anonymous account needs a Turnstile token (cfg.captcha supplies it)
@@ -120,7 +122,9 @@
         return { ok: true, uid: j.user.id };
       },
       async sendSignIn(email) {
-        const r = await fetch(base + '/auth/v1/otp', { method: 'POST', headers: plain, body: JSON.stringify({ email, create_user: false }) });
+        const body = { email, create_user: false };
+        if (cfg.captcha) body.gotrue_meta_security = { captcha_token: await cfg.captcha() };
+        const r = await fetch(base + '/auth/v1/otp', { method: 'POST', headers: plain, body: JSON.stringify(body) });
         if (r.ok) return { ok: true };
         let j = {};
         try { j = await r.json(); } catch (e) {}
@@ -129,32 +133,33 @@
       // Google or Apple (12 Dec). From a phone that is already anonymous, `linking` attaches the provider to that same
       // account, so head to head and streaks stay with it. Otherwise it signs in to whichever account the provider has.
       // Returns the URL to open in a browser, or null if the server would not start it.
-      async oauthUrl(provider, redirectTo, linking) {
-        const q = 'provider=' + encodeURIComponent(provider) + '&redirect_to=' + encodeURIComponent(redirectTo);
+      async oauthUrl(provider, redirectTo, linking, challenge) {
+        const q = 'provider=' + encodeURIComponent(provider) + '&redirect_to=' + encodeURIComponent(redirectTo) +
+          (challenge ? '&code_challenge_method=s256&code_challenge=' + encodeURIComponent(challenge) : '');
         if (!linking || !session) return base + '/auth/v1/authorize?' + q;
         const r = await fetch(base + '/auth/v1/user/identities/authorize?' + q + '&skip_http_redirect=true', { headers: await auth() });
         let j = {};
         try { j = await r.json(); } catch (e) {}
         return r.ok && j.url ? j.url : null;
       },
-      // Back from the provider. The tokens arrive in the URL fragment (#access_token=...). Keeps the session they carry.
-      async finishOAuth(fragment) {
-        const p = new URLSearchParams(String(fragment || '').replace(/^#/, ''));
-        const access = p.get('access_token');
-        if (!access) return { ok: false, error: p.get('error_description') || 'Sign-in was cancelled' };
-        const r = await fetch(base + '/auth/v1/user', { headers: { apikey: cfg.key, Authorization: 'Bearer ' + access } });
-        let u = null;
-        try { u = await r.json(); } catch (e) {}
-        if (!r.ok || !u || !u.id) return { ok: false, error: 'Could not finish signing in. Try again' };
-        keep({ access_token: access, refresh_token: p.get('refresh_token'), expires_in: Number(p.get('expires_in')) || 3600, user: u });
-        return { ok: true, uid: u.id, email: u.email || null };
+      // The callback is tied to the device that started this request.
+      async finishOAuth(code, verifier) {
+        if (!code || !verifier) return { ok: false, error: 'Sign-in expired. Try again.' };
+        const r = await fetch(base + '/auth/v1/token?grant_type=pkce', {
+          method: 'POST', headers: plain, body: JSON.stringify({ auth_code: code, code_verifier: verifier })
+        });
+        const j = await r.json();
+        if (!r.ok || !j.user?.id || j.user.is_anonymous || !j.access_token || !j.refresh_token)
+          return { ok: false, error: 'Could not finish signing in. Try again' };
+        keep(j);
+        return { ok: true, uid: j.user.id };
       },
       // drop the saved session (after the account is deleted)
       forget() { session = null; try { kv.setItem(KEY, 'null'); } catch (e) {} },
       get token() { return session && session.access; },
       async call(body) {
         let r = await fetch(FN, { method: 'POST', headers: await auth(), body: JSON.stringify(body) });
-        if (r.status === 401) { await signIn(); r = await fetch(FN, { method: 'POST', headers: await auth(), body: JSON.stringify(body) }); }
+        if (r.status === 401) { await once(protectedSession() ? refresh : signIn); r = await fetch(FN, { method: 'POST', headers: await auth(), body: JSON.stringify(body) }); }
         let j = {};
         try { j = await r.json(); } catch (e) { j = { error: 'Bad reply' }; }
         return { status: r.status, body: j };

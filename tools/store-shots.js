@@ -8,15 +8,16 @@ const puppeteer = require('puppeteer-core');
 
 const ROOT = path.join(__dirname, '..');
 const OUT = process.env.SHOT_OUT || path.join(ROOT, 'store', 'screenshots');
-const W = 440, H = 956, DPR = 3; // 1320 x 2868
-const CHROME = process.env.CHROME || ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(p => fs.existsSync(p));
+const pad = process.argv.includes('--ipad');
+const [W,H,DPR] = pad ? [1032,1376,2] : [440,956,3]; // 1320 x 2868
+const CHROME = process.env.CHROME || process.env.CHROME_PATH || ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(p => fs.existsSync(p));
 
 // Each shot: how to set the table, what to tap, how long to wait, and the headline that frames it.
 const SHOTS = [
   { k: 'deal', head: 'First out wins', sub: 'Play your hand, then your face-up cards. The last three are blind.', prep: async p => {
     await p.click('#hLearn');
-    await p.waitForSelector('#capPause', {visible:true});
-    await p.click('#capPause');
+    await p.waitForSelector('#capNext:enabled', {visible:true});
+    await p.click('#capNext');
     await sleep(900);
   } },
   { k: 'pair', head: 'Play one or both', sub: 'Tap a Queen to lift the pair. Tap one again to keep it back.', scene: 0, tap: 'Q', wait: 700 },
@@ -65,7 +66,7 @@ async function capture(browser, shot) {
   await page.evaluate(() => { const s = document.querySelector('#showbar'); if (s) s.remove(); });
   if (shot.scene != null && await page.$('#modal:not(.hidden)')) throw Error('Overlay hiding '+shot.k);
   if (shot.k === 'pair' && !(await page.$eval('#bPlay', el=>el.offsetWidth && el.textContent.includes('2')))) throw Error('Pair missing');
-  const raw = path.join(OUT, 'raw', shot.k + '.png');
+  const raw = path.join(OUT, 'raw', (pad ? 'ipad-' : '') + shot.k + '.png');
   await page.screenshot({ path: raw });
   await context.close();
   return raw;
@@ -96,13 +97,17 @@ async function frame(browser, raw, shot, n) {
 
 (async () => {
   fs.mkdirSync(path.join(OUT, 'raw'), { recursive: true });
-  fs.mkdirSync(path.join(OUT, '6.9'), { recursive: true });
+  fs.mkdirSync(path.join(OUT, pad ? '13' : '6.9'), { recursive: true });
   const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--no-sandbox', '--allow-file-access-from-files'] });
   let n = 1;
   for (const s of SHOTS) {
     if (process.env.ONLY && !process.env.ONLY.split(',').includes(s.k)) { n++; continue; }
     const raw = await capture(browser, s);
-    console.log('wrote', path.relative(ROOT, await frame(browser, raw, s, n++)));
+    if (pad) {
+      const dest = path.join(OUT,'13', String(n++).padStart(2,'0') + '-' + s.k + '.png');
+      fs.copyFileSync(raw,dest);
+      console.log('wrote',dest);
+    } else console.log('wrote', path.relative(ROOT, await frame(browser, raw, s, n++)));
   }
   await browser.close();
 })().catch(e => { console.error(e); process.exit(1); });

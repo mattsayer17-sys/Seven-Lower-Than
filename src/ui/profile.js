@@ -1,10 +1,11 @@
+import { showHome } from './home.js';
 import Shed from '../engine.js';
 import Names from '../names.js';
 import { $, esc } from './dom.js';
 import { save, store } from './state.js';
 import { SFX } from './audio.js';
 import { isSting } from './flow.js';
-import { dailyStreak } from './daily.js';
+import { dailyStreak, dailyStats } from './daily.js';
 import { hideModal, showModal } from './sheets.js';
 import { deleteOnline, fetchRivals } from './online.js';
 import { backupSoon, saveCardHTML, wireSaveCard } from './saveprogress.js';
@@ -42,6 +43,7 @@ const mkProfile = (id, name, old) => ({
 const prof = () => store.P.list.find(p => p.id === store.P.cur);
 
 export const keyName = k => k.indexOf('cpu-') === 0 ? 'CPU ' + ({
+  online: 'Online',
   easy: 'Easy',
   normal: 'Medium',
   hard: 'Hard'
@@ -291,12 +293,18 @@ function trackEvent(ev) {
 
 function recordGame(g, meIdx, youMouse) {
   const p = prof();
-  if (!g.meta || g.meta.tour) {
+  if (!g.meta || g.meta.tour || g.meta.lobby || (g.meta.daily && !g.meta.counted)) {
     updateStats();
     return;
   }
   if (g._rec) return;
   g._rec = true;
+  const code = g.meta.online && store.remote?.code;
+  if (code) {
+    const recent = p.onlineResults || [];
+    if (recent.includes(code)) return;
+    p.onlineResults = [code, ...recent.slice(0, 199)];
+  }
   p.g++;
   if (meIdx === 0) p.w++;
   if (youMouse) p.m++;
@@ -305,8 +313,9 @@ function recordGame(g, meIdx, youMouse) {
   // For people it also keeps the Rock Bottom tally both ways, because that is the bit friends rib each other about.
   g.players.forEach((q, i) => {
     if (i === 0) return;
-    const human = g.meta.online && g.seats && g.seats[i];
-    const k = human ? 'h:' + g.seats[i] : g.meta.keys[i - 1] || 'cpu-normal',
+    const bot = g.meta.online && g.bots?.includes(i);
+    const human = !bot && g.meta.online && g.seats && g.seats[i];
+    const k = human ? 'h:' + g.seats[i] : bot ? 'cpu-online' : g.meta.keys[i - 1] || 'cpu-normal',
       h = p.h2h[k] = p.h2h[k] || {
         w: 0,
         l: 0
@@ -381,13 +390,14 @@ function applyRivals(map) {
     const s = map[uid], k = 'h:' + uid, h = p.h2h[k] = p.h2h[k] || { w: 0, l: 0 };
     for (const f of ['w', 'l', 'meRb', 'theyRb']) if ((h[f] || 0) !== (s[f] || 0)) { h[f] = s[f] || 0; changed = true; }
   }
-  if (changed) save();
+  if (changed) { save(); backupSoon(); }
   return changed;
 }
 
 // Bring the online records up to date from the server, then redraw whatever is showing them.
 function syncRivals(uids, redraw) {
-  fetchRivals(uids).then(m => { if (applyRivals(m) && redraw) redraw(); });
+  const player = prof();
+  fetchRivals(uids).then(m => { if (player === prof() && applyRivals(m) && redraw) redraw(); });
 }
 
 // Small print under the profile: the policies, help, and deleting everything (App Store 5.1.1(v)).
@@ -413,6 +423,10 @@ function confirmDelete() {
 function showProfile() {
   const p = prof(),
     ks = Object.keys(p.h2h);
+  const daily = dailyStats(p);
+  const history = '<h3>Daily Deal</h3><div class="stat3" id="dailyStats"><div><b>' + dailyStreak(p) +
+    '</b><small>Day streak</small></div><div><b>' + daily.best + '</b><small>Best streak</small></div><div><b>' +
+    daily.wins + ' / ' + daily.played + '</b><small>Won / played</small></div></div>';
   const rows = '<div id="pH2h">' + h2hRows(p) + '</div>';
   const human = ks.some(k => k.indexOf('h:') === 0);
   // grouped: unlocked first, then the ones still to get (Matt, 13 Dec: all in one blue looked lost)
@@ -422,7 +436,7 @@ function showProfile() {
   const profs = store.P.list.map(q => '<button class="chip pb' + (q.id === p.id ? ' on' : '') + '" data-id="' + q.id + '"><span class="chav">' + avHTML(q.av) + '</span>' + esc(q.name) + '</button>').join('');
   const names = ['Spade','Heart','Club','Diamond','Crown','Anchor'];
   const avs = AVATARS.map((a, i) => '<button class="av' + (a === p.av ? ' on' : '') + '" data-a="' + a + '" aria-label="' + names[i] + ' avatar" aria-pressed="' + (a === p.av) + '">' + avHTML(a) + '</button>').join('');
-  showModal('<div class="phead"><h2>Profile</h2><button class="x phx" id="pClose" aria-label="Close">×</button></div>' + '<h3>Record</h3><div class="stat3"><div><b>' + p.g + '</b><small>Played</small></div><div><b>' + p.w + '</b><small>Won</small></div><div><b>' + p.m + '</b><small>Shiphead</small></div></div>' + saveCardHTML() + '<h3>Players</h3><div class="chips">' + profs + '</div>' + '<label class="flab" for="pName">Your name</label><div class="inp"><input id="pName" maxlength="16" value="' + esc(p.name) + '"><button class="btn" id="pSave">Save name</button></div><div class="note err" id="pNote" role="status"></div>' + '<h3>Avatar</h3><div class="avs">' + avs + '</div>' + '<h3>Head to head</h3>' + rows + (human ? '' : '<p class="note" style="margin-top:8px">Play friends online and your record against each of them builds here, the same on their phone as on yours.</p>') + '<h3>Achievements ' + Object.keys(p.ach).length + '/' + ACH.length + '</h3>' + ach + '<label class="flab" for="pNew">Add a player</label><div class="inp"><input id="pNew" maxlength="16" placeholder="Player name"><button class="btn" id="pAdd">Add player</button></div>' + adsProfileHTML() + fbButtonHTML() + LEGAL);
+  showModal('<div class="phead"><h2>Profile</h2><button class="x phx" id="pClose" aria-label="Close">×</button></div>' + '<h3>Record</h3><div class="stat3"><div><b>' + p.g + '</b><small>Played</small></div><div><b>' + p.w + '</b><small>Won</small></div><div><b>' + p.m + '</b><small>Shiphead</small></div></div>' + saveCardHTML() + history + '<h3>Players</h3><div class="chips">' + profs + '</div>' + '<label class="flab" for="pName">Your name</label><div class="inp"><input id="pName" maxlength="16" value="' + esc(p.name) + '"><button class="btn" id="pSave">Save name</button></div><div class="note err" id="pNote" role="status"></div>' + '<h3>Avatar</h3><div class="avs">' + avs + '</div>' + '<h3>Head to head</h3>' + rows + (human ? '' : '<p class="note" style="margin-top:8px">Play friends online and your record against each of them builds here, the same on their phone as on yours.</p>') + '<h3>Achievements ' + Object.keys(p.ach).length + '/' + ACH.length + '</h3>' + ach + '<label class="flab" for="pNew">Add a player</label><div class="inp"><input id="pNew" maxlength="16" placeholder="Player name"><button class="btn" id="pAdd">Add player</button></div>' + adsProfileHTML() + fbButtonHTML() + LEGAL);
   wireAdsProfile(showProfile);
   wireFbButton(showModal, showProfile);
   wireLegal();
@@ -436,6 +450,7 @@ function showProfile() {
   document.querySelectorAll('.avs .av').forEach(b => b.onclick = () => {
     p.av = b.dataset.a;
     save();
+    backupSoon();
     updateStats();
     // Keep focus, scroll position and any name still being edited.
     document.querySelectorAll('.avs .av').forEach(option => {
@@ -450,6 +465,7 @@ function showProfile() {
     if (!nc.ok) { $('#pNote').textContent = nc.error; return; }
     p.name = nc.name;
     save();
+    backupSoon();
     updateStats();
     return true;
   };
@@ -471,7 +487,9 @@ function showProfile() {
     showProfile();
   };
   $('#pClose').onclick = () => {
-    if ($('#pName').value === p.name || saveName()) hideModal();
+    if ($('#pName').value === p.name || saveName()) {
+      if (store.game?.meta?.lobby || store.game?.phase === 'over') showHome(); else hideModal();
+    }
   };
   const people = ks.filter(k => k.indexOf('h:') === 0).map(k => k.slice(2));
   if (people.length) syncRivals(people, () => { const el = $('#pH2h'); if (el) el.innerHTML = h2hRows(prof()); });
@@ -514,6 +532,7 @@ function rivalryHTML(g) {
   const p = prof();
   if (!p || !g.meta || !g.meta.online || !g.seats) return '';
   const lines = g.seats.slice(1).map((uid, j) => {
+    if (g.bots?.includes(j + 1)) return '';
     const h = p.h2h['h:' + uid];
     if (!h) return '';
     return '<div class="rival"><span>You <b>' + h.w + ' – ' + h.l + '</b> ' + esc(h.n || g.players[j + 1].name) + '</span>' + (h.theyRb || h.meRb ? '<small>🪨 ' + esc(h.n || '') + ' ' + (h.theyRb || 0) + ' · you ' + (h.meRb || 0) + '</small>' : '') + '</div>';

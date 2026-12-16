@@ -80,15 +80,21 @@ function initDialogs() {
   });
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape' || !seen() || walking()) return;
-    const b = ['#qBack', '#stayGame', '#dX', '#dClose', '#pmDone', '#tblLeave', '#rClose', '#lClose', '#lgClose', '#pClose', '#olClose', '#lvStay'].map(s => m.querySelector(s)).find(Boolean);
+    const b = ['#svBack', '#svDone', '#qBack', '#stayGame', '#dX', '#dClose', '#pmDone', '#tblLeave', '#rClose', '#lClose', '#lgClose', '#pClose', '#olClose', '#lvStay'].map(s => m.querySelector(s)).find(Boolean);
     e.preventDefault();
     if (b) b.click(); else if (!m.querySelector('.club')) hideModal();
   });
 }
 
 function showOver() {
-  const g = store.game,
-    meIdx = g.finished.indexOf(0),
+  const g = store.game;
+  if (g.online && g.left?.length) {
+    // Match server/table.places when a computer finished a departed player's cards.
+    g.finished = g.finished.filter(i => !g.left.includes(i)).concat(g.left.filter(i => g.finished.includes(i)));
+    g.loser = g.finished.at(-1);
+    g.winner = g.finished[0];
+  }
+  const meIdx = g.finished.indexOf(0),
     youMouse = g.loser === 0;
   recordGame(g, meIdx, youMouse);
   if (g.meta && g.meta.daily && g.meta.counted && !g._dailySent) { g._dailySent = 1; submitDaily(g.meta.daily, prof().daily[g.meta.daily]); headerDot(); }
@@ -118,7 +124,7 @@ function showOver() {
       Number(score.w) + ' – ' + Number(score.l) + '</b> ' + esc(keyName(key)) + '</span></div>' : rows;
     const body = dh ? (g.meta.counted ? '' : practice) + dh + hands : banner + recap + record + hands + rivalryHTML(g);
     // askHTML records a prompt, so only call it when the player will see it.
-    const extra = g.online || dh ? '' : endLineHTML(g) || askHTML(g) || saveNudgeHTML(prof());
+    const extra = saveNudgeHTML(prof()) || (g.online || dh ? '' : endLineHTML(g) || askHTML(g));
     const actions = '<div class="btns stick resultActions"><button class="btn primary" id="again">' +
       (g.online ? 'Rematch' : dh ? 'New game' : 'Play again') + '</button>' +
       (g.online ? '' : '<button class="btn" id="endHome">Home</button>') +
@@ -139,7 +145,7 @@ function showOver() {
     wireEndLine(() => { const el = $('#modal .adline'); if (el) el.outerHTML = endLineHTML(g) || ''; wireEndLine(); });
     if (g.online) wireRematch();
     // the device counted this game already; the server's tally replaces it, so both phones agree
-    if (g.online && g.seats) syncRivals(g.seats.slice(1), () => {
+    if (g.online && g.seats) syncRivals(g.seats.slice(1).filter((_, j) => !g.bots?.includes(j + 1)), () => {
       if (store.game !== g || !$('#again')) return;
       const old = $('#rivals'), html = rivalryHTML(g);
       if (old) old.outerHTML = html || '';

@@ -25,6 +25,12 @@ export function initNative({ onJoin, onAuth, onPlay }) {
   if (App) {
     const route = url => {
       if (!url) return;
+      if (url.startsWith('com.playshiphead.app://callback')) {
+        const B = plug('Browser');
+        if (B) B.close().catch(() => {});
+        onAuth?.(url);
+        return;
+      }
       const code = joinCodeFrom(url);
       if (code) return onJoin(code);
       let parsed;
@@ -33,12 +39,7 @@ export function initNative({ onJoin, onAuth, onPlay }) {
       const mode = parsed.searchParams.get('play');
       if (mode === 'learn' || mode === 'home') onPlay?.(mode);
     };
-    App.addListener('appUrlOpen', ev => {
-      const u = (ev && ev.url) || '';
-      // Google or Apple sign-in comes back here with the tokens in the fragment (Google and Apple, 12 Dec)
-      if (u.indexOf('com.playshiphead.app://callback') === 0) { const B = plug('Browser'); if (B) B.close().catch(() => {}); if (onAuth) onAuth(u.slice(u.indexOf('#'))); return; }
-      route(u);
-    });
+    App.addListener('appUrlOpen', ev => route(ev?.url));
     // a cold start from a link: the launch URL carries the code
     if (App.getLaunchUrl) App.getLaunchUrl().then(r => route(r?.url)).catch(() => {});
   }

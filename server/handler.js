@@ -159,10 +159,20 @@ async function handle(db, uid, b, ip, ctx) {
     const others = [...new Set((Array.isArray(b.with) ? b.with : []).map(String))].filter(x => x && x !== uid && /^[\w-]{1,64}$/.test(x)).slice(0, 20);
     const out = {};
     if (!others.length) return reply({ ok: true, h2h: out });
-    const mine = (await db.from('shed_results').select('code,place,players').eq('user_id', uid).order('finished_at', { ascending: false }).limit(H2H_GAMES)).data || [];
+    const mineQuery = await db.from('shed_results').select('code,place,players').eq('user_id', uid).order('finished_at', { ascending: false }).limit(H2H_GAMES);
+    if (mineQuery.error) return reply({ error: 'Could not read results' }, 503);
+    const mine = mineQuery.data || [];
     if (!mine.length) return reply({ ok: true, h2h: out });
     const me = Object.fromEntries(mine.map(r => [r.code, r]));
-    const theirs = (await db.from('shed_results').select('code,user_id,place').in('user_id', others).in('code', mine.map(r => r.code))).data || [];
+    // Each table has up to four opponents. Stay below the database row cap
+    // and fail closed instead of replacing a complete record with a partial one.
+    const theirs = [];
+    for (let i = 0; i < mine.length; i += 200) {
+      const codes = mine.slice(i, i + 200).map(r => r.code);
+      const page = await db.from('shed_results').select('code,user_id,place').in('user_id', others).in('code', codes);
+      if (page.error) return reply({ error: 'Could not read results' }, 503);
+      theirs.push(...page.data);
+    }
     for (const r of theirs) {
       const m = me[r.code];
       if (!m) continue;
@@ -182,12 +192,23 @@ async function handle(db, uid, b, ip, ctx) {
     if (JSON.stringify(data).length > SAVE_MAX) return reply({ error: 'Save too large' }, 400);
     const backup = SaveFields.portable(data);
     if (!backup['ms.profiles']) return reply({ error: 'Missing game profile' }, 400);
-    const { error } = await db.from('shed_saves').upsert({ user_id: uid, data: backup, updated_at: new Date().toISOString() });
-    if (error) return reply({ error: 'Could not save, try again' }, 500);
-    return reply({ ok: true });
+    // New clients send the revision they actually restored. A new device may
+    // insert an empty account, but must not overwrite a concurrent first save.
+    if (b.expected != null && (typeof b.expected !== 'string' || !Number.isFinite(Date.parse(b.expected)) ||
+      Date.parse(b.expected) > Date.now() + 60000)) return reply({ error: 'Invalid save revision' }, 400);
+    const at = new Date(Math.max(Date.now(), (Date.parse(b.expected) || 0) + 1)).toISOString();
+    const row = { user_id: uid, data: backup, updated_at: at };
+    const table = db.from('shed_saves');
+    const result = b.expected === undefined ? await table.upsert(row) : b.expected === null ?
+      await table.insert(row) : await table.update(row).eq('user_id', uid).eq('updated_at', b.expected).select('updated_at');
+    if (result.error?.code === '23505' || (!result.error && b.expected && !result.data?.length))
+      return reply({ error: 'Another device changed your record' }, 409);
+    if (result.error) return reply({ error: 'Could not save, try again' }, 500);
+    return reply({ ok: true, at });
   }
   if (b.op === 'save_get') {
-    const r = (await db.from('shed_saves').select('data,updated_at').eq('user_id', uid).maybeSingle()).data;
+    const { data: r, error } = await db.from('shed_saves').select('data,updated_at').eq('user_id', uid).maybeSingle();
+    if (error) return reply({ error: 'Could not load saved progress' }, 503);
     return reply({ ok: true, save: r ? SaveFields.portable(r.data) : null, at: r ? r.updated_at : null });
   }
   // Marketing emails only with a clear yes (PECR): the choice, when, and the exact words the player saw, kept as the record.

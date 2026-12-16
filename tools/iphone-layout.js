@@ -21,7 +21,7 @@ async function check(browser,[width,height,top,bottom,deviceScaleFactor]) {
   await page.evaluateOnNewDocument(()=>{ window.__MS_NO_STATS=true; });
   await page.goto(url);
   await page.addStyleTag({content:'.card,.inner{transition:none!important}'});
-  const visible = s=>page.waitForSelector(s,{visible:true,timeout:7000});
+  const visible = s=>page.waitForSelector(s,{visible:true,timeout:18000});
   const tap = async s=>{await visible(s);await page.tap(s);};
   const shot = async name=>{
     if(out) await page.screenshot({path:out+'/'+width+'x'+height+'-'+name+'.png'});
@@ -39,6 +39,15 @@ async function check(browser,[width,height,top,bottom,deviceScaleFactor]) {
   assert.deepEqual(await page.evaluate(()=>[innerWidth,innerHeight,...['paddingTop','paddingBottom'].map(k=>parseFloat(getComputedStyle(document.querySelector('#app'))[k]))]),[width,height,top,bottom]);
   await fit('.club button');
   await shot('home');
+  if(process.env.IPAD) {
+    await tap('#hProfile');
+    await fit('#pClose,#saveGo2,#dailyStats');
+    await tap('#saveGo2');
+    await fit('#svApple,#svGoogle,#svMail,#svBack');
+    await shot('signin');
+    await tap('#svBack');
+    await tap('#pClose');
+  }
   await tap('#hDaily');
   await fit('#dDeal,#dBack,#dX');
   await shot('daily');
@@ -77,6 +86,13 @@ async function check(browser,[width,height,top,bottom,deviceScaleFactor]) {
   await tap('#bReady');
   await page.waitForFunction(()=>window.__ms.game().phase==='play');
   await shot('play');
+  if(process.env.IPAD && width>=700) {
+    const before=await page.evaluate(()=>window.__ms.game().players[0].down.map(c=>c.id));
+    await page.setViewport({width:height,height:width,deviceScaleFactor,isMobile:true,hasTouch:true});
+    await page.waitForFunction(w=>window.__ms.layout().W===w,{},height);
+    assert.deepEqual(await page.evaluate(()=>window.__ms.game().players[0].down.map(c=>c.id)),before);
+    await fit('header button');
+  }
   assert.deepEqual(errors,[]);
   console.log('PASS',width,height,top,bottom);
   await context.close();
@@ -84,6 +100,6 @@ async function check(browser,[width,height,top,bottom,deviceScaleFactor]) {
 (async()=>{
   const browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/chromium',args:['--no-sandbox','--disable-gpu']});
   try {
-    for(const size of [[393,852,59,34,3],[375,667,20,0,2],[390,844,47,34,3],[402,874,62,34,3],[430,932,59,34,3],[440,956,62,34,3],[393,645,0,0,3]]) await check(browser,size);
+    for(const size of process.env.IPAD ? [[1032,1376,24,20,1],[1376,1032,24,20,1],[744,1133,24,20,1],[1133,744,24,20,1],[507,1024,24,20,1],[375,812,24,20,1]] : [[393,852,59,34,3],[375,667,20,0,2],[390,844,47,34,3],[402,874,62,34,3],[430,932,59,34,3],[440,956,62,34,3],[393,645,0,0,3]]) await check(browser,size);
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

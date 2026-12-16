@@ -18,11 +18,11 @@ function hashSeed(s) {
 
 // Streak: days in a row with a counted daily, and one missed day a week forgiven (agreed 6 Dec).
 // Today not played yet does not break it.
-function dailyStreak(p) {
-  const d = new Date(dayKey() + 'T00:00:00Z');
+function dailyStreak(p, day = dayKey()) {
+  const d = new Date(day + 'T00:00:00Z');
   if (!p.daily[isoDay(d)]) d.setUTCDate(d.getUTCDate() - 1);
   let n = 0, i = 0, lastFree = -99;
-  for (; i < 800; i++) {
+  for (;; i++) {
     if (p.daily[isoDay(d)]) n++;
     else {
       const prev = new Date(d); prev.setUTCDate(prev.getUTCDate() - 1);
@@ -32,6 +32,23 @@ function dailyStreak(p) {
     d.setUTCDate(d.getUTCDate() - 1);
   }
   return n;
+}
+
+export function dailyStats(p) {
+  const days = Object.keys(p.daily).sort();
+  const wins = days.filter(k => p.daily[k].res === 'win');
+  // Apply the same missed-day rule as the live streak, in one pass.
+  let best = 0, run = 0, previous = null, gap = -Infinity;
+  for (const key of days) {
+    const n = Date.parse(key) / 86400000;
+    if (n - previous === 2) {
+      if (n - 1 - gap < 7) run = previous - gap;
+      gap = n - 1;
+    } else if (n - previous !== 1) { run = 0; gap = -Infinity; }
+    best = Math.max(best, ++run);
+    previous = n;
+  }
+  return { played: days.length, wins: wins.length, best };
 }
 
 // Daily #1 was 1 Dec 2026
@@ -56,7 +73,8 @@ function shareText(day, d) {
 // time to the next deal (a new one every midnight UTC, the same for everyone)
 function nextDealIn() {
   const ms = Date.parse(dayKey() + 'T00:00:00Z') + 864e5 - Date.now();
-  const h = Math.floor(ms / 36e5), m = Math.max(1, Math.floor(ms % 36e5 / 6e4));
+  const minutes = Math.max(1, Math.ceil(ms / 60000));
+  const h = Math.floor(minutes / 60), m = minutes % 60;
   return h ? h + 'h ' + m + 'm' : m + 'm';
 }
 

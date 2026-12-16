@@ -1,7 +1,8 @@
 #!/bin/bash
 # Run from the repo root after cap sync. No user simulator is reset or removed.
 set -euo pipefail
-out="$PWD/build/iphone-check"
+family=${1:-iPhone}
+out="$PWD/build/$(echo "$family" | tr A-Z a-z)-check"
 mkdir -p "$out"
 id=""
 cleanup() {
@@ -15,21 +16,22 @@ trap cleanup EXIT
 read -r type runtime < <(xcrun simctl list -j | python3 -c '
 import sys,json
 d=json.load(sys.stdin)
+family=sys.argv[1]
 versions=sorted((r for r in d["runtimes"] if ".iOS-" in r["identifier"] and r["isAvailable"]),key=lambda r:tuple(map(int,r["version"].split("."))),reverse=True)
 for runtime in sorted(versions,key=lambda r:not any("Pro Max" in m["name"] for m in r.get("supportedDeviceTypes",[]))):
-    models=[m for m in runtime.get("supportedDeviceTypes",[]) if m["name"].startswith("iPhone")]
+    models=[m for m in runtime.get("supportedDeviceTypes",[]) if m["name"].startswith(family)]
     if models:
-        pick=max(models,key=lambda m: ("Pro Max" in m["name"],m["name"]))
+        pick=max(models,key=lambda m: ("Pro Max" in m["name"] or "13-inch" in m["name"],m["name"]))
         print(pick["identifier"],runtime["identifier"])
         break
 else:
     for r in versions:
         for device in d["devices"].get(r["identifier"],[]):
-            if device["name"].startswith("iPhone") and device["isAvailable"]:
+            if device["name"].startswith(family) and device["isAvailable"]:
                 print(device["deviceTypeIdentifier"],r["identifier"])
                 sys.exit()
     sys.exit("No available iOS simulator runtime")
-')
+' "$family")
 echo "$type $runtime $(git rev-parse HEAD)" | tee "$out/build.txt"
 id=$(xcrun simctl create ShipheadQA "$type" "$runtime")
 xcrun simctl boot "$id"
@@ -43,7 +45,7 @@ capture_screen() {
   [[ "$primary" =~ ^[0-9]+$ ]] || return 1
   xcrun simctl io "$id" screenshot --display="$primary" "$1"
 }
-derived=$(mktemp -d)
+derived="$PWD/build/qa-derived"
 xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
   -destination "platform=iOS Simulator,id=$id" -derivedDataPath "$derived" \
   CODE_SIGNING_ALLOWED=NO -quiet build
@@ -65,7 +67,7 @@ for ((i=0;i<150;i++)); do
   case "$result" in
     PASS) exit 0 ;;
     FAIL*) break ;;
-    home\ *|guide\ *|daily\ *|lesson\ *|setup\ *|swap\ *|play\ *) capture_screen "$out/${result%% *}.png" ;;
+    home\ *|signin\ *|guide\ *|daily\ *|lesson\ *|setup\ *|swap\ *|play\ *) capture_screen "$out/${result%% *}.png" ;;
   esac
 done
 capture_screen "$out/failed.png" || true

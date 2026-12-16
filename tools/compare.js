@@ -103,6 +103,12 @@ for (const seed of seeds) {
       if (expected[step] !== 'tap ' + move) throw new Error('Unexpected pickup fixture');
       expected[step] = 'play ' + move;
     }
+    // This fixture is a guest with zero Daily attempts. Require all the new
+    // labels and empty Daily counts, preserving the original CPU and game totals.
+    const profile = expected.findIndex(line => line.startsWith('profile '));
+    if (profile >= 0) expected[profile] = expected[profile].replace(
+      'Save your progress Free. Keeps your record, streaks and friends if you change phone Save Saved on another phone? Sign in',
+      'Keep your record Sign in to back up your wins and streaks. Sign in Daily Deal 0 Day streak 0 Best streak 0 / 0 Won / played');
     const i = expected.findIndex(line => line.startsWith('legend This table '));
     if (i >= 0) expected[i] = expected[i]
       .replace('legend This table ', 'legend This table \u00d7 ')

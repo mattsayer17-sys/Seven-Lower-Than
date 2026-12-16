@@ -1,8 +1,9 @@
 import { dealTiming, stopFlight } from './card-motion.js';
+import { backupSoon } from './saveprogress.js';
 import { trackStart } from './feedback.js';
 import Shed from '../engine.js';
 import { $, cardsEl, table } from './dom.js';
-import { SKILL, applyCB, applyFelt, applySkill, label, later, ordinal, store, who } from './state.js';
+import { SKILL, applyCB, applyFelt, applySkill, label, later, ordinal, save, store, who } from './state.js';
 import { SFX } from './audio.js';
 import { allCards, buildCard } from './cards.js';
 import { hint, render, setMsg } from './render.js';
@@ -81,7 +82,14 @@ function newGame(o) {
     online: !!o.remote
   };
   if (!o.lobby) trackStart(store.game, prevGame?.meta?.lobby ? null : prevGame); // anonymous play counts (8 Dec): a new deal, and a quit if the last game was unfinished
-  if (o.daily) { markDailyTry(o.daily); hideWelcome(); } // the daily has fixed rules: its card says so, as every game's does (Matt, 12 Dec)
+  if (o.daily) {
+    if (store.game.meta.counted) {
+      markDailyTry(o.daily);
+      save();
+      backupSoon();
+    }
+    hideWelcome();
+  } // the daily has fixed rules: its card says so, as every game's does (Matt, 12 Dec)
   chatSync();
   if (!o.remote) applySkill();
   if (o.daily || o.tour) store.game.players.slice(1).forEach(p => {

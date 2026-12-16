@@ -5,6 +5,7 @@ import { outcome, lossDetail } from './outcome.js';
 import CFG from '../online-config.js';
 import Names from '../names.js';
 import { $, esc } from './dom.js';
+import { backupSoon } from './saveprogress.js';
 import { prof } from './profile.js';
 import { save, store } from './state.js';
 import { anonId, offlineReview } from './feedback.js';
@@ -26,20 +27,64 @@ function boardName() {
   return Names.suggest(rnd);
 }
 
+// A per-profile board ID travels with the saved record. Keep analytics device-only.
+// Legacy scores from this device are looked up with the original identifier.
+const uploads = new Map();
+function boardId(p, day) {
+  return p.daily[day]?.boardId || anonId();
+}
 export function submitDaily(day, rec) {
   if (!rec || !CFG.url) return;
-  const row = { day, anon: anonId(), name: boardName(), res: rec.res, turns: Math.max(1, rec.turns | 0), picked: rec.picked | 0, left_cards: Math.min(60, rec.left | 0) };
-  if (window.__dailyLog) window.__dailyLog.push(row);
-  if (dry()) return;
-  try { fetch(CFG.url + '/rest/v1/shed_daily', { method: 'POST', keepalive: true, headers: { apikey: CFG.key, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify(row) }).catch(() => {}); } catch (e) { /* offline */ }
+  const p = prof();
+  p.boardId ||= Array.from(crypto.getRandomValues(new Uint8Array(16)), v => v.toString(16).padStart(2, '0')).join('');
+  rec.boardId = p.boardId;
+  rec.pending = true;
+  rec.boardName = boardName();
+  save();
+  backupSoon();
+  return postDaily(day, rec);
 }
-
+function postDaily(day, rec) {
+  if (!rec?.pending || !rec.boardId) return;
+  const key = day + rec.boardId;
+  if (uploads.has(key)) return uploads.get(key);
+  const row = { day, anon: rec.boardId, name: rec.boardName, res: rec.res, turns: Math.max(1, rec.turns | 0), picked: rec.picked | 0, left_cards: Math.min(60, rec.left | 0) };
+  if (window.__dailyLog) window.__dailyLog.push(row);
+  const request = (async () => {
+    if (!dry()) {
+      const response = await fetch(CFG.url + '/rest/v1/shed_daily', { method: 'POST', keepalive: true,
+        headers: { apikey: CFG.key, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify(row) });
+      // A retry after a lost reply can only conflict with this day's original score.
+      if (!response.ok && !(response.status === 409 && (await response.json()).code === '23505')) return false;
+    }
+    delete rec.pending;
+    delete rec.boardName;
+    save();
+    backupSoon();
+    return true;
+  })().catch(() => false).finally(() => uploads.delete(key));
+  uploads.set(key, request);
+  return request;
+}
+export function retryDaily() {
+  const day = dayKey();
+  const yesterday = new Date(Date.parse(day) - 86400000).toISOString().slice(0,10);
+  for (const p of store.P.list) {
+    for (const k of [day, yesterday]) {
+      if (!p.daily[k]?.pending) continue;
+      if (p === prof() && $('#dRank') && document.querySelector('#modal:not(.hidden) #dRank')?.dataset.day === k) fillBoard(k);
+      else postDaily(k, p.daily[k]);
+    }
+  }
+}
 export async function fetchBoard(day) {
+  const p = prof();
+  await postDaily(day, p.daily[day]);
   if (dry()) return window.__fakeBoard || null;
   try {
-    const r = await fetch(CFG.url + '/rest/v1/rpc/shed_daily_board', { method: 'POST', headers: { apikey: CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_day: day, p_anon: anonId() }) });
+    const r = await fetch(CFG.url + '/rest/v1/rpc/shed_daily_board', { method: 'POST', headers: { apikey: CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_day: day, p_anon: boardId(p, day) }) });
     return r.ok ? await r.json() : null;
-  } catch (e) { return null; }
+  } catch { return null; }
 }
 
 // ---------- the intro: what the Daily is, before the deal ----------
@@ -58,7 +103,7 @@ export function showDailyIntro(showModal, hideModal, start) {
     '<div class="btns"><button class="btn" id="dBack">Not now</button><button class="btn primary big" id="dDeal">' + (used ? 'Practise (does not count)' : 'Play today\'s deal') + '</button></div></div>');
   $('#dBack').onclick = hideModal;
   $('#dX').onclick = hideModal;
-  $('#dDeal').onclick = () => { hideModal(); curtain(k, used); start(); };
+  $('#dDeal').onclick = () => { if (k !== dayKey()) return openDaily(); hideModal(); curtain(k, used); start(); };
 }
 
 // a short title card as the deal starts. It is only a picture over the felt (no taps are caught), gone in 1.4 s
@@ -100,12 +145,30 @@ export function resultHTML(day, counted) {
 
 let lastBoard = null;
 export async function fillBoard(day) {
+  const rank = $('#dRank'), p = prof();
+  if (!rank) return;
+  rank.dataset.day = day;
+  lastBoard = null;
   const b = await fetchBoard(day);
-  lastBoard = b;
-  const rank = $('#dRank'); if (!rank) return;
-  if (!b || !b.players) { rank.textContent = dry() ? 'Preview score saved on this device only.' : 'You\'re one of the first players today. Check back later to see your rank.'; return; }
-  // a ranking of three people means nothing, so it opens at 10 players (UX review, 13 Dec)
-  if (b.players < 10) { rank.innerHTML = 'So far today: <b>' + b.players + '</b> player' + (b.players === 1 ? '' : 's') + '. Ranks appear at 10 players.'; const hh = $('#dHist'); if (hh) hh.innerHTML = ''; return fillTop(b); }
+  if (!rank.isConnected || rank !== $('#dRank') || p !== prof()) return;
+  if (!b || p.daily[day]?.pending || !b.players) {
+    rank.textContent = dry() ? 'Preview score saved on this device only.' :
+      (p.daily[day]?.pending ? 'Result saved on this phone. Upload pending.' : 'Leaderboard unavailable. Your result is saved.');
+    if (!dry()) {
+      const button = document.createElement('button');
+      button.className = 'lnk';
+      button.textContent = 'Retry';
+      button.onclick = () => { button.disabled = true; fillBoard(day); };
+      rank.append(button);
+    }
+    return;
+  }
+  lastBoard = { ...b, day, profile: p.id };
+  if (b.players < 10) {
+    rank.textContent = b.rank ? 'Your rank today: ' + b.rank + ' of ' + b.players :
+      b.players + (b.players === 1 ? ' player' : ' players') + ' today';
+    return fillTop(b);
+  }
   rank.innerHTML = b.better != null ? 'Better than <b>' + b.better + '%</b> of ' + b.players + ' player' + (b.players === 1 ? '' : 's') + ' today' + (b.rank ? ' · #' + b.rank : '') : b.players + ' player' + (b.players === 1 ? '' : 's') + ' so far today';
   const hist = (b.hist || []), max = Math.max(1, ...hist.map(h => h.n)), d = prof().daily[day];
   const mine = d && d.res === 'win' ? Math.min(11, Math.floor(d.turns / 20) + 1) : -1;
@@ -123,7 +186,7 @@ export function shareTextFor(day) {
   const d = prof().daily[day];
   if (!d) return '';
   const st = dailyStreak(prof());
-  const better = lastBoard && lastBoard.better != null && lastBoard.players >= 10 ? '\nBetter than ' + lastBoard.better + '% of players today' : '';
+  const better = lastBoard?.day === day && lastBoard.profile === prof().id && lastBoard.better != null && lastBoard.players >= 10 ? '\nBetter than ' + lastBoard.better + '% of players today' : '';
   return 'Shiphead Daily Deal ' + dailyDate(day) + ' ' + resIcon(d) + '\n' + resLine(d) + better + (st > 1 ? '\n🔥 ' + st + ' day streak' : '') + '\nplayshiphead.com';
 }
 
@@ -137,7 +200,7 @@ export function wireResult(day) {
 export function showDailyResult(showModal, hideModal, start, day) {
   showModal(resultHTML(day, true) + '<div class="btns"><button class="btn" id="dClose">Close</button><button class="btn" id="dPractise">Practise today\'s deal</button></div>');
   $('#dClose').onclick = hideModal;
-  $('#dPractise').onclick = () => { hideModal(); curtain(day, true); start(); };
+  $('#dPractise').onclick = () => { if (day !== dayKey()) return openDaily(); hideModal(); curtain(day, true); start(); };
   wireResult(day);
 }
 

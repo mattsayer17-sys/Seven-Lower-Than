@@ -4,7 +4,7 @@
 workflows:
   ios-testflight:
     name: iOS TestFlight
-    max_build_duration: 45
+    max_build_duration: 60
     instance_type: mac_mini_m2
     integrations:
       app_store_connect: Shiphead ASC
@@ -31,6 +31,8 @@ workflows:
         script: bash tools/security-check.sh
       - name: Check the iPhone app on iOS Simulator
         script: bash tools/ios-simulator.sh
+      - name: Check the iPad app on iOS Simulator
+        script: bash tools/ios-simulator.sh iPad
       - name: Signing profiles
         script: xcode-project use-profiles
       - name: Build number
@@ -39,6 +41,7 @@ workflows:
         script: xcode-project build-ipa --project ios/App/App.xcodeproj --scheme App
     artifacts:
       - build/iphone-check/*
+      - build/ipad-check/*
       - build/ios/ipa/*.ipa
     publishing:
       app_store_connect:

@@ -65,7 +65,7 @@ const url = require('node:url').pathToFileURL(path.resolve(process.argv[2] || 'd
   await page.reload();
   await visible('#hQuick.primary');
   assert.match(await page.$eval('#hQuick',e=>e.textContent),/5 – 4 CPU Hard/);
-  assert.match(await page.$eval('#hDaily',e=>e.textContent),/78 turns · 3 day streak/);
+  assert.match(await page.$eval('#hDaily',e=>e.textContent),/78 turns · 3-day streak/);
   for(const [w,h] of [[390,844],[320,568],[844,390],[375,667]]){
    await size(w,h);
    await new Promise(r=>setTimeout(r,350));

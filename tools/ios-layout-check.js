@@ -31,8 +31,14 @@ window.addEventListener('load', async () => {
     if (window.Capacitor?.isNativePlatform() && !window.Capacitor.isPluginAvailable('ShipNative')) {
       throw Error('Missing ShipNative heartbeat plugin');
     }
-    await screen('home', ['#hLearn','#hPlay','#hHow']);
+    await screen('home', ['#hLearn','#hPlay','#hHow','#hProfile']);
     if (visible('#trules') || visible('#trules-gone')) throw Error('Rules visible behind home');
+    click('#hProfile');
+    await wait(() => visible('#saveGo2'), 'profile');
+    click('#saveGo2');
+    await screen('signin', ['#svApple','#svGoogle','#svMail','#svBack']);
+    click('#svBack');
+    click('#pClose');
     click('#hHow');
     await wait(() => visible('.guide'), 'guide');
     const guide = document.querySelector('.guide');

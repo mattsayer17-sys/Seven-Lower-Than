@@ -20,8 +20,9 @@ import { tableForTest } from './vote.js';
 import Online from '../online.js';
 import { initNative, onPushOpen } from './native.js';
 import { initAds } from './ads.js';
-import { finishSocialReturn } from './saveprogress.js';
-import { maybeDailyPrompt } from './dailyshow.js';
+import { finishSocialReturn, resumeBackup } from './saveprogress.js';
+import { dayKey as currentDeal } from './daily.js';
+import { maybeDailyPrompt, retryDaily, headerDot as refreshDot } from './dailyshow.js';
 import { trackOpen } from './feedback.js';
 import { initShowcase } from './showcase.js';
 
@@ -92,8 +93,26 @@ function openPlayLink(mode) {
   if (mode === 'learn') startDemo();
 }
 if (!params.has('join') && ['learn','home'].includes(params.get('play'))) openPlayLink(params.get('play'));
-initNative({ onPlay: openPlayLink, onJoin: join => showOnline({ join }), onAuth: frag => finishSocialReturn(frag) });
-if (location.hash.indexOf('access_token=') > -1) { const f = location.hash; history.replaceState(null, '', location.pathname + location.search); finishSocialReturn(f); }
+const authReturn = url => finishSocialReturn(url, showHome);
+initNative({ onPlay: openPlayLink, onJoin: join => showOnline({ join }), onAuth: authReturn });
+if (params.has('code') || params.has('error')) {
+  const href = location.href;
+  history.replaceState(null, '', location.pathname);
+  authReturn(href);
+} else resumeBackup();
+retryDaily();
+window.addEventListener('online', () => { resumeBackup(); retryDaily(); });
+function refreshDate() {
+  const home = document.querySelector('#modal:not(.hidden) .club');
+  if (home && home.dataset.day !== currentDeal()) {
+    refreshDot();
+    showHome();
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) { refreshDate(); resumeBackup(); retryDaily(); }
+});
+setInterval(refreshDate, 30000);
 initAds();
 trackOpen();
 onPushOpen(join => showOnline({ join }));

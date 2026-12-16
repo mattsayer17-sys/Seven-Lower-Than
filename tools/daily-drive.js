@@ -56,7 +56,10 @@ const assert = require('node:assert/strict');
   console.log('ok  first go counted: ' + JSON.stringify(rec));
   // a replay: same deal, practice, the record does not change
   await ev(() => { const x = document.querySelector('.sheet .btn#setup'); if (x) x.click(); });
+  const totals = () => ev(()=>{const p=window.__ms.prof();return [p.g,p.w,p.m,p.h2h,p.ws];});
+  const before = await totals();
   const b = await playDaily();
+  assert.deepEqual(await totals(),before,'practice must not change overall wins or CPU stats');
   assert.match(b.row, /Done\. Next deal/);
   assert.match(b.intro, /Practise|practice/);
   assert.equal(await ev(() => window.__dailyLog.length), 1, 'practice sent a board row');
