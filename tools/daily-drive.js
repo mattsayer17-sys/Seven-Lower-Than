@@ -27,7 +27,7 @@ const assert = require('node:assert/strict');
     await ev(() => document.querySelector('#dPlay').click());
     await until(() => document.querySelector('#modal:not(.hidden) #dDeal, #modal:not(.hidden) #dPractise'), 'daily intro');
     const intro = await ev(() => document.querySelector('.sheet').innerText);
-    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/daily-intro-' + (window.__n = (globalThis.__n || 0) + 1) + '.png' });
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/daily-intro-' + (globalThis.__n = (globalThis.__n || 0) + 1) + '.png' });
     await ev(() => (document.querySelector('#dDeal') || document.querySelector('#dPractise')).click());
     await until(() => { const g = window.__ms.game(); return g && g.meta && g.meta.daily; }, 'daily game');
     const deal = await ev(() => window.__ms.game().players.map(p => p.hand.concat(p.up, p.down).map(c => c.rank + c.suit).join(',')).join('|'));

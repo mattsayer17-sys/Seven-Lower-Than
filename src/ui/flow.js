@@ -1,3 +1,4 @@
+import { dealTiming, stopFlight } from './card-motion.js';
 import { trackStart } from './feedback.js';
 import Shed from '../engine.js';
 import { $, cardsEl, table } from './dom.js';
@@ -92,6 +93,7 @@ function newGame(o) {
     const seq = p.down.concat(p.up, p.hand);
     if (seq[k]) store.game.dealOrder.push(seq[k].id);
   });
+  Object.values(store.els).forEach(stopFlight);
   cardsEl.innerHTML = '';
   store.els = {};
   document.querySelectorAll('.lbl.cpu').forEach(e => e.remove());
@@ -131,48 +133,36 @@ function newGame(o) {
     return;
   }
   void cardsEl.offsetWidth;
-  const ids = Object.keys(store.els);
-  later(() => {
-    // 1. the deck drops onto the felt
-    // online, a card element can be handed to another card mid-deal (a resync), so skip any that moved
-    ids.forEach((id, i) => {
-      const e = store.els[id];
-      if (!e) return;
-      e.classList.remove('nt');
-      e.style.transitionDelay = i * 9 + 'ms';
-    });
+  const timing = dealTiming(n);
+  const animate = timing.duration > 0 && store.game.phase === 'swap';
+  const opening = o.tour ? 1100 : 90;
+  if (animate) later(() => {
+    // Drop the pack as a unit before peeling the first card off the top.
+    for (const el of Object.values(store.els)) el.classList.remove('nt');
     store.ui.intro = 'deck';
     render();
-  }, o.tour ? 1100 : 180);
+  }, opening);
   later(() => {
-    // 2. deal, one card at a time round the table
-    const stag = n > 2 ? 62 : 90;
-    ids.forEach(id => {
-      const e = store.els[id];
-      if (!e) return;
-      e.style.transitionDelay = '';
-      e.firstChild.style.transitionDelay = '';
-    });
-    store.game.dealOrder.forEach((id, i) => {
-      setTimeout(SFX.deal, i * stag + 150);
-      const e = store.els[id];
-      if (!e) return;
-      e.style.transitionDelay = i * stag + 'ms';
-      e.firstChild.style.transitionDelay = i * stag + 330 + 'ms';
-      e.style.animationDelay = i * stag + 'ms';
-      e.classList.add('fly');
-    });
+    const order = new Map(store.game.dealOrder.map((id,i) => [id,i]));
+    if (animate) store.ui.deal = { ...timing, order };
     store.ui.intro = null;
     render();
-    later(() => {
-      // 3. table furniture fades in
-      Object.keys(store.els).forEach(id => {
-        const e = store.els[id];
-        e.style.transitionDelay = '';
-        e.style.animationDelay = '';
-        e.classList.remove('fly');
-        e.firstChild.style.transitionDelay = '';
-      });
+    const game = store.game, generation = store.gen;
+    const span = animate ? (order.size-1)*timing.interval + timing.duration : 0;
+    if (animate) {
+      // Match the audible card flick to release, even in fast mode.
+      for (const i of order.values()) setTimeout(() => {
+        if (store.gen === generation && store.game === game && store.ui.deal) SFX.deal();
+      }, i*timing.interval + Math.round(timing.duration*.12));
+    }
+    // Motion durations already include the speed setting.
+    setTimeout(() => {
+      if (store.gen !== generation) return;
+      store.ui.deal = null;
+      for (const el of Object.values(store.els)) {
+        stopFlight(el);
+        el.classList.remove('nt');
+      }
       store.ui.hideui = false;
       store.ui.busy = false;
       if (store.tour) {
@@ -188,8 +178,8 @@ function newGame(o) {
       if (store.remote) return store.remote.afterDeal();
       hint('Swaps end when you lock in');
       render();
-    }, store.game.dealOrder.length * stag + 1100);
-  }, o.tour ? 2100 : 680);
+    }, span + (animate ? 85 : 0));
+  }, animate ? opening + 380 : 0);
 }
 
 // ---------- layout ----------

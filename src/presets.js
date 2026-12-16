@@ -9,12 +9,12 @@ const PRESETS = [
   { id: 'standard', name: 'Standard', blurb: 'The default. 2 resets, 7 means lower (a 7 can go on a 7), 8 skips a go, 10 burns except on a 7, four of a kind burns, ace high, face-down follow-up.', opts: { skipOn: true, skipRank: '8', blindFollow: true } },
   { id: 'house', name: 'House', blurb: 'Standard plus an invisible 4 and a stinger 3.', opts: { transparentOn: true, transparentRank: '4', skipOn: true, skipRank: '8', blindFollow: true, custom: [{ rank: '3', effect: 'stinger', on: true }] } },
   { id: 'classic', name: 'Classic', blurb: 'Standard without the skip on 8. 2 resets, 10 burns, 7 sends it lower.', opts: {} },
-  { id: 'plain', name: 'Plain', blurb: 'Just the 2 and the 10. No lower, no four of a kind burn.', opts: { sevensLower: false, fourBurns: false } },
+  { id: 'plain', name: 'Plain', blurb: 'Only 2, 7 and 10. Four of a kind does not burn.', opts: { fourBurns: false } },
   { id: 'sneaky', name: 'Sneaky 4s', blurb: 'Classic plus an invisible 4. The card underneath still counts.', opts: { transparentOn: true, transparentRank: '4' } },
   { id: 'chaos', name: 'Chaos', blurb: 'Invisible 4, skip on 8, Jacks reverse, Kings make you pick up.', opts: { transparentOn: true, transparentRank: '4', skipOn: true, skipRank: '8', custom: [{ rank: 'J', effect: 'reverse', on: true }, { rank: 'K', effect: 'pickup', on: true }] } },
 ];
 
-const BASE = { sevensLower: false, lowerRank: '7', transparentOn: false, transparentRank: '4', skipOn: false, skipRank: '8', fourBurns: false, blindFollow: false, custom: [] };
+const BASE = { sevensLower: true, lowerRank: '7', transparentOn: false, transparentRank: '4', skipOn: false, skipRank: '8', fourBurns: false, blindFollow: false, custom: [] };
 const KEYS = ['sevensLower', 'lowerRank', 'transparentOn', 'transparentRank', 'skipOn', 'skipRank', 'fourBurns', 'blindFollow', 'custom'];
 const clone = o => JSON.parse(JSON.stringify(o));
 
@@ -22,13 +22,20 @@ const clone = o => JSON.parse(JSON.stringify(o));
 function normalise(opts) {
   const o = opts || {};
   const v = Shed.validateCustom(o.custom || []).rules;
+  // Retire invalid assignments without enabling a different special card.
+  const tr = o.transparentRank || '4', sk = o.skipRank || '8';
+  const transparentOn = !!o.transparentOn && Meta.PICKABLE.includes(tr);
+  const skipOn = !!o.skipOn && Meta.PICKABLE.includes(sk);
+  let transparentRank = Meta.PICKABLE.includes(tr) ? tr : '4';
+  let skipRank = Meta.PICKABLE.includes(sk) ? sk : '8';
+  if (transparentRank === skipRank && !(transparentOn && skipOn)) {
+    if (skipOn) transparentRank = Meta.PICKABLE.find(k => k !== skipRank);
+    else skipRank = Meta.PICKABLE.find(k => k !== transparentRank);
+  }
   return {
-    sevensLower: o.sevensLower !== false,
-    lowerRank: o.lowerRank || '7',
-    transparentOn: !!o.transparentOn,
-    transparentRank: o.transparentRank || '4',
-    skipOn: !!o.skipOn,
-    skipRank: o.skipRank || '8',
+    sevensLower: true,
+    lowerRank: '7',
+    transparentOn, transparentRank, skipOn, skipRank,
     fourBurns: o.fourBurns !== false,
     blindFollow: !!o.blindFollow,
     custom: v.map(r => { const c = { rank: r.rank, on: r.on !== false }; if (r.effect !== undefined) c.effect = r.effect; if (r.power !== undefined) c.power = r.power; return c; }),
@@ -38,7 +45,7 @@ function normalise(opts) {
 // Same rules? Ignores a card choice for a rule that is off, and the order of own rules.
 function same(a, b) {
   const x = normalise(a), y = normalise(b);
-  const side = o => JSON.stringify([o.sevensLower && o.lowerRank, o.transparentOn && o.transparentRank, o.skipOn && o.skipRank, o.fourBurns, o.blindFollow,
+  const side = o => JSON.stringify([o.transparentOn && o.transparentRank, o.skipOn && o.skipRank, o.fourBurns, o.blindFollow,
     o.custom.slice().sort((p, q) => (p.rank < q.rank ? -1 : 1)).map(r => [r.rank, r.on, r.effect === undefined ? null : r.effect, r.power === undefined ? null : r.power])]);
   return side(x) === side(y);
 }
@@ -54,7 +61,7 @@ const cleanName = n => String(n == null ? '' : n).replace(/[^\w '&!-]/g, '').tri
 
 function encode(opts, name) {
   const o = normalise(opts);
-  const body = { n: cleanName(name), s: o.sevensLower ? (o.lowerRank === '7' ? 1 : o.lowerRank) : 0, t: o.transparentOn ? o.transparentRank : 0, k: o.skipOn ? o.skipRank : 0, f: o.fourBurns ? 1 : 0, b: o.blindFollow ? 1 : 0,
+  const body = { n: cleanName(name), s: 1, t: o.transparentOn ? o.transparentRank : 0, k: o.skipOn ? o.skipRank : 0, f: o.fourBurns ? 1 : 0, b: o.blindFollow ? 1 : 0,
     c: o.custom.map(r => [r.rank, r.effect === undefined ? '' : r.effect, r.power === undefined ? '' : r.power, r.on ? 1 : 0]) };
   const payload = b64.enc(JSON.stringify(body));
   return 'H1-' + payload + '-' + check(payload);
@@ -75,15 +82,19 @@ function decode(code) {
   // The two pickers reserve different ranks even when switched off. Restore
   // both choices before validating either so a moved 8 or 4 isn't blocked
   // by the other picker's default. The code omits inactive choices.
+  // Older H1 codes could free 7 for another job. Keep their other rules.
+  if (b.s !== 1 && String(b.s) !== '7') {
+    if (String(b.t) === '7') b.t = 0;
+    if (String(b.k) === '7') b.k = 0;
+    b.c = b.c.filter(c => !Array.isArray(c) || String(c[0]) !== '7');
+  }
   if (b.t) o.transparentRank = String(b.t);
   if (b.k) o.skipRank = String(b.k);
   if (o.transparentRank === o.skipRank && (!b.t || !b.k)) {
-    const spare = Meta.PICKABLE.find(k => k !== o.transparentRank && k !== (b.s === 1 ? '7' : String(b.s)));
+    const spare = Meta.PICKABLE.find(k => k !== o.transparentRank);
     o[b.t ? 'skipRank' : 'transparentRank'] = spare;
   }
   const step = ch => { r = Meta.applyChange(o, ch); if (r.ok) o = r.opts; return r.ok; };
-  // s: 1 means lower than on 7 (codes made before the card could change), or the card it sits on
-  if (b.s && !step(b.s === 1 ? { type: 'flag', key: 'sevensLower', value: true } : { type: 'flag', key: 'sevensLower', value: true, rank: String(b.s) })) return bad(r.error);
   if (b.t) { if (!step({ type: 'flag', key: 'transparentOn', value: true, rank: String(b.t) })) return bad(r.error); }
   if (b.k) { if (!step({ type: 'flag', key: 'skipOn', value: true, rank: String(b.k) })) return bad(r.error); }
   if (b.f === 1) o.fourBurns = true;

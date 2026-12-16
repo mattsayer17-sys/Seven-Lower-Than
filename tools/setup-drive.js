@@ -72,7 +72,7 @@ let steps0 = [];
   await until(() => !!document.querySelector('#lSetup'), 'legend');
   await click('#lSetup');
   await until(() => !!document.querySelector('#coach.on #qrows'), 'house rules card from legend');
-  assert.equal(await ev(() => document.querySelectorAll('#coach .qrow').length), 6);
+  assert.equal(await ev(() => document.querySelectorAll('#coach .qrow').length), 5);
   await click('#wGo');
   await until(() => !document.querySelector('#coach'), 'house rules card closed');
   ok('Setup reopens on the last tab; "Change rules" opens the house rules card on the felt');

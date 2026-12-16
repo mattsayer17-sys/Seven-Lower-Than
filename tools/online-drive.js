@@ -4,20 +4,26 @@
 'use strict';
 const puppeteer = require('puppeteer-core');
 const path = require('path');
+const shots = process.env.SHOTS || require('node:os').tmpdir();
 const assert = require('node:assert/strict');
 const Shed = require('../src/engine.js');
 const Online = require('../src/online.js');
 const { handle } = require('../server/handler.js');
 const { FakeDb, lobbyOf, mineOf, chatOf } = require('../server/fakedb.js');
 
-function decide(g) {
+// The simulated seats vary their choice when the same visible cards recur.
+function decide(g, seen) {
   const p = g.players[0];
   if (g.phase === 'swap') return p.ready ? null : { type: 'ready' };
   if (g.phase !== 'play' || g.turn !== 0) return null;
   const z = Shed.zone(g, p);
   if (z === 'down') return { type: 'blind', id: p.down[0].id };
   const gr = Shed.legalGroups(g, 0).sort((a, b) => Shed.power(g.rules, a[0]) - Shed.power(g.rules, b[0]));
-  return gr.length ? { type: 'play', ids: gr[0].map(c => c.id) } : { type: 'pickup' };
+  if (!gr.length) return { type: 'pickup' };
+  const key = [g.pile,p.hand,p.up].map(cards => cards.map(c=>c.id).join(',')).join('|');
+  const visit = seen.get(key) || 0;
+  seen.set(key,visit+1);
+  return { type:'play', ids:gr[visit % gr.length].map(c=>c.id) };
 }
 
 (async () => {
@@ -36,11 +42,22 @@ function decide(g) {
     if (op === 'chat') return chatOf(db, arg.code, arg.after);
     if (op === 'chatHead') { const c = chatOf(db, arg, 0); return c.length ? c[c.length - 1].id : 0; }
   });
-  await page.evaluateOnNewDocument(() => {
-    window.__MS_FAST = true;
+  // --motion exercises the real deal and a mid-match reconnect in one room.
+  const motion = process.argv.includes('--motion');
+  await page.evaluateOnNewDocument(realTime => {
+    window.__MS_FAST = !realTime;
+    if (realTime) {
+      window.__dealt = 0;
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function(...args) {
+        const a = animate.apply(this,args);
+        queueMicrotask(() => { if (a.id === 'deal') window.__dealt++; });
+        return a;
+      };
+    }
     if (!sessionStorage.getItem('kept')) { localStorage.clear(); sessionStorage.setItem('kept', '1'); }
     window.__MS_TRANSPORT = { uid: 'ui', call: b => window.__bridge('call', b), view: c => window.__bridge('view', c), lobby: c => window.__bridge('lobby', c), mine: () => window.__bridge('mine'), chat: (code, after) => window.__bridge('chat', { code, after }), chatHead: c => window.__bridge('chatHead', c) };
-  });
+  }, motion);
   await page.goto((process.env.AUDIT_URL || 'file://' + path.resolve(process.argv[2])));
   const ev = (fn, ...a) => page.evaluate(fn, ...a);
   const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -48,7 +65,7 @@ function decide(g) {
   const text = sel => ev(s => (document.querySelector(s) || {}).textContent || '', sel);
   const click = sel => ev(s => document.querySelector(s).click(), sel);
   const steps = [];
-  const ok = n => steps.push('ok  ' + n);
+  const ok = n => { steps.push(n); console.log('ok  ' + n); };
 
   async function makeBots(n) {
     const bots = [];
@@ -56,7 +73,7 @@ function decide(g) {
       const uid = 'bot' + i;
       const c = new Online.Client({ call: b => handle(db, uid, b), view: async code => view(uid, code), lobby: async code => lobbyOf(db, code) });
       await c.profile('Bot' + (i + 1));
-      bots.push({ uid, c });
+      bots.push({ uid, c, seen:new Map() });
     }
     return bots;
   }
@@ -67,8 +84,12 @@ function decide(g) {
     for (const b of bots) {
       const r = view(b.uid, code);
       if (!r) continue;
-      const a = decide(Online.fromView(r.view));
-      if (a) { await handle(db, b.uid, { op: 'act', code, action: a }); return true; }
+      const a = decide(Online.fromView(r.view),b.seen);
+      if (a) {
+        const result = await handle(db, b.uid, { op: 'act', code, action: a });
+        assert.equal(result.status, 200, JSON.stringify({ a, error: result.body.error }));
+        return true;
+      }
     }
     return false;
   }
@@ -81,20 +102,29 @@ function decide(g) {
     if (!me.hand.length && !me.up.length) { const c = me.down[0]; document.querySelector('#cards .card[data-id="' + c.id + '"]').click(); return 'blind'; }
     const gr = window.Shed.legalGroups(g, 0).sort((a, b) => window.Shed.power(g.rules, a[0]) - window.Shed.power(g.rules, b[0]));
     if (!gr.length) { document.querySelector('#bPick').click(); return 'pickup'; }
-    const ids = gr[0].map(c => c.id);
+    const seen = window.__boardVisits ||= new Map();
+    const key = [g.pile,me.hand,me.up].map(cards=>cards.map(c=>c.id).join(',')).join('|');
+    const visit = seen.get(key) || 0;
+    seen.set(key,visit+1);
+    const ids = gr[visit % gr.length].map(c => c.id);
     const el = id => document.querySelector('#cards .card[data-id="' + id + '"]');
-    ids.forEach(id => el(id).click());
+    el(ids[0]).click(); // the first tap lifts the matching group
     document.querySelector('#bPlay').click();
     return 'play';
   });
 
   async function scenario(label, nBots, settings, reloadAt) {
     await until(() => window.__ms && window.__ms.game() && !window.__ms.ui().busy, 'game ready');
-    await ev(s => window.__ms.setSettings(s), settings);
-    await click('#bNew');
-    await until(() => !!document.querySelector('#mode'), 'setup sheet');
-    await click('#mode button[data-m="online"]');
-    await click('#rNew');
+    await ev(s => { window.__boardVisits = new Map(); window.__ms.setSettings(s); }, settings);
+    if (motion) {
+      await until(() => !!document.querySelector('#hOnline') && !document.querySelector('#boot'), 'home online action');
+      await click('#hOnline');
+    } else {
+      await click('#bNew');
+      await until(() => !!document.querySelector('#mode'), 'setup sheet');
+      await click('#mode button[data-m="online"]');
+      await click('#rNew');
+    }
     await until(() => !!document.querySelector('#olMake'), 'online sheet');
     const me = await ev(() => ({ name: document.querySelector('#olMeName').textContent, editHidden: document.querySelector('#olEditBox').classList.contains('hidden'), make: !document.querySelector('#olMake').disabled }));
     assert.ok(me.name.length > 1 && me.editHidden && me.make, JSON.stringify(me));
@@ -112,7 +142,7 @@ function decide(g) {
     assert.equal(await ev(() => !!document.querySelector('#olQrBox svg')), true);
     await click('#olQr');
     ok(label + ': invite by WhatsApp link, copy link and QR code all carry ?join=' + code);
-    await wait(1800); await page.screenshot({ path: '/tmp/online-lobby-' + nBots + '.png' });
+    await wait(1800); await page.screenshot({ path: shots + '/online-lobby-' + nBots + '.png' });
     const bots = await makeBots(nBots);
     for (const b of bots) await b.c.join(code);
     await until(() => document.querySelectorAll('#olSeats .row').length === 1 + (window.__n || 0), 'seats', 0).catch(() => {});
@@ -123,13 +153,13 @@ function decide(g) {
     if (nBots === 1) {
       // a house rule vote in the waiting room: a bot proposes, the page sees it, votes, and the rules change
       assert.match(await text('#olRules'), /7: /);
-      await bots[0].c.propose({ type: 'flag', key: 'sevensLower', value: false });
+      await bots[0].c.propose({ type: 'flag', key: 'fourBurns', value: false });
       await until(() => !!document.querySelector('#vYes'), 'vote card shown');
       assert.equal(await ev(() => document.querySelector('#olStart').disabled), true, 'Start waits for the vote');
       await click('#vYes');
       await until(() => !document.querySelector('#vYes'), 'vote settled');
       assert.match(await text('#olLast'), /^Passed/);
-      assert.doesNotMatch(await text('#olRules'), /7: /);
+      assert.doesNotMatch(await text('#olRules'), /Four of a kind/);
       await until(() => !document.querySelector('#olStart').disabled, 'start unlocked after the vote');
       ok(label + ': a vote from another player showed up, passed 2 to 0, rules changed, Start unlocked');
     }
@@ -137,8 +167,13 @@ function decide(g) {
     await until(n => window.__ms.game().online === true && window.__ms.game().players.length === n && window.__ms.game().phase !== 'over', 'game online', nBots + 1);
     await until(() => !window.__ms.ui().intro && !window.__ms.ui().hideui, 'deal finished');
     assert.equal(await cardCount(), 52);
+    if (motion) {
+      assert.equal(await ev(() => window.__dealt), 9*(1+nBots));
+      assert.equal(await ev(() => document.querySelectorAll('.in-flight').length), 0);
+      ok('one complete deal with no outstanding card flights');
+    }
     ok(label + ': game started in the page, 52 card elements');
-    if (nBots === 1) { assert.equal(await ev(() => window.__ms.game().rules.ranks['7'].effect), null); ok(label + ': the game was dealt with the voted rules'); }
+    if (nBots === 1) { assert.equal(await ev(() => window.__ms.game().rules.fourOfAKindBurns), false); ok(label + ': the game was dealt with the voted rules'); }
     // reactions: another player's shows over their seat, mine reaches the server, no free-text box
     await until(() => window.__ms.remote().chatAfter != null, 'chat baseline');
     const before = db.t.shed_chat.length;
@@ -154,14 +189,14 @@ function decide(g) {
     await wait(200);
     assert.equal((await text('#chatlog')).split('👍').length - 1, 1, 'my own reaction is not echoed back');
     ok(label + ': reactions relayed both ways (bot 😂 bubble over its seat, my 👍 stored once), preset-only panel');
-    await page.screenshot({ path: '/tmp/online-start-' + nBots + '.png' });
+    await page.screenshot({ path: shots + '/online-start-' + nBots + '.png' });
     if (nBots === 1) {
       // press and hold an opponent's name: block and report sheet (App Store 1.2). Report with block ticked reaches the server.
       await ev(() => document.querySelector('#lblP1').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
       await until(() => !!document.querySelector('#psSend'), 'report sheet');
       assert.match(await text('.sheet h2'), /Bot1/);
       await wait(700);
-      await page.screenshot({ path: '/tmp/report-sheet.png' });
+      await page.screenshot({ path: shots + '/report-sheet.png' });
       assert.equal(await ev(() => document.querySelector('#psSend').disabled), true, 'report needs a reason');
       await click('#psWhy .chip[data-k="name"]');
       await click('#psSend');
@@ -176,6 +211,14 @@ function decide(g) {
     let shot = false;
     let reloaded = false, moves = 0;
     for (let guard = 0; guard < 6000; guard++) {
+      if (guard && guard % 500 === 0) {
+        const state = await ev(() => {
+          const g = window.__ms.game();
+          return {version:g.version, phase:g.phase, turn:g.turn, busy:window.__ms.ui().busy,
+            follow:g.follow?.pi, hand:g.players[0].hand.length, up:g.players[0].up.length, down:g.players[0].down.length};
+        });
+        console.log(label, {guard,moves,state,server:view('ui',code).version});
+      }
       const phase = await ev(() => window.__ms.game().phase);
       if (phase === 'over') break;
       if (reloadAt && !reloaded && moves >= reloadAt) {
@@ -194,8 +237,13 @@ function decide(g) {
         await until(() => !window.__ms.ui().intro && !window.__ms.ui().hideui, 'resume deal');
         assert.equal(await cardCount(), 52);
         ok(label + ': page reloaded mid game and resumed at the right place');
+        if (motion) {
+          assert.equal(await ev(() => window.__dealt), 0);
+          ok('reconnected during play without a second deal');
+          return;
+        }
       }
-      if (!shot && moves > 12 && await ev(() => !window.__ms.ui().busy && window.__ms.game().turn === 0)) { shot = true; await page.screenshot({ path: '/tmp/online-mid-' + nBots + '.png' }); }
+      if (!shot && moves > 12 && await ev(() => !window.__ms.ui().busy && window.__ms.game().turn === 0)) { shot = true; await page.screenshot({ path: shots + '/online-mid-' + nBots + '.png' }); }
       const bm = await botsMove(bots, code);
       if (bm === 'wait') { await wait(10); continue; }
       if (bm) { moves++; await wait(5); continue; }
@@ -251,6 +299,14 @@ function decide(g) {
     }
   }
 
+  if (motion) {
+    try {
+      await scenario('Real-time 4 players', 3, { players:4 }, 8);
+      assert.ok(steps.some(s => s.includes('without a second deal')));
+      assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+    return;
+  }
   await scenario('2 players', 1, { players: 2 });
   await scenario('4 players, house rules, reload', 3, { players: 4, transparentOn: true, skipOn: true }, 25);
   await scenario('2 players, face-down follow-up', 1, { players: 2, blindFollow: true });
@@ -304,7 +360,7 @@ function decide(g) {
     await click('#olBot');
     await until(() => /computer/.test(document.querySelector('#olSeats').textContent) && !document.querySelector('#olStart').disabled, 'computer seated');
     await wait(300);
-    await page.screenshot({ path: '/tmp/online-computer-lobby.png' });
+    await page.screenshot({ path: shots + '/online-computer-lobby.png' });
     const code = (await text('.sheet h2')).replace('Table ', '').trim();
     await click('#olStart');
     await until(() => window.__ms.game() && window.__ms.game().online && window.__ms.game().phase !== 'over' && !window.__ms.ui().intro, 'computer game running');
@@ -332,7 +388,7 @@ function decide(g) {
     await click('#pDel');
     await until(() => !!document.querySelector('#dYes'), 'delete confirm');
     await wait(700);
-    await page.screenshot({ path: '/tmp/delete-confirm.png' });
+    await page.screenshot({ path: shots + '/delete-confirm.png' });
     assert.ok(db.t.shed_profiles.some(p => p.id === 'ui'));
     await click('#dYes');
     await until(() => !!document.querySelector('#dDone'), 'deleted');
@@ -341,7 +397,7 @@ function decide(g) {
     ok('Delete my data: confirm sheet, server account gone, nothing left on the phone');
   }
 
-  console.log(steps.join('\n'));
+  console.log(steps.length + ' online checks');
   assert.deepEqual(errors, []);
   console.log('page errors: 0');
   await browser.close();

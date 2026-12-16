@@ -20,6 +20,9 @@
   const EFFECTS = Object.keys(EFFECT_INFO);
   const RANK_LIST = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
 
+  const FIXED = Object.freeze(['2', '7', '10']);
+  const PICKABLE = Object.freeze(RANK_LIST.filter(k => !FIXED.includes(k)));
+
   // Validate rules coming from the UI or from an AI. Returns { rules, rejected }.
   function validateCustom(list) {
     const rules = [], rejected = [];
@@ -28,6 +31,7 @@
       const rank = r && String(r.rank).toUpperCase();
       const ok = {};
       if (!RANK_LIST.includes(rank)) { rejected.push('unknown rank ' + (r && r.rank)); continue; }
+      if (FIXED.includes(rank)) { rejected.push('fixed rank ' + rank); continue; }
       ok.rank = rank;
       const eff = r.effect === 'none' || r.effect === null || r.effect === '' ? 'none' : r.effect;
       if (r.effect !== undefined) {
@@ -60,19 +64,16 @@
     const ranks = {
       '2': { power: 2, effect: 'reset' },
       '3': { power: 3 }, '4': { power: 4 }, '5': { power: 5 }, '6': { power: 6 },
-      '7': { power: 7, effect: null },
+      '7': { power: 7, effect: 'lower' },
       '8': { power: 8 },
       '9': { power: 9 },
       '10': { power: 10, effect: 'burn' },
       'J': { power: 11 }, 'Q': { power: 12 }, 'K': { power: 13 }, 'A': { power: 14 },
     };
-    // House rules that pick their own rank. Ranks with a fixed job (2, 10) are never offered for these.
-    // Lower than: after this card, play the same or lower. 7 unless a table picks another card.
-    const lr = opts.lowerRank || '7';
-    if (opts.sevensLower !== false && ranks[lr] && lr !== '2' && lr !== '10') ranks[lr].effect = 'lower';
-    if (opts.transparentOn && ranks[opts.transparentRank || '4']) ranks[opts.transparentRank || '4'].effect = 'transparent';
-    if (opts.skipOn && ranks[opts.skipRank || '8']) ranks[opts.skipRank || '8'].effect = 'skip';
-    const v = validateCustom((opts.custom || []).filter(r => r && r.on !== false));
+    const tr = opts.transparentRank || '4', sk = opts.skipRank || '8';
+    if (opts.transparentOn && PICKABLE.includes(tr)) ranks[tr].effect = 'transparent';
+    if (opts.skipOn && PICKABLE.includes(sk)) ranks[sk].effect = 'skip';
+    const v = validateCustom(Array.isArray(opts.custom) ? opts.custom.filter(r => r && r.on !== false) : []);
     for (const r of v.rules) {
       if (r.effect !== undefined) ranks[r.rank].effect = r.effect === 'none' ? null : r.effect;
       if (r.power !== undefined) ranks[r.rank].power = r.power;
@@ -261,9 +262,34 @@
     for (let i = 0; i < n; i++) { t = (t + g.dir + n) % n; if (!g.players[t].out) { g.turn = t; return; } }
   }
 
-  // Safety net for wild custom rules: if a game drags on, whoever holds the most cards hits Rock Bottom.
+  // A loop has to recreate an empty pile after a pickup. Between pickups the
+  // stock, burned cards and table rows only move one way. Forget old visits
+  // on any such progress. Keep private card identities off projected views.
+  function repeatedLead(g) {
+    if (g.online) return false; // the server alone settles an online table
+    const progress = [g.draw.length, g.burned.length, g.finished.length,
+      ...g.players.map(p => p.up.length + p.down.length)].join(',');
+    if (progress !== g.progress) {
+      g.progress = progress;
+      g.progressTurn = g.turns;
+      g.leads = [];
+      g.repeats = 0;
+    }
+    if (g.pile.length) return false;
+    const key = [g.turn, g.dir, ...g.players.map(p => p.hand.map(c => c.id).sort((a,b) => a-b).join(','))].join('|');
+    g.leads.push(key);
+    if (g.leads.length > 48) g.leads.shift();
+    g.repeats = g.leads.filter(k => k === key).length;
+    return g.repeats >= 8 || (g.repeats >= 2 && g.turns - g.progressTurn >= 120);
+  }
+
+  // Preserve completed places. Use the existing fewest-cards finish for a
+  // persistent cycle as well as the overall emergency turn limit.
   function checkStalemate(g) {
-    if (g.phase !== 'play' || g.turns < g.rules.maxTurns) return;
+    if (g.phase !== 'play') return;
+    const loop = repeatedLead(g);
+    if (!loop && g.turns < g.rules.maxTurns) return;
+    if (loop) g.repeatedFinish = true;
     const left = g.players.filter(q => !q.out);
     const tot = q => q.hand.length + q.up.length + q.down.length;
     left.sort((a, b) => tot(a) - tot(b));
@@ -532,6 +558,13 @@
     // a pickup card is a weapon: use it when the pile is big
     const weapon = sorted.find(grp => effect(r, grp[0]) === 'pickup');
     if (tactical && weapon && bigPile) pick = weapon;
+    // Try another legal lead before settling a loop. Singles can also
+    // break a cycle when the only playable group is a pair or triple.
+    if (g.repeats >= 3) {
+      const options = sorted.filter(group => group !== pick);
+      for (const group of sorted) if (group.length > 1) options.push(group.slice(0, 1));
+      if (options.length) pick = options[(g.repeats - 3) % options.length];
+    }
     return { kind: 'play', ids: pick.map(c => c.id) };
   }
 
@@ -543,6 +576,6 @@
     return play(g, pi, d.ids);
   }
 
-  const api = { playPool, sortHand, SUITS, RED, EFFECTS, EFFECT_INFO, RANK_LIST, validateCustom, describeRule, makeRuleset, newGame, swap, cpuSwap, startPlay, zone, legalGroups, canAnyPlay, canPlayCard, play, playBlind, raceTap, followDone, pickUp, cpuChoose, cpuTurn, effectiveTop, power, effect, mulberry32 };
+  const api = { FIXED, PICKABLE, playPool, sortHand, SUITS, RED, EFFECTS, EFFECT_INFO, RANK_LIST, validateCustom, describeRule, makeRuleset, newGame, swap, cpuSwap, startPlay, zone, legalGroups, canAnyPlay, canPlayCard, play, playBlind, raceTap, followDone, pickUp, cpuChoose, cpuTurn, effectiveTop, power, effect, mulberry32 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Shed = api;
 })(typeof window !== 'undefined' ? window : globalThis);

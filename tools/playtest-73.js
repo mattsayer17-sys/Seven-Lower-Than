@@ -95,12 +95,19 @@ const wait = ms => new Promise(r=>setTimeout(r,ms));
     if(old) await frames('19');
     const name=await ev(()=>{
       const settings=JSON.parse(localStorage.getItem('ms.settings'));
-      Object.assign(settings,{sound:false,transparentOn:true,transparentRank:'4',players:4});
+      Object.assign(settings,{sound:false,transparentOn:true,transparentRank:'4',players:4,
+        sevensLower:false,lowerRank:'J',skipOn:true,skipRank:'7',
+        custom:[{rank:'10',power:1}],saved:[{name:'Old',opts:{sevensLower:false,lowerRank:'A',blindFollow:true}}]});
       localStorage.setItem('ms.settings',JSON.stringify(settings));
       return window.__ms.prof().name;
     });
     html=candidate;
     await goto();
+    assert.deepEqual(await ev(()=>{
+      const s=window.__ms.settings(), old=s.saved[0].opts;
+      return [s.sevensLower,s.lowerRank,s.skipOn,s.custom,old.sevensLower,old.lowerRank,old.blindFollow];
+    }),[true,'7',false,[],true,'7',true]);
+    console.log('PASS legacy settings and saved preset migration');
     await stinger('candidate');
     await frames('candidate');
     for(const [w,h] of [[390,844],[320,568],[375,667],[844,390]]) {

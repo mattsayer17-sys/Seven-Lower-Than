@@ -7,6 +7,11 @@ const Presets = require('../src/presets.js');
 // Rules arrive from a player's phone, so they are rebuilt from nothing through the same checks a vote uses.
 // Throws if they clash. Returns the full, normalised house-rule options.
 function cleanRules(o) {
+  if (o && ((o.skipOn && Shed.FIXED.includes(String(o.skipRank))) ||
+      (o.transparentOn && Shed.FIXED.includes(String(o.transparentRank))) ||
+      (Array.isArray(o.custom) && o.custom.some(c => c && Shed.FIXED.includes(String(c.rank)))))) {
+    throw new Error('2, 7 and 10 have fixed rules');
+  }
   const r = Presets.decode(Presets.encode(o || {}));
   if (!r.ok) throw new Error(r.error);
   return r.opts;
@@ -78,7 +83,7 @@ function projectView(g, pi) {
     })),
     drawCount: g.draw.length, pile: g.pile, burnedCount: g.burned.length,
     bots: g.bots || [], left: g.left || [],
-    winner: g.winner, loser: g.loser, finished: g.finished, stalemate: !!g.stalemate, lastEvent: g.lastEvent || null,
+    winner: g.winner, loser: g.loser, finished: g.finished, stalemate: !!g.stalemate, repeatedFinish: !!g.repeatedFinish, lastEvent: g.lastEvent || null,
     follow: g.follow ? { pi: g.follow.pi, rank: g.follow.rank, count: g.follow.count, last: g.follow.last } : null,
   };
   // a missed face-down try goes into the tapper's hand: nobody else is told which card it was (Matt, 12 Dec)

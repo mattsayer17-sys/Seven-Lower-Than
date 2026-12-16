@@ -45,11 +45,12 @@ export function guideHTML(rules) {
       <li><strong>Flip blind.</strong> Once your hand and face-up cards are gone, turn over a hidden card. If it can’t play, take the pile.</li>
     </ol>
     <h3>${Meta.isStandard(rules) ? 'Standard rules' : 'House rules'} · Action cards</h3>
+    <p><strong>On a 7, you can play a 2 but never a 10.</strong> Even under invisible cards, the 7 still counts.</p>
     <ul>${actions}</ul>
     <details><summary>Starting and special plays</summary>
+      <p>If the same hands keep coming back after pickups, the game can end early. Players still in are ranked by fewest cards left.</p>
       <p>The lowest ordinary card starts.${Shed.RANK_LIST.every(k => rules.ranks[k].power <= rules.ranks.A.power) ? ' Ace is high.' : ''}</p>
       ${rules.fourOfAKindBurns ? '<p>Four in a row of the same rank burn the pile. Play again.</p>' : ''}
-      ${Shed.RANK_LIST.some(k => rules.ranks[k].effect === 'lower') ? '<p>On a lower card, reset cards can play. Burn cards can’t.</p>' : ''}
       ${rules.blindFollow ? '<p>After your last face-up card or a successful flip, you can try a blind match. A match plays immediately. Keep a miss in your hand.</p>' : ''}
     </details>
     <button class="btn primary" id="pmWatch">Play tutorial</button>

@@ -14,13 +14,27 @@ function roundTrip(opts) {
   return decoded.opts;
 }
 
-test('codes and server accept every distinct assignment of lower, invisible and skip', () => {
-  for (const lowerRank of M.PICKABLE) for (const transparentRank of M.PICKABLE) for (const skipRank of M.PICKABLE) {
-    if (new Set([lowerRank, transparentRank, skipRank]).size !== 3) continue;
-    roundTrip({sevensLower:true, lowerRank, transparentOn:true, transparentRank, skipOn:true, skipRank});
+test('codes and server accept every distinct assignment of invisible and skip', () => {
+  for (const transparentRank of M.PICKABLE) for (const skipRank of M.PICKABLE) {
+    if (transparentRank === skipRank) continue;
+    roundTrip({transparentOn:true, transparentRank, skipOn:true, skipRank});
   }
   roundTrip({skipOn:true, skipRank:'4', transparentOn:false, transparentRank:'5'});
   assert.throws(() => T.cleanRules({skipOn:true, skipRank:'4', transparentOn:true, transparentRank:'4'}));
+});
+
+test('seven under invisible cards blocks 10 but allows 2 for human, CPU and server', () => {
+  for (const inv of M.PICKABLE) for (const depth of [1,2,3]) {
+    const rules = roundTrip({transparentOn:true,transparentRank:inv,lowerRank:'A',sevensLower:false});
+    const g = setup({rules,pile:['7S',...['D','H','C'].slice(0,depth).map(s=>inv+s)],hands:[['10S','2S'],['5H']]});
+    g.seats = ['one','two'];
+    g.players[0].hand.forEach((c,i)=>{c.id=i;});
+    assert.equal(S.play(g,0,[0]).ok,false);
+    assert.deepEqual(S.cpuChoose(g,0).ids,[1]);
+    assert.equal(T.applyAction(g,'one',{type:'play',ids:[0]}).ok,false);
+    assert.ok(T.applyAction(g,'one',{type:'play',ids:[1]}).ok);
+    assert.equal(S.effectiveTop(g.rules,g.pile).rank,'2');
+  }
 });
 
 test('all stinger and invisible pairs enforce the same restriction for humans, bots and server moves', () => {

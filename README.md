@@ -18,14 +18,15 @@ Source for the single-file game. `npm run build` bundles everything into `dist/i
 | `src/ui/tour.js`, `chat.js` | How-to walkthrough, chat. |
 | `src/ui/main.js` | Start-up order and the `window.__ms` debug hooks. |
 | `src/styles.css`, `src/index.template.html` | Styles and page shell. |
-| `src/reference.html` | The artifact as it was before the split (version 1795098699-9272). The reference for `compare`. |
+| `src/reference.html` | The artifact as it was before the split (version 1795098699-9272). Historical comparison only. This predates hand-first play. |
 
 ## Commands
 
 - `npm test` runs the engine tests (rules, play, 375 full CPU games per rule check).
 - `npm run lint` catches undefined names across modules.
 - `npm run build` writes `dist/index.html` (`build:min` minifies).
-- `npm run verify` does all of the above, then plays the reference build and the current build through the same scripted session in headless Chrome (needs `/usr/bin/google-chrome`) and fails on any difference or page error.
+- `npm run verify` also exercises the browser UI and compares three seeded sessions with frozen handover transcripts. Set `CHROME_PATH` if Chrome is not at `/usr/bin/google-chrome`. See [how the baseline was captured](test/fixtures/c108b1a/README.md).
+- After `npm run build:min`, run `node tools/motion-drive.js dist-ios/index.html` and `node tools/online-drive.js dist-ios/index.html --motion` for the real-time opening, exchange and reconnect tests. Set `SHOTS` to a local output directory. These tests use a local browser and simulated room transport.
 - `tools/split.js` is the one-off codemod that produced `src/ui` from the original. Not needed again.
 
 ## Rules for changing it

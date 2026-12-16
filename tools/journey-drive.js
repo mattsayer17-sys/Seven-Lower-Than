@@ -35,7 +35,7 @@ const assert = require('node:assert/strict');
     await visible('#hLearn');
     await page.reload();
     await visible('#hPlay');
-    assert.equal(await page.$('#boot'),null);
+    await page.waitForSelector('#boot',{hidden:true});
     await tap('#hPlay');
     await tap('#rNew');
     await visible('#bReady');

@@ -12,6 +12,7 @@ import { $, esc } from './dom.js';
 import { FAST, later, save, store, who } from './state.js';
 import { AVATARS, avHTML, prof, unlock, updateStats } from './profile.js';
 import { hideModal, showModal } from './sheets.js';
+import { showHome } from './home.js';
 import { hideWelcome } from './welcome.js';
 import { advance, afterAction, newGame } from './flow.js';
 import { hint, refreshStatus, render, setMsg } from './render.js';
@@ -253,7 +254,7 @@ function makeRemote(client, code) {
 
   async function poll() {
     if (store.remote !== r) return;
-    if (r.busy || r.inflight || store.ui.intro || store.ui.drag) return;
+    if (r.busy || r.inflight || store.ui.intro || store.ui.deal || store.ui.drag) return;
     let res;
     try { res = await client.t.view(code); } catch (e) { return; }
     if (store.remote !== r || r.busy || r.inflight || !res) return;
@@ -332,7 +333,7 @@ function makeRemote(client, code) {
   r.botTurn = () => { const v = r.raw && r.raw.view; if (!v) return false; const a = actorOf(v); return a >= 0 && a !== v.me && ((v.bots || []).includes(a) || (v.left || []).includes(a)); };
   async function maybeNudge() {
     const res = r.raw;
-    if (!res || r.nudging || r.busy || r.inflight || store.ui.intro || store.ui.drag || store.remote !== r) return;
+    if (!res || r.nudging || r.busy || r.inflight || store.ui.intro || store.ui.deal || store.ui.drag || store.remote !== r) return;
     const game = g();
     if (!game || (game.version || 0) < res.version) return; // still catching up on screen
     const v = res.view, a = actorOf(v);
@@ -518,8 +519,9 @@ function showOnline(opts) {
     note(''); try { await fn(); } catch (e) { note(friendly(e)); }
     if (b && b.isConnected) { delete b.dataset.busy; b.classList.remove('busy'); b.innerHTML = was; }
   };
-  $('#olClose').onclick = opts?.back || hideModal;
-  if (opts?.back) $('#olClose').textContent = 'Back';
+  const back = opts?.back || (store.game?.meta?.lobby || store.game?.phase === 'over' ? showHome : null);
+  $('#olClose').onclick = back || hideModal;
+  if (back) $('#olClose').textContent = opts?.back ? 'Back' : 'Home';
   // host picks the rules up front (Matt, 6 Dec): their own, or the standard game. Remembered for next time.
   const ruleOpts = () => (store.settings.hostRules === 'standard' ? JSON.parse(JSON.stringify(Meta.STANDARD)) : Table.optsFromSettings(store.settings));
   const drawRuleSeg = () => {
@@ -535,9 +537,9 @@ function showOnline(opts) {
   $('#olCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('#olJoin').click(); });
   // tables I am already in, so a game can be picked up again later
   const t = getTransport();
+  const box = $('#olMine');
   if (t.mine) t.mine().then(list => {
-    const box = $('#olMine');
-    if (!box || !list.length) return;
+    if (!box.isConnected || !list.length) return;
     box.innerHTML = '<h3>Your tables</h3>' + list.map(x => '<div class="row"><span><b>' + esc(x.code) + '</b><small>' + (x.status === 'lobby' ? 'Waiting to start' : x.swapping ? 'Choose your cards' : x.myTurn ? 'Your turn' : 'Their turn') + '</small></span><span class="ctl"><button class="btn sm' + (x.myTurn ? ' primary' : '') + ' olRes" data-code="' + esc(x.code) + '">' + (x.status === 'lobby' ? 'Open' : 'Resume') + '</button></span></div>').join('');
     box.querySelectorAll('.olRes').forEach(b => { b.onclick = () => { const c = new Online.Client(t); c.code = b.dataset.code; showWaiting(c); }; });
   }, () => {});

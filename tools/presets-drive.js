@@ -18,7 +18,7 @@ const P = require('../src/presets.js');
   const text = sel => ev(s => (document.querySelector(s) || {}).textContent || '', sel);
   const pick = (sel, v) => ev((s, val) => { const e = document.querySelector(s); e.value = val; e.dispatchEvent(new Event('change', { bubbles: true })); }, sel, v);
   const state = () => ev(() => ({
-    sev: document.querySelector('#rSev').checked, tr: document.querySelector('#rTr').checked, trR: document.querySelector('#rTrRank').value,
+    sev: !document.querySelector('#rSev, #rSevRank') && !!document.querySelector('#fixedRules'), tr: document.querySelector('#rTr').checked, trR: document.querySelector('#rTrRank').value,
     sk: document.querySelector('#rSk').checked, skR: document.querySelector('#rSkRank').value, four: document.querySelector('#rFour').checked,
     preset: document.querySelector('#rPreset').value, rows: document.querySelectorAll('#customRows .row').length,
   }));
@@ -40,13 +40,10 @@ const P = require('../src/presets.js');
 
   await pick('#rPreset', 'plain');
   s = await state();
-  assert.deepEqual([s.sev, s.tr, s.sk, s.four, s.rows], [false, false, false, false, 0]);
+  assert.deepEqual([s.sev, s.tr, s.sk, s.four, s.rows], [true, false, false, false, 0]);
   ok('Plain clears them, including own rules');
 
   // editing by hand leaves "Your own mix"
-  await ev(() => { const c = document.querySelector('#rSev'); c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); });
-  s = await state();
-  assert.equal(s.preset, 'mix');
   await ev(() => { const c = document.querySelector('#rTr'); c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); });
   await pick('#rTrRank', '6');
   s = await state();

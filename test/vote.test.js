@@ -12,7 +12,7 @@ test('heldRanks: defaults hold 2, 7 and 10', () => {
 
 test('heldRanks follows the house rules and active own rules only', () => {
   const h = Meta.heldRanks({ sevensLower: false, transparentOn: true, skipOn: true, skipRank: '9', custom: [{ rank: 'J', effect: 'reverse' }, { rank: 'Q', effect: 'none' }, { rank: 'K', effect: 'burn', on: false }] });
-  assert.equal(h['7'], undefined);
+  assert.equal(h['7'], 'the lower than rule');
   assert.equal(h['4'], 'the invisible card rule');
   assert.equal(h['9'], 'the skip a go rule');
   assert.equal(h['J'], 'your own rule for J');
@@ -50,7 +50,7 @@ test('a card with a rule cannot be given another one', () => {
   assert.deepEqual([r.ok, r.error], [false, '8 is already used by the invisible card rule']);
   // 7s lower when an own rule holds 7
   r = Meta.applyChange({ sevensLower: false, custom: [{ rank: '7', effect: 'burn' }] }, { type: 'flag', key: 'sevensLower', value: true });
-  assert.deepEqual([r.ok, r.error], [false, '7 is already used by your own rule for 7']);
+  assert.deepEqual([r.ok, r.error], [false, 'unknown rule']);
   // transparent onto a card an own rule holds
   r = Meta.applyChange({ custom: [{ rank: '4', effect: 'reverse' }] }, { type: 'flag', key: 'transparentOn', value: true });
   assert.equal(r.ok, false);
@@ -94,7 +94,7 @@ test('removeCustom and toggleCustom', () => {
 test('describeChange reads like a sentence', () => {
   assert.equal(Meta.describeChange({ type: 'flag', key: 'skipOn', value: true }, {}), 'Turn on Skip a go (8s)');
   assert.equal(Meta.describeChange({ type: 'flag', key: 'transparentOn', value: true }, { transparentRank: '9' }), 'Turn on Invisible card (9s)');
-  assert.equal(Meta.describeChange({ type: 'flag', key: 'sevensLower', value: false }, {}), 'Turn off Lower than');
+  assert.equal(Meta.applyChange({}, {type:'flag',key:'sevensLower',value:false}).ok,false);
   assert.equal(Meta.describeChange({ type: 'flag', key: 'fourBurns', value: false }, {}), 'Turn off Four of a kind burns');
   assert.equal(Meta.describeChange({ type: 'rank', key: 'skipRank', value: '9' }, {}), 'Move Skip a go to 9s');
   assert.equal(Meta.describeChange({ type: 'addCustom', rank: '3', effect: 'stinger' }, {}), 'Add a rule: 3: plays on anything. Only the same rank can be played on it (invisible cards still allowed). Burned, not picked up, if the pile is taken');
@@ -360,7 +360,7 @@ test('the proposal menu flips each rule and offers removing own rules', () => {
   assert.equal(by('flag:skipOn').rankKey, null);
   assert.equal(by('flag:transparentOn').label, 'Turn on Invisible card');
   assert.equal(by('flag:transparentOn').rankKey, 'transparentRank');
-  assert.equal(by('flag:sevensLower').label, 'Turn off Lower than', 'sevens default on');
+  assert.equal(by('flag:sevensLower'), undefined);
   assert.equal(by('rm:J').change.type, 'removeCustom');
 });
 
@@ -378,11 +378,12 @@ test('computer guests in the practice vote vote predictably', () => {
   assert.equal(kingsley.vote({ type: 'flag' }), 'yes');
 });
 
-test('lower than: moves card, reads plainly, and clashes only with rules that are on', () => {
-  assert.equal(Meta.LABEL.sevensLower, 'Lower than');
-  assert.equal(Meta.PICKABLE.includes('7'), true);
-  assert.equal(Meta.applyChange({}, { type: 'rank', key: 'lowerRank', value: '6' }).opts.lowerRank, '6');
-  assert.equal(Meta.applyChange({ skipOn: true }, { type: 'rank', key: 'lowerRank', value: '8' }).ok, false);
-  assert.equal(Meta.applyChange({}, { type: 'rank', key: 'lowerRank', value: '8' }).ok, true);
-  assert.equal(Meta.describeChange({ type: 'rank', key: 'lowerRank', value: '6' }), 'Move Lower than to 6s');
+test('no vote can move lower or override a fixed rank', () => {
+  assert.equal(Meta.applyChange({}, { type:'rank', key:'lowerRank', value:'6' }).ok,false);
+  for (const rank of ['2','7','10']) {
+    assert.equal(Meta.PICKABLE.includes(rank),false);
+    for (const change of [{type:'addCustom',rank,power:4},{type:'addCustom',rank,effect:'none'},
+      {type:'flag',key:'skipOn',rank,value:true},{type:'rank',key:'transparentRank',value:rank}])
+      assert.equal(Meta.applyChange({},change).ok,false);
+  }
 });

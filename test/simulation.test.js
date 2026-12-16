@@ -53,7 +53,7 @@ test('engine source has no hard-coded rank or power comparisons outside the rule
   const body = src
     .replace(/\r\n/g, '\n')
     .replace(/function makeRuleset[\s\S]*?\n  }\n/, '')
-    .replace(/const RANK_LIST[^\n]*\n/, '');
+    .replace(/const (?:RANK_LIST|FIXED)[^\n]*\n/g, '');
   const offenders = [];
   const patterns = [
     /\.rank\s*[!=]==?\s*['"]/,          // card.rank === '7'
@@ -73,7 +73,7 @@ test('engine source has no hard-coded rank or power comparisons outside the rule
 const RULESETS = {
   classic: {},
   houseRules: { transparentOn: true, skipOn: true },
-  noSevens: { sevensLower: false, fourBurns: false },
+  plain: { sevensLower: false, fourBurns: false },
   exotic: { transparentOn: true, custom: [
     { rank: '9', effect: 'stinger' }, { rank: 'J', effect: 'reverse' }, { rank: 'Q', effect: 'again' }, { rank: 'K', effect: 'pickup' } ] },
   skipNine: { skipOn: true, skipRank: '9', transparentOn: true, transparentRank: '8' },

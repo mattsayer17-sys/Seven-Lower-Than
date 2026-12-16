@@ -38,8 +38,8 @@ let steps0 = [];
   assert.match(await text('#hLearn'), /Learn by playing/);
   assert.match(await text('#hDaily'), /Daily Deal/); assert.match(await text('#hPlay'), /Play a game/);
   const order = await ev(() => [...document.querySelectorAll('#modal .homeBtns button')].map(b => b.id));
-  assert.deepEqual(order, ['hLearn', 'hDaily', 'hPlay'], 'learn is the first choice');
-  ok('first launch: home first, with Learn by playing as the first choice, then Daily Deal and Play a game');
+  assert.deepEqual(order, ['hLearn', 'hOnline', 'hDaily', 'hPlay'], 'learn first, then direct online play');
+  ok('first launch: lesson, online, Daily Deal and Play a game');
 
   // 2. Skip returns home without completing the guided hand.
   await click('#hLearn');

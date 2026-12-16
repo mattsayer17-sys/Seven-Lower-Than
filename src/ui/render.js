@@ -1,3 +1,4 @@
+import { moveCard } from './card-motion.js';
 import Shed from '../engine.js';
 import { $, table } from './dom.js';
 import { ordinal, spd, store } from './state.js';
@@ -88,6 +89,7 @@ function computeLayout() {
       blank = store.ui.intro === 'blank';
     all.forEach((c, i) => {
       pos[c.id] = {
+        zone: 'deck',
         cx: drawX - i / all.length * 3,
         cy: L.centerCy - i / all.length * 3 - (blank ? 70 : 0),
         rot: 0,
@@ -106,6 +108,7 @@ function computeLayout() {
   g.draw.forEach((c, i) => {
     const f = i / Math.max(1, g.draw.length);
     pos[c.id] = {
+      zone: 'stock',
       cx: drawX - f * 3,
       cy: L.centerCy - f * 3,
       rot: 0,
@@ -139,6 +142,7 @@ function computeLayout() {
     const spread = four && i >= pileList.length - 4;
     const slot = i - pileList.length + 2.5;
     pos[c.id] = {
+      zone: 'pile',
       cx: spread ? pileX + slot * store.cw * .36 : pileX + (c.id * 53 % 9 - 4) * 1.6,
       cy: spread ? L.centerCy : L.centerCy + (c.id * 29 % 9 - 4) * 1.6,
       rot: spread ? slot * 3 : (c.id * 37 % 13 - 6) * 1.6,
@@ -170,6 +174,7 @@ function computeLayout() {
       // face-down follow-up: a face-down card of mine I have already turned over shows its face, to me only
       const pk = p === me && !rv && !c.hidden && (p.known || []).includes(c.id);
       pos[c.id] = {
+        zone: 'down',
         cx: sx(c._slot),
         cy: rv ? cy + store.ch * .1 * sz : cy,
         rot: 0,
@@ -183,6 +188,7 @@ function computeLayout() {
     p.up.forEach((c, i) => {
       if (g.phase === 'swap' || c._uslot == null) c._uslot = i;
       pos[c.id] = {
+        zone: 'up',
         cx: sx(c._uslot),
         cy: cy + store.ch * .22 * sz,
         rot: 0,
@@ -242,6 +248,7 @@ function computeLayout() {
       const sel = isMe && (store.ui.sel.includes(c.id) || store.ui.swapSel === c.id);
       const twin = !sel && inGroup(c);
       pos[c.id] = {
+        zone: 'hand',
         cx: x,
         cy: cy + (isMe && store.ui.handRaise ? 0 : Math.min(mm * mm * .9, 16)) * (isMe ? 1 : -.3) * (isMe ? 1 : scale) - (sel ? store.ch * .3 : twin ? store.ch * .2 : 0),
         rot: isMe && store.ui.handRaise ? 0 : mm * (n > 6 ? 1.1 : 2.2) * (isMe ? 1 : -1),
@@ -312,6 +319,7 @@ function render() {
     const el = store.els[id],
       p = pos[id];
     if (!p) return;
+    moveCard(el, +id, p);
     el.style.translate = p.cx - store.cw / 2 + 'px ' + (p.cy - store.ch / 2) + 'px';
     el.style.rotate = p.rot + 'deg';
     el.style.scale = p.s;
@@ -505,6 +513,7 @@ function statusText() {
   if (g.openingRank) return 'Your turn. Open with ' + g.openingRank;
   if (z === 'down') return 'Pick a hidden card';
   const top = Shed.effectiveTop(g.rules, g.pile);
+  if (!g.pile.length && g.repeats >= 3 && Shed.legalGroups(g, 0).length > 1) return 'Same hand again. Try a different lead';
   if (!g.pile.length || !top) return 'Your turn. Play anything';
   const e = Shed.effect(g.rules, top);
   if (e === 'reset') return 'Your turn. Play anything';

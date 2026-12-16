@@ -1,6 +1,4 @@
-// Headless check of the pair rule (9 Dec): the first tap on a card lifts every card of that rank, whichever one you tap;
-// a second tap on any of them plays them all; "Just one" plays only the card you tapped. And a tap made while a
-// last-card moment is locked waits and counts when the go is yours.
+// One tap lifts a group. Tap a lifted card to keep it back, then Play sends the selection.
 // Usage: node tools/pair-drive.js dist/index.html
 'use strict';
 const puppeteer = require('puppeteer-core');
@@ -47,10 +45,16 @@ const assert = require('node:assert/strict');
   assert.deepEqual(await ev(() => window.__ms.ui().sel), [b], 'tapping a lifted card keeps it back');
   assert.equal(await ev(() => window.__ms.game().pile.length), 0);
   assert.match(await ev(() => document.querySelector('#bPlay').textContent), /Play 9/);
-  await ev(() => document.querySelector('#bPlay').click());
-  await until(() => window.__ms.game().pile.length === 1, 'one 9 played');
-  assert.equal(await ev(() => window.__ms.game().pile[0].id), b, 'the 9 left lifted is the one played');
-  assert.ok(await ev(id => window.__ms.game().players[0].hand.some(c => c.id === id), a), 'the kept 9 stays in hand');
+  // Read the result in the same browser task as Play. FAST can run a CPU
+  // reply before a second DevTools request, including a pickup or burn.
+  const play = () => ev(() => {
+    document.querySelector('#bPlay').click();
+    const g = window.__ms.game();
+    return { pile:g.pile.map(c => c.id), hand:g.players[0].hand.map(c => c.id) };
+  });
+  const single = await play();
+  assert.deepEqual(single.pile, [b], 'only the lifted 9 was played');
+  assert.ok(single.hand.includes(a), 'the kept 9 stays in hand');
   console.log('ok  keep one back: tap a lifted card to keep it, Play sends the rest');
   await until(() => { const g = window.__ms.game(); return g.phase === 'play' && g.turn === 0 && !window.__ms.ui().busy; }, 'my go again');
   // a pair lifted and played whole
@@ -58,8 +62,7 @@ const assert = require('node:assert/strict');
   await ev(id => document.querySelector('.card[data-id="' + id + '"]').click(), a);
   assert.deepEqual((await ev(() => window.__ms.ui().sel)).sort(), [a, b].sort(), 'tap a 9 lifts both');
   assert.match(await ev(() => document.querySelector('#bPlay').textContent), /Play 2 9s/);
-  await ev(() => document.querySelector('#bPlay').click());
-  await until(() => window.__ms.game().pile.length === 2, 'both 9s played');
+  assert.deepEqual((await play()).pile.sort(), [a,b].sort(), 'both 9s played');
   console.log('ok  pair lifted and played as Play 2 9s');
   await until(() => { const g = window.__ms.game(); return g.phase === 'play' && g.turn === 0 && !window.__ms.ui().busy; }, 'my go again');
   [a, b] = await deal();

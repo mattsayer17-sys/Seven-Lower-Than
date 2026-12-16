@@ -4,13 +4,32 @@ import { FAST, store } from './state.js';
 // Recorded effects (public/sfx, made once with ElevenLabs) play when they have loaded; until then, or if a
 // file can't load (offline first visit, file:// test pages), the synthesised tones below stand in.
 let AC = null;
+let output = null;
+function silence() {
+  if (!output) return;
+  // Retire this mix so queued effects cannot return on unmute.
+  const old = output;
+  output = null;
+  old.gain.setTargetAtTime(0, AC.currentTime, .004);
+  setTimeout(() => old.disconnect(), 32);
+}
+export function setSound(enabled) {
+  store.settings.sound = enabled;
+  if (!enabled) silence();
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) silence(); });
 const SAMPLES = ['play', 'deal', 'burn', 'stung', 'pick', 'boom', 'heart', 'win', 'lose', 'rise'];
 const BUF = {};
 let loading = false;
 
 function ctx() {
   AC = AC || new (window.AudioContext || window.webkitAudioContext)();
-  if (AC.state === 'suspended') AC.resume();
+  if (AC.state === 'suspended' || AC.state === 'interrupted') AC.resume().catch(() => {});
+  if (!output) {
+    output = AC.createGain();
+    output.gain.value = .8;
+    output.connect(AC.destination);
+  }
   if (!loading) loadSamples();
   return AC;
 }
@@ -29,7 +48,7 @@ function loadSamples() {
 
 // Plays a recorded effect. Returns false when it isn't available, so the caller falls back to synth.
 function sample(name, vol, delay) {
-  if (!store.settings.sound || FAST) return true;
+  if (!store.settings.sound || FAST || document.hidden) return true;
   try {
     ctx();
     const b = BUF[name];
@@ -38,7 +57,7 @@ function sample(name, vol, delay) {
     src.buffer = b;
     g.gain.value = vol == null ? 1 : vol;
     src.connect(g);
-    g.connect(AC.destination);
+    g.connect(output);
     src.start(AC.currentTime + (delay || 0));
     return true;
   } catch (e) {
@@ -47,7 +66,7 @@ function sample(name, vol, delay) {
 }
 
 function tone(f, d, type, vol, slide, delay) {
-  if (!store.settings.sound || FAST) return;
+  if (!store.settings.sound || FAST || document.hidden) return;
   try {
     ctx();
     const t0 = AC.currentTime + (delay || 0),
@@ -60,7 +79,7 @@ function tone(f, d, type, vol, slide, delay) {
     g.gain.exponentialRampToValueAtTime(vol || .12, t0 + .008);
     g.gain.exponentialRampToValueAtTime(.0001, t0 + d);
     o.connect(g);
-    g.connect(AC.destination);
+    g.connect(output);
     o.start(t0);
     o.stop(t0 + d + .02);
   } catch (e) {}
@@ -115,7 +134,7 @@ function buzz(name) {
 }
 
 function noise(d, vol, delay, lp) {
-  if (!store.settings.sound || FAST) return;
+  if (!store.settings.sound || FAST || document.hidden) return;
   try {
     ctx();
     const t0 = AC.currentTime + (delay || 0),
@@ -133,7 +152,7 @@ function noise(d, vol, delay, lp) {
     g.gain.value = vol || .1;
     src.connect(f);
     f.connect(g);
-    g.connect(AC.destination);
+    g.connect(output);
     src.start(t0);
   } catch (e) {}
 }

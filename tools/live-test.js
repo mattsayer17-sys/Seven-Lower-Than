@@ -53,7 +53,7 @@ function decide(g) {
     if (lob.seats.length !== players) throw new Error('lobby shows ' + lob.seats.length);
     if (players >= 3) {
       // house rule vote on the live server: a non-host proposes, the others vote yes, the rules change
-      await cs[1].propose({ type: 'flag', key: 'sevensLower', value: false });
+      await cs[1].propose({ type: 'flag', key: 'fourBurns', value: false });
       let open = (await cs[0].t.lobby(code)).vote;
       if (!open) throw new Error('vote did not open');
       for (const i of [0, ...Array.from({ length: players - 2 }, (_, j) => j + 2)]) {
@@ -62,7 +62,7 @@ function decide(g) {
         open = (await cs[0].t.lobby(code)).vote;
       }
       const after = await cs[0].t.lobby(code);
-      if (after.vote || after.rules.sevensLower !== false || !/^Passed/.test(after.note)) throw new Error('vote did not pass: ' + JSON.stringify([after.vote, after.rules, after.note]));
+      if (after.vote || after.rules.fourBurns !== false || !/^Passed/.test(after.note)) throw new Error('vote did not pass: ' + JSON.stringify([after.vote, after.rules, after.note]));
       console.log('  vote passed on the live server: ' + after.note);
     }
     await cs[0].start();

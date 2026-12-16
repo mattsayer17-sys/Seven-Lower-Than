@@ -277,8 +277,29 @@ test('the deployed bundle carries the current engine, not an old copy', () => {
 });
 
 // ---- house rule votes before the game ----
-const flip = { type: 'flag', key: 'sevensLower', value: false };
+const flip = { type: 'flag', key: 'fourBurns', value: false };
 const row = (db, code) => db.t.shed_tables.find(t => t.code === code);
+
+test('legacy online tables restore fixed cards and reject proposals to change them', async () => {
+  const db = new FakeDb();
+  const code = await lobby(db, 2, { sevensLower: false, lowerRank: 'A', transparentOn: true });
+  assert.equal(row(db, code).rules.lowerRank, '7');
+  assert.equal(row(db, code).rules.sevensLower, true);
+  for (const change of [
+    { type: 'flag', key: 'sevensLower', value: false },
+    { type: 'rank', key: 'lowerRank', value: 'J' },
+    { type: 'flag', key: 'skipOn', value: true, rank: '2' },
+    { type: 'addCustom', rank: '7', power: 19 },
+    { type: 'rank', key: 'transparentRank', value: '10' },
+  ]) {
+    assert.equal((await handle(db, 'u2', { op: 'propose', code, change })).status, 400);
+    assert.equal(row(db, code).vote ?? null, null);
+  }
+  assert.equal((await handle(db, 'u1', { op: 'start', code })).status, 200);
+  for (const {view} of views(db, code)) {
+    assert.deepEqual(view.rules.ranks, Shed.makeRuleset({transparentOn: true}).ranks);
+  }
+});
 
 test('votes: a majority changes the rules, and the host can then start', async () => {
   const db = new FakeDb(), code = await lobby(db, 3);
@@ -290,20 +311,21 @@ test('votes: a majority changes the rules, and the host can then start', async (
   assert.equal((await handle(db, 'u1', { op: 'vote', code, choice: 'yes' })).status, 200);
   const t = row(db, code);
   assert.equal(t.vote, null);
-  assert.equal(t.rules.sevensLower, false, 'the passed change is applied');
+  assert.equal(t.rules.fourBurns, false, 'the passed change is applied');
   assert.match(t.note, /^Passed/);
   assert.equal((await handle(db, 'u1', { op: 'start', code })).status, 200);
-  assert.equal(db.t.shed_games[0].state.rules.ranks['7'].effect, null, 'the game uses the voted rules');
+  assert.equal(db.t.shed_games[0].state.rules.ranks['7'].effect, 'lower');
+  assert.equal(db.t.shed_games[0].state.rules.fourOfAKindBurns, false, 'the game uses the voted rules');
 });
 
 test('votes: a tie goes to the host', async () => {
   const db = new FakeDb(), code = await lobby(db, 2);
   await handle(db, 'u2', { op: 'propose', code, change: flip });
   await handle(db, 'u2', { op: 'vote', code, choice: 'yes' });
-  assert.equal(row(db, code).rules.sevensLower, true, 'one yes is not enough yet');
+  assert.equal(row(db, code).rules.fourBurns, true, 'one yes is not enough yet');
   await handle(db, 'u1', { op: 'vote', code, choice: 'no' });
   assert.equal(row(db, code).vote, null);
-  assert.equal(row(db, code).rules.sevensLower, true, 'host said no on a tie');
+  assert.equal(row(db, code).rules.fourBurns, true, 'host said no on a tie');
   assert.match(row(db, code).note, /Voted down/);
 });
 
@@ -352,7 +374,7 @@ test('votes: a voter leaving can settle the vote', async () => {
   await handle(db, 'u4', { op: 'leave', code });
   assert.equal(db.t.shed_seats.filter(x => x.code === code).length, 3);
   assert.equal(row(db, code).vote, null, 'two yes of three voters is a majority');
-  assert.equal(row(db, code).rules.sevensLower, false);
+  assert.equal(row(db, code).rules.fourBurns, false);
 });
 
 test('votes: nothing once the game is running', async () => {

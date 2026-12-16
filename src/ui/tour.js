@@ -271,7 +271,7 @@ async function startLearn() {
     await play('3S', '1 of 5 · You start', 'Lowest card starts, ignoring action cards (2, 7, 8 and 10). Tap your 3.');
     capShow('Match or beat it', 'You draw back to three while the deck lasts. They must match your 3 or play higher.');
     await cpuMove(5800);
-    await play('4H', '2 of 5 · Seven goes low', 'Match the 7 to pass the rule on, or play lower to end it. Try your 4.');
+    await play('4H', '2 of 5 · Seven goes low', 'Match the 7 or play lower. A 2 resets, but a 10 can’t burn a 7. Try your 4.');
     capShow('Eight skips you', 'Their 8 skips your turn. With two players, they go twice in a row.');
     await cpuMove();
     await cpuMove(1100);

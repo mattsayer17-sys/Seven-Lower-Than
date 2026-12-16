@@ -76,7 +76,6 @@ export function hideWelcome(immediate = false) {
 // The house rules people already play by, right on the felt: the fixed ones in a line, the usual extras as switches
 // with the card picker beside them. Change a switch and the game that's dealt plays by it. No pop-up, no form.
 const QUICK = [
-  { key: 'sevensLower', rank: 'lowerRank', name: 'Lower than', tip: 'After this card, play the same or lower' },
   { key: 'skipOn', rank: 'skipRank', name: 'Skip a go', tip: 'Skip the next player. With two players, go again.' },
   { key: 'transparentOn', rank: 'transparentRank', name: 'Invisible card', tip: 'Plays on anything, the card under still counts' },
   { key: 'stinger', rank: 'stinger', name: 'Stinger', tip: 'Only a match or an enabled invisible card can follow. No 2 or 10.' },
@@ -84,14 +83,13 @@ const QUICK = [
   { key: 'blindFollow', name: 'Face-down follow-up', tip: 'After a face-down card goes on, try another: a match goes on, a miss goes in your hand' }
 ];
 const stIdx = () => store.settings.custom.findIndex(r => r.effect === 'stinger');
-const isOn = q => q.key === 'stinger' ? stIdx() >= 0 && store.settings.custom[stIdx()].on !== false : q.key === 'sevensLower' ? store.settings.sevensLower !== false : !!store.settings[q.key];
-const rankOf = q => q.key === 'stinger' ? (stIdx() >= 0 ? store.settings.custom[stIdx()].rank : store.settings.stingerRank || '9') : store.settings[q.rank] || (q.key === 'skipOn' ? '8' : q.key === 'sevensLower' ? '7' : '4');
+const isOn = q => q.key === 'stinger' ? stIdx() >= 0 && store.settings.custom[stIdx()].on !== false : !!store.settings[q.key];
+const rankOf = q => q.key === 'stinger' ? (stIdx() >= 0 ? store.settings.custom[stIdx()].rank : store.settings.stingerRank || '9') : store.settings[q.rank] || (q.key === 'skipOn' ? '8' : '4');
 // ranks taken by the other rules, so two rules never share a card
 function taken(q) {
   const o = Object.assign({}, store.settings, { custom: store.settings.custom.filter((r, j) => !(q.key === 'stinger' && j === stIdx())) });
   if (q.key === 'skipOn') o.skipOn = false;
   if (q.key === 'transparentOn') o.transparentOn = false;
-  if (q.key === 'sevensLower') o.sevensLower = false;
   return Meta.heldRanks(o);
 }
 function quickRows() {
@@ -162,7 +160,7 @@ export function showWelcome(opts) {
   const dailyRow = dailyTile('wDaily');
   c.innerHTML = '<button class="x" id="wPlay" aria-label="Just play">×</button>' + dailyRow +
     '<b>Get rid of all your cards</b><span>Play the same or higher. Whoever\'s left holding cards is the Shiphead. <button class="lnk" id="wWatch">Try a hand</button></span>' +
-    '<h4>Your house rules</h4><p class="qfixed">2 resets play and leaves the pile. 10 burns it and gives you another turn. Ace is high.</p>' +
+    '<h4>Your house rules</h4><p class="qfixed">2 resets. On 7, match or play lower. A 10 burns and gives you another turn, but can’t go on 7.</p>' +
     '<div id="qrows">' + quickRows() + '</div>' +
     '<div class="cbtns"><button class="btn sm" id="wRead">How to play</button><button class="btn sm" id="wFriends">Play friends</button><button class="btn sm primary" id="wGo">Play</button></div>' +
     '<p class="qmore">' + (live ? 'Changes start with your next game. ' : '') + '<button class="lnk" id="wOwn">Your own rules, saved sets and share codes</button></p>';

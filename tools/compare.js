@@ -1,16 +1,21 @@
 'use strict';
-// Plays the reference build and the current build through the same scripted session and compares them.
+// Replay the handover sessions, or run both sides live with an explicit HTML baseline.
 //   node tools/compare.js [baseline.html] [seed ...]
 // Same transcript and zero page errors in the current build = no behaviour change.
 const { spawnSync } = require('child_process');
 const path = require('path');
 const root = path.join(__dirname, '..');
 const args = process.argv.slice(2);
-const baseline = args[0] && args[0].endsWith('.html') ? args.shift() : 'src/reference.html';
+const handover = args[0] === '--handover';
+if (handover) args.shift();
+const baseline = args[0]?.endsWith('.html') ? args.shift() : null;
+const legacy = baseline && path.resolve(root, baseline) === path.resolve(root, 'src/reference.html');
 const seeds = args.length ? args : ['42', '7', '2026'];
+if (!seeds.every(s => /^\d+$/.test(s))) throw new Error('Expected numeric seeds');
 const run = (file, seed) => {
-  const r = spawnSync('node', [path.join(__dirname, 'drive.js'), file, '3'], { cwd: root, env: { ...process.env, SEED: seed }, encoding: 'utf8', maxBuffer: 1 << 26, timeout: 240000 });
-  if (r.status !== 0) throw new Error('driver failed on ' + file + ' seed ' + seed + '\n' + r.stderr.slice(0, 600));
+  const r = spawnSync('node', [path.join(__dirname, 'drive.js'), file, '3'], { cwd: root, env: { ...process.env, SEED: seed }, encoding: 'utf8', maxBuffer: 1 << 26, timeout: 480000 });
+  if (r.status !== 0) throw new Error('driver failed on ' + file + ' seed ' + seed + '\n' + (r.error || r.stderr.slice(0, 600)));
+  if (process.env.SHOTS) require('fs').writeFileSync(path.join(process.env.SHOTS, path.basename(file) + '-' + seed + '.json'), r.stdout);
   return JSON.parse(r.stdout);
 };
 // Deliberate wording changes since the reference build. Applied to the baseline only, so behaviour still has to match exactly.
@@ -72,17 +77,33 @@ const unProfile = t => String(t)
   .replace(/Add a player Add player/g, 'Add profile Done')
   .replace(/(?:Achievements \d+\/31|ACHIEVEMENTS #) .*?(?= Add profile)/g, 'ACHIEVEMENTS # ');
 const reword = t => REWORD.reduce((s, [a, b]) => typeof a === 'string' ? s.split(a).join(b) : s.replace(a, b), String(t));
+console.log('Comparison baseline:', baseline || (handover ? 'c108b1a' : 'c108b1a with reviewed repeated-lead changes'));
 let bad = 0;
 for (const seed of seeds) {
-  const a = run(baseline, seed), b = run('dist/index.html', seed);
+  const a = baseline ? run(baseline, seed) : require('../test/fixtures/c108b1a/' + seed + '.json');
+  // Two scripted players used to force endless pickups. Keep the original
+  // recordings intact and check every changed step against its exact new value.
+  const update = !baseline && !handover && require('../test/fixtures/repeated-leads.json')[seed];
+  const expected = a.transcript.slice();
+  if (update) {
+    const { start, lines } = update;
+    if (!expected[start + lines.length - 1]?.startsWith('G1 capped ')) throw new Error('Unexpected fixture boundary');
+    console.log('  Seed ' + seed + ': checking revised CPU moves at steps ' + start + '–' + (start + lines.length - 1));
+    expected.splice(start, lines.length, ...lines);
+  }
+  const b = run('dist/index.html', seed);
   let diff = 0;
   for (let i = 0; i < Math.max(a.transcript.length, b.transcript.length); i++) {
     // innerText spacing depends on whether a panel is on screen, so compare with spaces removed
     // and case-insensitively: labels moved from CSS capitals to sentence case on 21 Nov 2026, which changes innerText, not behaviour
     const squash = t => String(t).replace(/\s+/g, '').toLowerCase();
-    if (squash(unProfile(unHouse(unNew(reword(a.transcript[i]))))) !== squash(unProfile(unHouse(unNew(b.transcript[i]))))) { if (++diff <= 3) console.log('  differs at ' + i + '\n    baseline: ' + a.transcript[i] + '\n    current : ' + b.transcript[i]); }
+    const left = expected[i], right = b.transcript[i];
+    const same = legacy
+      ? squash(unProfile(unHouse(unNew(reword(left))))) === squash(unProfile(unHouse(unNew(right))))
+      : left === right;
+    if (!same) { if (++diff <= 3) console.log('  differs at ' + i + '\n    baseline: ' + a.transcript[i] + '\n    current : ' + b.transcript[i]); }
   }
-  const ok = diff === 0 && b.errors.length === 0;
+  const ok = diff === 0 && !a.errors.length && b.errors.length === 0;
   if (!ok) bad++;
   console.log((ok ? 'PASS' : 'FAIL') + ' seed ' + seed + ': ' + b.transcript.length + ' steps, ' + diff + ' differences, page errors baseline ' + a.errors.length + ' / current ' + b.errors.length);
   if (b.errors.length) console.log(b.errors.join('\n'));

@@ -1,15 +1,17 @@
 // Drives a built Shiphead page in headless Chrome and prints a deterministic transcript.
-// Usage: node tools/drive.js path/to/index.html [games]
+// Usage: node tools/drive.js path/to/index.html [games] [--finish]
+// SEED=7 and SEED=2026 with 2 games and --finish reproduce the pickup loops.
 'use strict';
 const puppeteer = require('puppeteer-core');
 const path = require('path');
 
 const file = path.resolve(process.argv[2]);
 const GAMES = +(process.argv[3] || 3);
+const finish = process.argv.includes('--finish');
 
 const HI = n => n % 2 === 1;
 (async () => {
-  const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-gpu'] });
+  const browser = await puppeteer.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-gpu'] });
   const page = await browser.newPage();
   await page.setViewport({ width: 420, height: 860, deviceScaleFactor: 1 });
   const errors = [];
@@ -22,7 +24,7 @@ const HI = n => n % 2 === 1;
     localStorage.clear();
     // compare against the reference with the plain rules it was written for (the app's own defaults moved to Matt's house rules, 3 Dec)
     localStorage.setItem('ms.settings', JSON.stringify({ transparentOn: false, skipOn: false, blindFollow: false, custom: [] }));
-    document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '*,*::before,*::after{transition:none!important;animation:none!important}'; document.head.appendChild(st); });
+    document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '*,*::before,*::after{transition:none!important;animation:none!important}#table::before{background-image:none!important}'; document.head.appendChild(st); });
   }, +(process.env.SEED || 42));
   await page.goto('file://' + file);
   const out = [];
@@ -34,11 +36,12 @@ const HI = n => n % 2 === 1;
     while (Date.now() - t0 < max) { if (await ev(fn, ...a)) return true; await wait(20); }
     throw new Error('timeout: ' + label);
   };
-  const snap = () => ev(() => {
+  await ev(() => { window.__driverSnapshot = () => {
     const g = window.__ms.game();
     const z = p => [p.hand.length, p.up.length, p.down.length, p.out ? 1 : 0].join('');
     return [g.phase, g.turn, g.dir, g.pile.map(c => c.id).join('.'), g.players.map(z).join('|'), g.draw.length, g.finished.join('')].join(' ');
-  });
+  }; });
+  const snap = () => ev(() => window.__driverSnapshot());
 
   for (let n = 0; n < GAMES; n++) {
     await until(() => { const u = window.__ms.ui(); return u && !u.busy && !u.intro && window.__ms.game().phase === 'swap'; }, 'swap phase');
@@ -71,27 +74,32 @@ const HI = n => n % 2 === 1;
       if (state === 'wait') { await wait(15); continue; }
       if (state === 'skip') { await ev(() => document.querySelector('#bSkip').click()); log('skip ' + await snap()); continue; }
       // my move. Only cap the game when it is my turn, so no CPU timer is mid-flight when it restarts.
-      if (moves >= 60) { capped = true; break; }
+      if (finish && moves >= 250) throw new Error('Long-game regression: 250 player moves');
+      if (!finish && moves >= 60) { capped = true; break; }
       moves++;
-      const act = await ev((hi) => {
-        const pick = document.querySelector('#bPick');
-        if (!pick.classList.contains('hidden')) { pick.click(); return 'pickup'; }
-        const cards = [...document.querySelectorAll('.card.tap:not(.dim)')];
-        if (!cards.length) return 'none';
-        const g = window.__ms.game();
-        const pw = el => { const id = +el.dataset.id; for (const p of g.players) for (const c of p.hand.concat(p.up, p.down)) if (c.id === id) return window.Shed.power(g.rules, c) + (window.Shed.effect(g.rules, c) ? 0.5 : 0); return 99; };
-        cards.sort((a, b) => (hi ? pw(b) - pw(a) : pw(a) - pw(b)) || a.dataset.id - b.dataset.id);
-        const c = cards[0];
-        const id = c.dataset.id;
-        c.click();
-        // a second tap plays a single selected card; with twins the Play button appears
-        const play = document.querySelector('#bPlay');
-        if (!play.classList.contains('hidden')) { play.click(); return 'play ' + id; }
-        c.click();
-        return 'tap ' + id;
+      // Capture before a fast CPU turn can change the pile between requests.
+      const [act, snapshot] = await ev((hi) => {
+        const choose = () => {
+          const pick = document.querySelector('#bPick');
+          if (!pick.classList.contains('hidden')) { pick.click(); return 'pickup'; }
+          const cards = [...document.querySelectorAll('.card.tap:not(.dim)')];
+          if (!cards.length) return 'none';
+          const g = window.__ms.game();
+          const pw = el => { const id = +el.dataset.id; for (const p of g.players) for (const c of p.hand.concat(p.up, p.down)) if (c.id === id) return window.Shed.power(g.rules, c) + (window.Shed.effect(g.rules, c) ? 0.5 : 0); return 99; };
+          cards.sort((a, b) => (hi ? pw(b) - pw(a) : pw(a) - pw(b)) || a.dataset.id - b.dataset.id);
+          const c = cards[0];
+          const id = c.dataset.id;
+          c.click();
+          // a second tap plays a single selected card; with twins the Play button appears
+          const play = document.querySelector('#bPlay');
+          if (!play.classList.contains('hidden')) { play.click(); return 'play ' + id; }
+          c.click();
+          return 'tap ' + id;
+        };
+        return [choose(), window.__driverSnapshot()];
       }, HI(n));
       if (act === 'none') { await wait(15); continue; }
-      log(act + ' → ' + await snap());
+      log(act + ' → ' + snapshot);
       await wait(5);
     }
     if (capped) {
@@ -104,10 +112,25 @@ const HI = n => n % 2 === 1;
       continue;
     }
     await until(() => !!document.querySelector('#modal:not(.hidden) #again'), 'game over sheet');
+    if (finish) {
+      const summary = await ev(() => {
+        const g = window.__ms.game();
+        return {turns:g.turns,stalemate:g.stalemate,finished:g.finished,loser:g.loser};
+      });
+      log('G' + n + ' finish ' + JSON.stringify(summary));
+      if (summary.stalemate || summary.turns > 350 || summary.finished.length !== 2 || errors.length)
+        throw new Error('Unexpected finish ' + JSON.stringify({summary,errors}));
+      if (process.env.SHOTS) await page.screenshot({path:path.join(process.env.SHOTS,'finish-'+process.env.SEED+'-'+n+'.png')});
+    }
     log('G' + n + ' over ' + await snap() + ' | ' + await ev(() => document.querySelector('#modal h2').textContent + ' / ' + document.querySelector('#stats').textContent));
     if (n < GAMES - 1) await ev(() => document.querySelector('#again').click());
   }
 
+  if (finish) {
+    console.log(JSON.stringify({transcript:out,errors},null,2));
+    await browser.close();
+    return;
+  }
   // sheets
   await ev(() => (document.querySelector('#setup') || document.querySelector('#bNew')).click());
   await until(() => !!document.querySelector('#rNew'), 'setup sheet');
@@ -148,7 +171,10 @@ const HI = n => n % 2 === 1;
       await tapId(ids.hand); await wait(300); await tapId(ids.up); await wait(600);
     }
     // walkthrough moves are the player's: tap the glowing card, then Play (as a person would)
-    await ev(() => { const gl = document.querySelector('.glow'); if (gl) gl.click(); const pb = document.querySelector('#bPlay'); if (pb && !pb.classList.contains('hidden')) pb.click(); });
+    await ev(() => { const t = window.__ms.tour?.();
+      // The free lead after a burn deliberately has no highlighted card.
+      const gl = t?.free && !t.waiting ? document.querySelector('#cards .card.tap:not(.dim)') : document.querySelector('.glow');
+      if (gl) gl.click(); const pb = document.querySelector('#bPlay'); if (pb && !pb.classList.contains('hidden')) pb.click(); });
     await wait(20);
   }
   await wait(200);

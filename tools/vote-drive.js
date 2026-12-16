@@ -64,9 +64,9 @@ const assert = require('node:assert/strict');
   ok('a vote can fail and leaves the rules alone');
 
   // 4. your own Yes/No buttons
-  await ev(() => window.__ms.table.dispatch({ type: 'propose', by: 'kingsley', change: { type: 'flag', key: 'sevensLower', value: false } }));
+  await ev(() => window.__ms.table.dispatch({ type: 'propose', by: 'kingsley', change: { type: 'flag', key: 'fourBurns', value: false } }));
   await until(() => !!document.querySelector('#vYes') || /Passed|Voted/.test(document.querySelector('#tblLast').textContent), 'vote card');
-  await until(() => document.querySelector('#tblLast').textContent.includes('Lower than'), 'sevens vote settled');
+  await until(() => document.querySelector('#tblLast').textContent.startsWith('Passed: Turn off Four'), 'four vote settled');
   ok('guests vote on their own');
 
   // 5. custom rule and the clash with it
@@ -80,7 +80,7 @@ const assert = require('node:assert/strict');
   await ev(() => document.querySelector('#tblStart').click());
   await until(() => document.querySelector('#modal').classList.contains('hidden') && window.__ms.game() && window.__ms.game().phase === 'swap', 'game started');
   const r = await ev(() => { const g = window.__ms.game(); return { skip9: g.rules.ranks['9'].effect, seven: g.rules.ranks['7'].effect || null, four: g.rules.fourOfAKindBurns }; });
-  assert.deepEqual(r, { skip9: 'skip', seven: null, four: true });
+  assert.deepEqual(r, { skip9: 'skip', seven: 'lower', four: false });
   ok('start applies the voted rules to the game ' + JSON.stringify(r));
   assert.deepEqual(errors, []);
   console.log(steps.join('\n') + '\npage errors: 0');

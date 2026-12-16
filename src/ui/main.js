@@ -1,3 +1,4 @@
+import { displayCard } from './cards.js';
 import Shed from '../engine.js';
 import { FAST, applyFelt, store } from './state.js';
 import { showSetup } from './setup.js';
@@ -102,19 +103,32 @@ const welcomeTimer = setInterval(() => { maybeWelcome(); const p = prof(); if (p
 let dailyTries = 0;
 const dailyTimer = setInterval(() => { if (maybeDailyPrompt() || ++dailyTries > 60) clearInterval(dailyTimer); }, 800);
 
-// Both opening cards advance automatically.
+// A short returning launch. Invites, shortcuts and reduced motion go directly to play.
 {
   const boot = document.getElementById('boot');
-  const hide = () => { if (!boot) return; boot.classList.add('gone'); setTimeout(() => boot.remove(), 600); };
-  const tbl = document.getElementById('table');
-  if (boot && tbl) boot.style.setProperty('--backimg', getComputedStyle(tbl).getPropertyValue('--backimg')); // the same card back as the game
   if (boot) {
-    if (FAST || returning || params.has('join') || matchMedia('(prefers-reduced-motion: reduce)').matches) boot.remove();
-    else {
-      // An early tap can still dismiss the artwork.
-      const t0 = performance.now();
-      boot.addEventListener('pointerdown', () => { if (performance.now() - t0 >= 600) hide(); });
-      requestAnimationFrame(() => setTimeout(hide, 2600));
+    if (FAST || params.has('join') || params.has('play') || params.has('show') ||
+        store.settings.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      boot.remove();
+    } else {
+      boot.classList.toggle('returning', returning);
+      boot.style.setProperty('--backimg', getComputedStyle(document.getElementById('table')).getPropertyValue('--backimg'));
+      boot.querySelector('.bt').append(document.querySelector('.brand .word').cloneNode(true));
+      const fan = boot.querySelector('.titleFan');
+      for (const [i, card] of [[], ['2','S'], ['7','H'], ['10','C'], []].entries()) {
+        const item = document.createElement('i');
+        item.style.setProperty('--tilt', (i-2)*15+'deg');
+        item.style.setProperty('--beat', i*48+'ms');
+        item.innerHTML = displayCard(...card);
+        fan.append(item);
+      }
+      const hide = () => {
+        if (boot.classList.contains('gone')) return;
+        boot.classList.add('gone');
+        setTimeout(() => boot.remove(), 260);
+      };
+      boot.addEventListener('pointerdown', hide, {once:true});
+      setTimeout(hide, returning ? 1520 : 2530);
     }
   }
 }

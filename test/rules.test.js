@@ -21,8 +21,8 @@ test('ranks are ordered 2..A by power', () => {
   assert.deepEqual(p, [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
 });
 
-test('house rules: sevensLower off, transparent and skip pick their rank', () => {
-  assert.equal(S.makeRuleset({ sevensLower: false }).ranks['7'].effect, null);
+test('house rules: legacy settings keep 7, transparent and skip pick their rank', () => {
+  assert.equal(S.makeRuleset({ sevensLower: false }).ranks['7'].effect, 'lower');
   const t = S.makeRuleset({ transparentOn: true });
   assert.equal(t.ranks['4'].effect, 'transparent');
   const t8 = S.makeRuleset({ transparentOn: true, transparentRank: '8' });
@@ -47,7 +47,7 @@ test('custom rules override effect and power; off rules are ignored', () => {
 test('custom "none" strips an effect (also a house-rule one)', () => {
   const r = S.makeRuleset({ skipOn: true, custom: [{ rank: '8', effect: 'none' }, { rank: '10', effect: 'none' }] });
   assert.equal(r.ranks['8'].effect, null);
-  assert.equal(r.ranks['10'].effect, null);
+  assert.equal(r.ranks['10'].effect, 'burn');
 });
 
 test('validateCustom: accepts, normalises and rejects', () => {
@@ -120,18 +120,19 @@ test('seven: next card must be equal or lower', () => {
   assert.ok(!can(r, '10H', ['7S']));
 });
 
-test('a 10 never goes on the lower-than card, wherever it is moved', () => {
-  for (const rank of ['6', 'J', 'A']) {
-    const r = S.makeRuleset({ lowerRank: rank });
-    assert.ok(!can(r, '10H', [rank+'S']));
-    assert.ok(can(r, '2H', [rank+'S']));
+test('fixed ranks resist every override, including powers and plain cards', () => {
+  for (const rank of ['2','7','10']) for (const effect of [...S.EFFECTS,'none']) {
+    const r = S.makeRuleset({sevensLower:false, lowerRank:'J', skipOn:true, skipRank:rank,
+      transparentOn:true, transparentRank:rank, custom:[{rank,effect,power:19}]});
+    assert.deepEqual(r.ranks,S.makeRuleset().ranks);
+    assert.deepEqual(r.custom,[]);
   }
 });
 
-test('seven is a plain card when sevensLower is off', () => {
+test('disabled sevens migrate back to match or lower', () => {
   const r = S.makeRuleset({ sevensLower: false });
-  assert.ok(!can(r, '6H', ['7S']));
-  assert.ok(can(r, '8H', ['7S']));
+  assert.ok(can(r, '6H', ['7S']));
+  assert.ok(!can(r, '8H', ['7S']));
 });
 
 test('transparent: the card underneath still counts', () => {
@@ -272,14 +273,8 @@ test('colour demand: next card must be that colour, any rank; only an invisible 
   assert.deepEqual(S.validateCustom([{ rank: 'Q', effect: 'redNext' }]).rejected, []);
 });
 
-test('lower than can sit on another card, never on 2 or 10', () => {
-  const r9 = S.makeRuleset({ lowerRank: '9' });
-  assert.equal(r9.ranks['9'].effect, 'lower');
-  assert.equal(r9.ranks['7'].effect, null);
-  assert.equal(can(r9, '8H', ['9S']), true);
-  assert.equal(can(r9, 'JH', ['9S']), false);
-  assert.equal(S.makeRuleset({ lowerRank: '10' }).ranks['10'].effect, 'burn');
-  assert.equal(S.makeRuleset({ lowerRank: '9', sevensLower: false }).ranks['9'].effect, undefined);
+test('legacy lowerRank cannot move the seven rule', () => {
+  for (const lowerRank of S.RANK_LIST) assert.deepEqual(S.makeRuleset({lowerRank}), S.makeRuleset());
 });
 
 test('a chain of sevens renews the restriction until a lower card lands', () => {

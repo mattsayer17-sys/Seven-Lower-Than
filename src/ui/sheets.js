@@ -4,10 +4,10 @@ import Meta from '../rules-meta.js';
 import { $, esc } from './dom.js';
 import { later, ordinal, save, store } from './state.js';
 import { render } from './render.js';
-import { SFX } from './audio.js';
+import { SFX, setSound } from './audio.js';
 import { RSYM } from './cards.js';
 import { newGame } from './flow.js';
-import { prof, recordGame, rivalryHTML, syncRivals } from './profile.js';
+import { keyName, prof, recordGame, rivalryHTML, syncRivals } from './profile.js';
 import { saveNudgeHTML, wireSaveNudge } from './saveprogress.js';
 import { headerDot, resultHTML, submitDaily, wireResult } from './dailyshow.js';
 import { showHome } from './home.js';
@@ -82,7 +82,7 @@ function initDialogs() {
     if (e.key !== 'Escape' || !seen() || walking()) return;
     const b = ['#dX', '#dClose', '#pmDone', '#tblLeave', '#rClose', '#lClose', '#lgClose', '#pClose', '#olClose', '#lvStay'].map(s => m.querySelector(s)).find(Boolean);
     e.preventDefault();
-    if (b) b.click(); else hideModal();
+    if (b) b.click(); else if (!m.querySelector('.club')) hideModal();
   });
 }
 
@@ -99,7 +99,7 @@ function showOver() {
   const me = g.players[0];
   let sub = youMouse ? lossDetail(me.hand.length + me.up.length + me.down.length) :
     (meIdx === 0 ? 'You were first out. ' : '') + g.players[g.loser].name + ' is the Shiphead.';
-  if (g.stalemate) sub = 'This one ran long, so the most cards left decided it. ' + sub;
+  if (g.stalemate) sub = (g.repeatedFinish ? 'The same hands kept repeating.' : 'Turn limit reached.') + ' Remaining players ranked by fewest cards left.';
   const rows = g.finished.map((id, i) => '<div class="place' + (id === 0 ? ' me' : '') + '"><span>' + (i === g.finished.length - 1 ? 'Last' : ordinal(i + 1)) + '</span><b>' + esc(g.players[id].name) + '</b></div>').join('');
   later(() => {
     const dh = g.meta && g.meta.daily ? resultHTML(g.meta.daily, g.meta.counted) : '';
@@ -112,18 +112,35 @@ function showOver() {
     const recap = g.online ? '' : '<div class="recap"><span><b>' + g.turns + '</b>Table turns</span><span><b>' + (g._ach?.burns || 0) + '</b>Your burns</span></div>';
     const banner = outcome(result, sub);
     const practice = '<p class="dkick">Practice</p>' + banner;
-    const body = dh ? (g.meta.counted ? '' : practice) + dh + hands : banner + recap + rows + hands + rivalryHTML(g);
-    showModal(body + saveNudgeHTML(prof()) + askHTML(g) + endLineHTML(g) + '<div class="btns stick">' + (g.online ? '' : '<button class="btn" id="endHome">Home</button>') + '<button class="btn" id="setup">Setup</button><button class="btn primary" id="again">' + (g.online ? 'Back to online' : g.meta && g.meta.daily ? 'New game' : 'Play again') + '</button></div>');
+    const key = !g.online && !dh && g.players.length === 2 && g.meta?.keys?.[0];
+    const score = key && prof().h2h[key];
+    const record = score ? '<div class="soloScore"><small>Head to head</small><span>You <b>' +
+      Number(score.w) + ' – ' + Number(score.l) + '</b> ' + esc(keyName(key)) + '</span></div>' : rows;
+    const body = dh ? (g.meta.counted ? '' : practice) + dh + hands : banner + recap + record + hands + rivalryHTML(g);
+    // askHTML records a prompt, so only call it when the player will see it.
+    const extra = g.online || dh ? '' : endLineHTML(g) || askHTML(g) || saveNudgeHTML(prof());
+    const actions = '<div class="btns stick resultActions"><button class="btn primary" id="again">' +
+      (g.online ? 'Rematch' : dh ? 'New game' : 'Play again') + '</button>' +
+      (g.online ? '' : '<button class="btn" id="endHome">Home</button>') +
+      '<button class="btn" id="setup">' + (g.online ? 'Back to online' : 'Setup') + '</button></div>';
+    showModal(body + extra + actions);
     // an ad break, when one is due, comes here: after the tap on Play again and before the deal, so it never meets a card tap
-    $('#again').onclick = g.online ? showOnline : async ev => { const b = ev.currentTarget; if (b.dataset.busy) return; b.dataset.busy = '1'; await beforeNextDeal(); newGame(); };
+    $('#again').onclick = g.online ? showOnline : async ev => {
+      const b = ev.currentTarget;
+      if (b.dataset.busy) return;
+      b.dataset.busy = '1';
+      await beforeNextDeal();
+      if (b.isConnected && seen() && store.game === g) newGame();
+    };
     if (!g.online) $('#endHome').onclick = showHome;
     $('#setup').onclick = () => showSetup('game', g.online ? showOnline : showHome);
-    wireSaveNudge(hideModal);
+    wireSaveNudge(showHome);
     wireAsk(g);
     wireEndLine(() => { const el = $('#modal .adline'); if (el) el.outerHTML = endLineHTML(g) || ''; wireEndLine(); });
     if (g.online) wireRematch();
     // the device counted this game already; the server's tally replaces it, so both phones agree
     if (g.online && g.seats) syncRivals(g.seats.slice(1), () => {
+      if (store.game !== g || !$('#again')) return;
       const old = $('#rivals'), html = rivalryHTML(g);
       if (old) old.outerHTML = html || '';
       else if (html && $('#modal .btns')) $('#modal .btns').insertAdjacentHTML('beforebegin', html);
@@ -157,7 +174,7 @@ function showLegend() {
   $('#lTips').onchange = () => { store.settings.tips = $('#lTips').checked; save(); render(); };
   // the same switches as Setup, so sound and reminders can be turned off without leaving the table (Matt, 12 Dec)
   $('#lHints').onchange = () => { store.settings.ruleHints = $('#lHints').checked; save(); };
-  $('#lSnd').onchange = () => { store.settings.sound = $('#lSnd').checked; save(); };
+  $('#lSnd').onchange = () => { setSound($('#lSnd').checked); save(); };
   // solo: the quick house-rules card on the felt; online the table's rules change by vote, in Setup
   $('#lSetup').onclick = () => { hideModal(); if (store.game && store.game.online) showSetup('rules'); else showWelcome(); };
 }

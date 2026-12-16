@@ -51,7 +51,7 @@ async function roomAct(db, table, seats, uid, action) {
   const nm = Object.fromEntries((pr.data || []).map(x => [x.id, x.name]));
   const bot = new Set((pr.data || []).filter(x => x.bot).map(x => x.id));
   // the computer players sit at the table but don't vote
-  const room = Room.createRoom({ hostId: table.host, players: seats.filter(x => !bot.has(x.user_id)).map(x => ({ id: x.user_id, name: nm[x.user_id] || 'Player' })), opts: table.rules });
+  const room = Room.createRoom({ hostId: table.host, players: seats.filter(x => !bot.has(x.user_id)).map(x => ({ id: x.user_id, name: nm[x.user_id] || 'Player' })), opts: Presets.normalise(table.rules) });
   room.vote = table.vote || null;
   room.voteSeq = table.vote_seq || 0;
   const now = Date.now();
@@ -314,7 +314,7 @@ async function handle(db, uid, b, ip, ctx) {
     if (await over(db, 'c:' + uid, LIMITS.create)) return reply({ error: 'That is a lot of new tables, try again later' }, 429);
     for (let i = 0; i < 8; i++) {
       const code2 = newCode();
-      const ins = await db.from('shed_tables').insert({ code: code2, host: uid, rules: table.rules, max_players: table.max_players });
+      const ins = await db.from('shed_tables').insert({ code: code2, host: uid, rules: Presets.normalise(table.rules), max_players: table.max_players });
       if (ins.error) { if (ins.error.code === '23505') continue; return reply({ error: ins.error.message }, 400); }
       await db.from('shed_seats').insert({ code: code2, user_id: uid, seat: 0 });
       // the computer players come along to the rematch

@@ -41,7 +41,7 @@ const mkProfile = (id, name, old) => ({
 
 const prof = () => store.P.list.find(p => p.id === store.P.cur);
 
-const keyName = k => k.indexOf('cpu-') === 0 ? 'CPU ' + ({
+export const keyName = k => k.indexOf('cpu-') === 0 ? 'CPU ' + ({
   easy: 'Easy',
   normal: 'Medium',
   hard: 'Hard'
@@ -321,6 +321,7 @@ function recordGame(g, meIdx, youMouse) {
   });
   const lo = g.players[g.loser];
   if (g.meta.daily && g.meta.counted && !p.daily[g.meta.daily]) p.daily[g.meta.daily] = {
+      ...(g.stalemate ? { stalemate: true } : {}),
     res: meIdx === 0 ? 'win' : youMouse ? 'mouse' : 'safe',
     turns: g.turns,
     picked: g.meta.picked || 0,

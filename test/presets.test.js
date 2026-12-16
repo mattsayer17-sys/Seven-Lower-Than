@@ -21,7 +21,7 @@ test('preset ids and names are unique', () => {
 test('presets build real rulesets with the rules they say', () => {
   const rs = id => Shed.makeRuleset(P.PRESETS.find(p => p.id === id).opts);
   assert.equal(rs('classic').ranks['7'].effect, 'lower');
-  assert.equal(rs('plain').ranks['7'].effect, null);
+  assert.equal(rs('plain').ranks['7'].effect, 'lower');
   assert.equal(rs('plain').fourOfAKindBurns, false);
   assert.equal(rs('sneaky').ranks['4'].effect, 'transparent');
   assert.equal(rs('standard').ranks['8'].effect, 'skip');
@@ -50,7 +50,7 @@ test('same ignores the card of a rule that is off, and the order of own rules', 
   assert.equal(P.same({ skipOn: true, skipRank: '9' }, { skipOn: true, skipRank: '8' }), false);
   const a = { custom: [{ rank: 'J', effect: 'reverse' }, { rank: 'K', effect: 'burn' }] };
   assert.equal(P.same(a, { custom: a.custom.slice().reverse() }), true);
-  assert.equal(P.same({}, { sevensLower: false }), false);
+  assert.equal(P.same({}, { sevensLower: false }), true);
 });
 
 test('find names the matching preset, or nothing', () => {
@@ -135,13 +135,12 @@ test('code length stays shareable', () => {
   assert.ok(longest.length < 140, String(longest.length));
 });
 
-test('a lower than card other than 7 survives a code; 7 keeps the short code', () => {
-  const o = { lowerRank: 'J' };
-  const r = P.decode(P.encode(o));
-  assert.equal(r.ok, true);
-  assert.equal(P.normalise(r.opts).lowerRank, 'J');
-  assert.equal(P.encode({}), P.encode({ lowerRank: '7' }));
-  assert.equal(P.same({ sevensLower: false, lowerRank: '9' }, { sevensLower: false }), true);
+test('old H1 codes restore seven while keeping unrelated rules', () => {
+  for (const s of [0,'J']) {
+    const r = P.decode(forge({s,t:7,k:'9',f:1,c:[['Q','again','',1]]}));
+    assert.deepEqual(r.opts,P.normalise({skipOn:true,skipRank:'9',custom:[{rank:'Q',effect:'again'}]}));
+    assert.equal(P.encode({}),P.encode({sevensLower:false,lowerRank:s}));
+  }
 });
 
 test('standard rules: the Standard preset is the standard game, and house lines list only the differences', () => {
