@@ -51,12 +51,12 @@ const url = require('node:url').pathToFileURL(require('node:path').resolve(proce
       assert.equal(three.score,seat?'2 – 1':'1 – 2');
       assert.deepEqual(three.record,[3,1+seat,2-seat]);
       const stopped=await finish('trialD',1,true);
-      assert.match(stopped.text,/Stalemate/);
+      assert.match(stopped.text,/Game interrupted/);
       assert.equal(stopped.score,undefined);
       assert.deepEqual(stopped.record,three.record);
       assert.deepEqual(stopped.pair,three.pair);
       assert.deepEqual(errors,[]);
-      console.log('PASS perspective',seat,'one result, repeated delivery after reload, alternating winners, unscored stalemate');
+      console.log('PASS perspective',seat,'one result, repeated delivery after reload, alternating winners, interrupted legacy game');
       await ctx.close();
     }
   } finally { await browser.close(); }

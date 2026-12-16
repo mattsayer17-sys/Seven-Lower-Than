@@ -26,10 +26,12 @@
       hand: fill(p.hand), up: p.up, down: i === 0 ? p.down.map((c, j) => c || known(p, p.myDown[j]) || { id: p.myDown[j], rank: '?', suit: '?', hidden: true }) : fill(p.down),
       known: i === 0 && p.myKnown ? p.myKnown.map(c => c.id) : [],
     }));
+    // Older servers can store a ranking for a game this client voids.
+    const legacyRanked = v.phase === 'over' && !!v.stalemate && v.finished?.length === n;
     if (v.phase === 'over') v = { ...v, ...Shed.finalResult(v) };
     const ev = v.lastEvent ? remapEvent(v.lastEvent, me, n) : null;
     return {
-      rules: v.rules, players, draw: Array.from({ length: v.drawCount }, () => hiddenCard()), pile: v.pile.slice(),
+      legacyRanked, rules: v.rules, players, draw: Array.from({ length: v.drawCount }, () => hiddenCard()), pile: v.pile.slice(),
       burned: Array.from({ length: v.burnedCount }, () => hiddenCard()), phase: v.phase, turn: to(v.turn, me, n), dir: v.dir || 1,
       finishStats: v.finishStats, winner: to(v.winner, me, n), loser: to(v.loser, me, n), finished: (v.finished || []).map(i => to(i, me, n)),
       openingRank: v.openingRank, log: [], lastEvent: ev, lastBurn: null, turns: 0, stalemate: !!v.stalemate, repeatedFinish: !!v.repeatedFinish, online: true, seats: rotate(v.seats, me),
@@ -148,7 +150,7 @@
     // Use the confirmed seat order even if our prediction had another winner.
     if (snap.phase === 'over' && g.phase === 'over') {
       Object.assign(g, Shed.finalResult(snap), { left: snap.left, finishStats: snap.finishStats,
-        repeatedFinish: snap.repeatedFinish });
+        repeatedFinish: snap.repeatedFinish, legacyRanked: snap.legacyRanked });
     }
     if (digest(g) !== digest(snap)) return resync('digest', JSON.stringify([ev, digest(g), digest(snap)]));
     g.version = version; g.pending = false;

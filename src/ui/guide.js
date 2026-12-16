@@ -48,7 +48,6 @@ export function guideHTML(rules) {
     <p><strong>On a 7, you can play a 2 but never a 10.</strong> Even under invisible cards, the 7 still counts.</p>
     <ul>${actions}</ul>
     <details><summary>Starting and special plays</summary>
-      <p><strong>Stalemate</strong> · You can keep playing after repeated pickups. If the game reaches 1,500 turns, or only computer players remain and get stuck, nobody wins or loses. Your record stays the same.</p>
       <p>The lowest ordinary card starts.${Shed.RANK_LIST.every(k => rules.ranks[k].power <= rules.ranks.A.power) ? ' Ace is high.' : ''}</p>
       ${rules.fourOfAKindBurns ? '<p>Four in a row of the same rank burn the pile. Play again.</p>' : ''}
       ${rules.blindFollow ? '<p>After your last face-up card or a successful flip, you can try a blind match. A match plays immediately. Keep a miss in your hand.</p>' : ''}

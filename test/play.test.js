@@ -339,12 +339,12 @@ test('nothing can be played once the game is over', () => {
   assert.equal(S.play(g, 1, [g.players[1].hand[0].id]).err, 'not your turn');
 });
 
-test('stalemate safety net: the turn limit ends play without scoring', () => {
+test('old turn limits never end play', () => {
   const g = setup({ rules: { maxTurns: 2 }, players: 2, hands: [['9S', 'KH', 'QH'], ['9D', 'AD']], pile: [] });
   S.play(g, 0, [g.players[0].hand.find(c => c.rank === '9').id]);
   S.play(g, 1, [g.players[1].hand.find(c => c.rank === '9').id]);
-  assert.equal(g.phase, 'over');
-  assert.equal(g.stalemate, true);
+  assert.equal(g.phase, 'play');
+  assert.equal(g.stalemate, false);
   assert.equal(g.loser, null);
   assert.equal(g.winner, null);
   assert.deepEqual(g.finished, []);

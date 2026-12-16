@@ -92,7 +92,7 @@ test('every builder action on every editable rank finishes a seeded game with 2 
       const g = S.newGame({rules:S.makeRuleset(opts),players,seed:2026});
       g.players.forEach(p=>S.cpuSwap(g,p.id));
       S.startPlay(g);
-      for (let moves=0; g.phase==='play' && moves<g.rules.maxTurns; moves++) {
+      for (let moves=0; g.phase==='play' && moves<1500; moves++) {
         const result = S.cpuTurn(g,g.turn);
         assert.ok(result.ok,label+' '+result.err);
       }

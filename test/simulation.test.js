@@ -94,20 +94,12 @@ function playOut(opts, check) {
 }
 
 test('cpu games always finish with a consistent result', () => {
-  const stalemates = {};
   for (const [name, rules] of Object.entries(RULESETS)) {
-    stalemates[name] = 0;
     for (const players of [2, 3, 4]) {
       for (let seed = 1; seed <= 25; seed++) {
         const g = playOut({ rules, players, seed });
         assert.equal(g.phase, 'over', name);
-        if (g.stalemate) {
-          stalemates[name]++;
-          assert.equal(g.winner,null);
-          assert.equal(g.loser,null);
-          assert.deepEqual(g.finished,[]);
-          continue;
-        }
+        assert.equal(g.stalemate,false);
         assert.notEqual(g.loser, null);
         assert.equal(g.finished.length, players, name + ' seed ' + seed);
         assert.equal(new Set(g.finished).size, players);
@@ -115,14 +107,11 @@ test('cpu games always finish with a consistent result', () => {
         assert.equal(g.loser, g.finished[players - 1]);
         // everyone except the mouse has gone out. In a normal finish the mouse still holds cards.
         assert.ok(g.players.every(p => p.out || p.id === g.loser));
-        if (!g.stalemate) {
-          const m = g.players[g.loser];
-          assert.ok(m.hand.length + m.up.length + m.down.length > 0, 'mouse has no cards left');
-        }
+        const m = g.players[g.loser];
+        assert.ok(m.hand.length + m.up.length + m.down.length > 0, 'mouse has no cards left');
       }
     }
   }
-  console.log('stalemates per ruleset out of 75 games:', JSON.stringify(stalemates));
 });
 
 test('no card is ever lost or duplicated during play, for any rule set', () => {

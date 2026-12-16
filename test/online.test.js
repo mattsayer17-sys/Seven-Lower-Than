@@ -22,7 +22,7 @@ async function setup(n, opts) {
   return { db, cs, code };
 }
 
-function decide(g) {
+function decide(g, vary) {
   const p = g.players[0];
   if (g.phase === 'swap') return p.ready ? null : { type: 'ready' };
   if (g.phase !== 'play' || g.turn !== 0) return null;
@@ -31,6 +31,11 @@ function decide(g) {
   const z = Shed.zone(g, p);
   if (z === 'down') return { type: 'blind', id: p.down[0].id };
   const gr = Shed.legalGroups(g, 0).sort((a, b) => Shed.power(g.rules, a[0]) - Shed.power(g.rules, b[0]));
+  // Simulated players vary legal moves in long games instead of always leading lowest.
+  if (vary && gr.length) {
+    const group = gr[Math.floor(vary() * gr.length)];
+    return { type: "play", ids: group.slice(0, 1 + Math.floor(vary() * group.length)).map(c => c.id) };
+  }
   return gr.length ? { type: 'play', ids: gr[0].map(c => c.id) } : { type: 'pickup' };
 }
 
@@ -80,12 +85,13 @@ test('errors from the server surface as messages', async () => {
 test('full games played through the clients, 2 to 4 players, every preset', async () => {
   for (const n of [2, 3, 4, 5]) for (const p of Presets.PRESETS) {
     const { db, cs, code } = await setup(n, p.opts);
+    const vary = Shed.mulberry32(52);
     for (let step = 0; step < 4000; step++) {
       if (db.t.shed_tables.find(t => t.code === code).status === 'over') break;
       let moved = false;
       for (const c of cs) {
         const g = await c.refresh() || (c.view && Online.fromView(c.view));
-        const a = g && decide(g);
+        const a = g && decide(g, step >= 150 ? vary : null);
         if (a) { await c.act(a); moved = true; break; }
       }
       assert.ok(moved, 'stuck at step ' + step);

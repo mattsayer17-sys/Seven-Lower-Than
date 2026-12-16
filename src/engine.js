@@ -83,7 +83,6 @@
       fourOfAKindBurns: opts.fourBurns !== false,
       blindFollow: !!opts.blindFollow,
       handSize: 3,
-      maxTurns: opts.maxTurns || 1500,
       custom: v.rules,
       name: opts.name || 'Classic',
     };
@@ -274,8 +273,8 @@
   // A loop has to recreate an empty pile after a pickup. Between pickups the
   // stock, burned cards and table rows only move one way. Forget old visits
   // on any such progress. Keep private card identities off projected views.
-  function repeatedLead(g) {
-    if (g.online) return false; // the server alone settles an online table
+  function trackLead(g) {
+    if (g.online || g.phase !== 'play') return;
     const progress = [g.draw.length, g.burned.length, g.finished.length,
       ...g.players.map(p => p.up.length + p.down.length)].join(',');
     if (progress !== g.progress) {
@@ -289,20 +288,6 @@
     g.leads.push(key);
     if (g.leads.length > 48) g.leads.shift();
     g.repeats = g.leads.filter(k => k === key).length;
-    return g.repeats >= 8 || (g.repeats >= 2 && g.turns - g.progressTurn >= 120);
-  }
-
-  // A repeated lead can still have other legal moves. Only stop the loop
-  // early when every remaining seat is automated. Never rank by card count.
-  function checkStalemate(g) {
-    if (g.phase !== 'play') return;
-    const loop = repeatedLead(g);
-    const competing = g.players.some(p => !p.out && p.human && !g.left?.includes(p.id));
-    if ((!loop || competing) && g.turns < g.rules.maxTurns) return;
-    g.repeatedFinish = loop && !competing;
-    g.phase = 'over';
-    g.stalemate = true;
-    Object.assign(g, finalResult(g));
   }
 
   // One order for storage, projected seat views, local stats and the result sheet.
@@ -430,7 +415,7 @@
       return { ok: true, burned, event: ev, out, over: false };
     }
     afterPlay(g, pi, cards[cards.length - 1], burned, ev, count);
-    checkStalemate(g);
+    trackLead(g);
     return { ok: true, burned, event: ev, out, over: g.phase === 'over' };
   }
 
@@ -444,7 +429,7 @@
     const f = g.follow;
     g.follow = null;
     afterPlay(g, pi, f.last, burned, ev, f.count);
-    checkStalemate(g);
+    trackLead(g);
   }
   function followFlip(g, pi, cardId) {
     const p = g.players[pi], f = g.follow;
@@ -508,7 +493,7 @@
         return { ok: true, burned, event: ev, out, over: false };
       }
       afterPlay(g, pi, c, burned, ev, 1);
-      checkStalemate(g);
+      trackLead(g);
       return { ok: true, burned, event: ev, out, over: g.phase === 'over' };
     }
     const stung = stungTop(g);
@@ -516,7 +501,7 @@
     const ev = { type: 'blind', pi, cards: [c], success: false, picked: t.taken.length, stung, stingers: t.stingers };
     g.lastEvent = ev;
     nextTurn(g);
-    checkStalemate(g);
+    trackLead(g);
     return { ok: true, event: ev, over: g.phase === 'over' };
   }
 
@@ -548,7 +533,7 @@
     const ev = { type: 'pickup', pi, count: t.taken.length, stung, stingers: t.stingers };
     g.lastEvent = ev;
     nextTurn(g);
-    checkStalemate(g);
+    trackLead(g);
     return { ok: true, event: ev, over: g.phase === 'over' };
   }
 
@@ -585,12 +570,16 @@
       const other = sorted.find(grp => effect(r, grp[0]) !== 'reset');
       if (other) pick = other;
     }
-    // a pickup card is a weapon: use it when the pile is big
+    // Use forced pickups before the endgame to avoid trading the same cards back and forth.
     const weapon = sorted.find(grp => effect(r, grp[0]) === 'pickup');
-    if (tactical && weapon && bigPile) pick = weapon;
-    // Try another legal lead before settling a loop. Singles can also
+    if (weapon && (g.draw.length < 10 || (tactical && bigPile))) pick = weapon;
+    // Try another legal lead when hands repeat. Singles can also
     // break a cycle when the only playable group is a pair or triple.
-    if (g.repeats >= 3) {
+    if (g.turns - g.progressTurn >= 60) {
+      // Vary both rank and group size while the stock and table stay unchanged.
+      const group = sorted[Math.floor(g.rng() * sorted.length)];
+      pick = group.slice(0, 1 + Math.floor(g.rng() * group.length));
+    } else if (g.repeats >= 3) {
       const options = sorted.filter(group => group !== pick);
       for (const group of sorted) if (group.length > 1) options.push(group.slice(0, 1));
       if (options.length) pick = options[(g.repeats - 3) % options.length];

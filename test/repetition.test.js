@@ -36,7 +36,7 @@ test('same cards after a pickup count again, any stock progress resets the count
   assert.equal(g.leads.length,1);
 });
 
-test('custom seed 52 settles the repeating hands, preserves all cards and sends only the result to clients', () => {
+test('custom seed 52 plays out the repeating hands, preserves all cards and sends only the result to clients', () => {
   const rules = S.makeRuleset({transparentOn:true,custom:[
     {rank:'9',effect:'stinger'}, {rank:'J',effect:'reverse'}, {rank:'Q',effect:'again'}, {rank:'K',effect:'pickup'}
   ]});
@@ -45,30 +45,28 @@ test('custom seed 52 settles the repeating hands, preserves all cards and sends 
   g.players.forEach((p,i)=>S.cpuSwap(g,i));
   S.startPlay(g);
   while(g.phase==='play'){
-    assert.ok(g.turns<220);
+    assert.ok(g.turns<2000);
     assert.ok(S.cpuTurn(g,g.turn).ok);
     assert.equal(new Set(allCardIds(g)).size,52);
     assert.equal(allCardIds(g).length,52);
   }
-  assert.ok(g.repeatedFinish && g.stalemate);
-  assert.deepEqual(g.finished, []);
-  assert.equal(g.winner,null);
-  assert.equal(g.loser,null);
-  assert.deepEqual(Table.places(g),[]);
+  assert.equal(g.stalemate,false);
+  assert.equal(g.finished.length,3);
+  assert.deepEqual(Table.places(g),g.finished);
   for (const i of g.players.keys()) {
     const v = Table.projectView(g,i);
     assert.ok(!('leads' in v) && !('progress' in v));
     const shadow = Online.fromView(v);
-    assert.equal(shadow.repeatedFinish,true);
-    assert.equal(shadow.loser,null);
+    assert.equal(shadow.stalemate,false);
+    assert.equal(shadow.loser,(g.loser-i+3)%3);
   }
 });
 
-test('active people can choose a different move after eight identical leads and 120 turns',()=>{
+test('active people can choose a different move after eight identical leads and 1,500 turns',()=>{
   const g=setup({hands:[['3H','4C'],['6D','7S']],pile:['AS']});
   g.players[0].human=true;
   for(let i=0;i<10;i++){
-    if(i===9) g.turns=130;
+    if(i===9) g.turns=1501;
     assert.ok(S.pickUp(g,0).ok);
     assert.equal(g.phase,'play');
     if(i<9){
@@ -82,14 +80,17 @@ test('active people can choose a different move after eight identical leads and 
   assert.equal(g.winner,null);
 });
 
-test('equal hands at the cap give neither seat a win, even on an older projected ranking',()=>{
+test('legacy interrupted results never award a local win',()=>{
   const g=setup({rules:{maxTurns:1},hands:[['6D','8C'],['4D']]});
   g.seats=['a','b'];
   assert.ok(S.play(g,0,[g.players[0].hand[0].id]).ok);
-  assert.equal(g.stalemate,true);
+  assert.equal(g.phase,'play');
+  Object.assign(g,{phase:'over',stalemate:true});
   for(let i=0;i<2;i++){
     const v=Table.projectView(g,i);
     const shadow=Online.fromView({...v,finished:[0,1],winner:0,loser:1});
+    assert.equal(shadow.legacyRanked,true);
+    assert.equal(Online.fromView(v).legacyRanked,false);
     assert.equal(shadow.winner,null);
     assert.equal(shadow.loser,null);
     assert.deepEqual(shadow.finished,[]);

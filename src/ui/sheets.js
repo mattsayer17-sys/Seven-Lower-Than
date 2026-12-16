@@ -91,9 +91,10 @@ function showOver() {
   Object.assign(g, Shed.finalResult(g));
   if (g.stalemate) {
     // A no-contest must never create stats, streaks, a Daily score or a winner.
-    const why = g.repeatedFinish ? 'The same position kept coming back.' :
-      'The game reached the turn limit.';
-    showModal('<h2>Stalemate</h2><p>' + why + ' No winner or loser. Your record stays the same.</p>' +
+    const message = g.legacyRanked ?
+      'This app gives no win or loss. The older online server may still count this game in your head-to-head record.' :
+      'No final result was received. Your record stays the same.';
+    showModal('<h2>Game interrupted</h2><p>' + message + '</p>' +
       '<div class="btns"><button id="again" class="btn primary">' + (g.online ? 'Rematch' : 'Play again') +
       '</button><button id="setup" class="btn">' + (g.online ? 'Back to online' : 'Home') + '</button></div>');
     $('#again').onclick = g.online ? showOnline : () => newGame();
