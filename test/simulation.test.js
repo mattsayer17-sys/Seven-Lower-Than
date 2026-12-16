@@ -101,7 +101,13 @@ test('cpu games always finish with a consistent result', () => {
       for (let seed = 1; seed <= 25; seed++) {
         const g = playOut({ rules, players, seed });
         assert.equal(g.phase, 'over', name);
-        if (g.stalemate) stalemates[name]++;
+        if (g.stalemate) {
+          stalemates[name]++;
+          assert.equal(g.winner,null);
+          assert.equal(g.loser,null);
+          assert.deepEqual(g.finished,[]);
+          continue;
+        }
         assert.notEqual(g.loser, null);
         assert.equal(g.finished.length, players, name + ' seed ' + seed);
         assert.equal(new Set(g.finished).size, players);

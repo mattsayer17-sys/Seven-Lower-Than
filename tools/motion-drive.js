@@ -32,7 +32,7 @@ fs.mkdirSync(out,{recursive:true});
     // Freeze only the title for size checks. Gameplay below uses the real clock.
     const timer=window.setTimeout;
     window.setTimeout=(cb,ms,...args)=>{
-      if(ms===3900||ms===3500){
+      if(ms===3760){
         window.launchDuration=ms;
         return timer(cb,60000,...args);
       }
@@ -44,9 +44,18 @@ fs.mkdirSync(out,{recursive:true});
   const shot=name=>page.screenshot({path:path.join(out,name+'.png')});
   await page.goto(file);
   await page.waitForSelector('.titleFan i');
-  assert.equal(await ev(()=>getComputedStyle(document.querySelector('.bs1')).animationDuration),'1.6s');
-  await wait(2500);
-  assert.equal(await ev(()=>window.launchDuration),3900);
+  assert.equal(await ev(()=>getComputedStyle(document.querySelector('.bs1')).animationDuration),'2s');
+  const sampleLogos=ms=>ev(t=>{
+    for(const a of document.querySelector('#boot').getAnimations({subtree:true})){
+      a.pause();a.currentTime=t;
+    }
+    return ['.bs1','.bs2'].map(s=>Number(getComputedStyle(document.querySelector(s)).opacity));
+  },ms);
+  assert.deepEqual(await sampleLogos(1000),[1,0]);
+  await shot('studio');
+  for(const t of [1800,1990,2000,2010,2100]) assert.ok((await sampleLogos(t)).includes(0));
+  assert.deepEqual(await sampleLogos(3000),[0,1]);
+  assert.equal(await ev(()=>window.launchDuration),3760);
   for(const [width,height] of [[390,844],[320,568],[844,390]]){
     await page.setViewport({width,height,hasTouch:true});
     await wait(200);
@@ -115,10 +124,10 @@ fs.mkdirSync(out,{recursive:true});
   assert.deepEqual(await checkInvisible(false),[true,solid,solid,transparent,solid,transparent,solid]);
   console.log('PASS 4 starts solid and alternates continuously across two full cycles');
   await page.reload();
-  assert.equal(await ev(()=>window.launchDuration),3500);
-  assert.equal(await ev(()=>getComputedStyle(document.querySelector('.bs1')).animationDuration),'1.4s');
+  assert.equal(await ev(()=>window.launchDuration),3760);
+  assert.equal(await ev(()=>getComputedStyle(document.querySelector('.bs1')).animationDuration),'2s');
   await page.tap('#boot'); await page.waitForSelector('#boot',{hidden:true});
-  console.log('PASS first title 3900ms, returning title 3500ms, tap to dismiss');
+  console.log('PASS first title 3760ms, returning title 3760ms, tap to dismiss');
   await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
   await page.reload();
   assert.equal(await page.$('#boot'),null);

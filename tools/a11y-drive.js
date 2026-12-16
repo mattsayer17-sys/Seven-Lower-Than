@@ -93,13 +93,19 @@ let steps0 = null;
   assert.ok(playable);
   const dim = await ev(() => [...document.querySelectorAll('#sr button[data-id][aria-disabled]')].filter(x => /cannot be played now/.test(x.textContent)).length);
   ok('playable and unplayable cards are told apart (' + dim + ' marked cannot be played now)');
+  // Capture the live region before a fast CPU can overwrite it.
+  await ev(()=>{
+    const msg=document.querySelector('#msg');
+    window.moveMessages=[];
+    new MutationObserver(()=>window.moveMessages.push(msg.textContent)).observe(msg,{childList:true,subtree:true,characterData:true});
+  });
   const cardsBefore = await ev(() => window.__ms.game().pile.length);
   await ev(id => document.querySelector('#sr button[data-id="' + id + '"]').focus(), playable);
   await key('Enter'); await wait(50);
   let played = await ev(() => window.__ms.game().pile.length);
   if (played === cardsBefore) { await key('Enter'); } // second press plays a selected card
-  await until(() => /played|flipped|picked/.test(document.querySelector('#msg').textContent), 'move announced');
-  const msg = await ev(() => document.querySelector('#msg').textContent);
+  await until(() => window.moveMessages.some(t=>/^You (played|flipped|picked)/.test(t)), 'move announced');
+  const msg = await ev(() => window.moveMessages.find(t=>/^You (played|flipped|picked)/.test(t)));
   assert.match(msg, /^You played|^You flipped|^You picked/);
   ok('my move is announced in the message region: "' + msg + '"');
 

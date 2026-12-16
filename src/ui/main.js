@@ -66,7 +66,6 @@ window.__ms = {
 };
 updateStats();
 applyFelt();
-const returning = !!(prof()?.flags.welcomed || prof()?.flags.offer || prof()?.g);
 const params = new URLSearchParams(location.search);
 newGame({ lobby: !FAST && !params.has('show') });
 initShowcase();
@@ -94,7 +93,13 @@ function openPlayLink(mode) {
 }
 if (!params.has('join') && ['learn','home'].includes(params.get('play'))) openPlayLink(params.get('play'));
 const authReturn = url => finishSocialReturn(url, showHome);
-initNative({ onPlay: openPlayLink, onJoin: join => showOnline({ join }), onAuth: authReturn });
+initNative({ onPlay: openPlayLink, onJoin: join => {
+  document.getElementById('boot')?.remove();
+  showOnline({ join });
+}, onAuth: url => {
+  document.getElementById('boot')?.remove();
+  return authReturn(url);
+} });
 if (params.has('code') || params.has('error')) {
   const href = location.href;
   history.replaceState(null, '', location.pathname);
@@ -126,11 +131,10 @@ const dailyTimer = setInterval(() => { if (maybeDailyPrompt() || ++dailyTries > 
 {
   const boot = document.getElementById('boot');
   if (boot) {
-    if (FAST || params.has('join') || params.has('play') || params.has('show') ||
+    if (FAST || params.has('code') || params.has('error') || params.has('join') || params.has('play') || params.has('show') ||
         store.settings.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches) {
       boot.remove();
     } else {
-      boot.classList.toggle('returning', returning);
       boot.style.setProperty('--backimg', getComputedStyle(document.getElementById('table')).getPropertyValue('--backimg'));
       boot.querySelector('.bt').append(document.querySelector('.brand .word').cloneNode(true));
       const fan = boot.querySelector('.titleFan');
@@ -144,10 +148,11 @@ const dailyTimer = setInterval(() => { if (maybeDailyPrompt() || ++dailyTries > 
       const hide = () => {
         if (boot.classList.contains('gone')) return;
         boot.classList.add('gone');
-        setTimeout(() => boot.remove(), 260);
+        setTimeout(() => boot.remove(), 240);
       };
       boot.addEventListener('pointerdown', hide, {once:true});
-      setTimeout(hide, returning ? 3500 : 3900);
+      // The final 240 ms of the Shiphead slot fade to the ready menu.
+      setTimeout(hide, 3760);
     }
   }
 }

@@ -164,7 +164,17 @@ test('whole games, 2 to 4 players, every preset, played from nothing but each se
       checkHidden(code, db);
       await playOut(db, code);
       const res = db.t.shed_results.filter(r => r.code === code);
+      const game = db.t.shed_games.find(g=>g.code===code).state;
+      if (game.stalemate) {
+        assert.equal(game.turns,game.rules.maxTurns);
+        assert.equal(res.length,0);
+        assert.ok(views(db,code).every(({view:v})=>v.stalemate && v.winner===null && v.loser===null && !v.finished.length));
+        assert.equal(db.t.shed_tables[0].status,'over');
+        games++;
+        continue;
+      }
       assert.equal(res.length, players);
+      for(const row of res) assert.equal(game.seats[game.finished[row.place-1]],row.user_id);
       assert.deepEqual(res.map(r => r.place).sort(), Array.from({ length: players }, (_, i) => i + 1));
       assert.equal(db.t.shed_tables[0].status, 'over');
       games++;

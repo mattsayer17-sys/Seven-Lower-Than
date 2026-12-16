@@ -74,6 +74,21 @@ class FakeDb {
   from(n) { return new Q(this, n); }
   // shed_hit: fixed-window counter. Off unless db.limitsOn, since tests play whole games in a few milliseconds.
   async rpc(fn, a) {
+    if (fn === 'shed_finish_game') {
+      const {p_code:code,p_state:g,p_prev:prev,p_views:views} = a;
+      const game = this.t.shed_games.find(x => x.code === code);
+      if (!game || game.version !== prev || game.state.phase === 'over') return {data:false};
+      const table = this.t.shed_tables.find(x => x.code === code && x.status === 'playing');
+      const rows = g.seats.map(id => this.t.shed_views.find(v => v.code === code && v.user_id === id));
+      if (!table || rows.some((v,i) => !v || views[i]?.me !== i) || this.t.shed_results.some(x => x.code === code))
+        return {error:{message:'Invalid finish'}};
+      const version = prev + 1;
+      Object.assign(game,{state:clone(g),version,updated_at:new Date().toISOString()});
+      rows.forEach((row,i) => Object.assign(row,{view:clone(views[i]),version}));
+      g.finished.forEach((pi,k) => this.t.shed_results.push({code,user_id:g.seats[pi],place:k+1,players:g.seats.length}));
+      table.status = 'over';
+      return {data:true};
+    }
     if (fn !== 'shed_hit') return { data: null, error: { message: 'unknown rpc' } };
     if (!this.limitsOn) return { data: true, error: null };
     const now = this.now ? this.now() : Date.now();

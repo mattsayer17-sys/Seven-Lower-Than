@@ -336,7 +336,7 @@ function render() {
     el.classList.toggle('stinging', !!p.sting);
     el.classList.toggle('peek', !!p.peek);
     const bg = store.ui.big && store.ui.big.id === +id ? store.ui.big : null;
-    if (bg) el.style.setProperty('--flip-time', spd(1800) + 'ms');
+    if (bg) el.style.setProperty('--flip-time', spd(bg.turnMs) + 'ms');
     el.classList.toggle('big', !!bg);
     el.classList.toggle('tease', !!bg && bg.stage === 'tease');
     el.classList.toggle('ok', !!bg && bg.stage === 'verdict' && bg.ok);

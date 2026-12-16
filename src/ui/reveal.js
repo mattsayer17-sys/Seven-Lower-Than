@@ -24,7 +24,7 @@ export function isFinalFlip(g, pi, id) {
 // ok: whether the card can go on the pile (decides the verdict glow). render is passed in to avoid an import cycle.
 export function finalFlip(id, ok, render, done) {
   if (store.ui.big) return;
-  const flip = { id, ok };
+  const flip = { id, ok, turnMs: T.verdict - T.turn };
   store.ui.big = flip;
   const set = (stage, face) => { Object.assign(flip, { stage, face }); render(); };
   const during = (fn, ms) => later(() => { if (store.ui.big === flip) fn(); }, ms);
@@ -34,11 +34,25 @@ export function finalFlip(id, ok, render, done) {
   during(() => { set('tease', false); setTempo(430); buzz('heartbeat'); }, T.hold);
   during(() => buzz('heartbeat'), T.hold + 420);
   during(() => buzz('heartbeat'), T.hold + 720);
-  during(() => { set('turn', true); buzz('turn'); }, T.turn);
-  during(() => setTempo(0), T.verdict - 200);
-  during(() => { set('verdict', true); SFX.verdict(ok); buzz(ok ? 'flipok' : 'flipno'); }, T.verdict);
   during(() => {
-    store.ui.big = null;
-    done();
-  }, T.release);
+    set('turn', true);
+    buzz('turn');
+    // Start the verdict only once the browser has painted the turn. A busy
+    // device or a backgrounded tab may start that animation well after the tap.
+    const inner = store.els[id]?.firstElementChild;
+    const turn = inner?.getAnimations?.().find(a => a.animationName === 'lastTurn');
+    const verdict = () => {
+      if (store.ui.big !== flip) return;
+      setTempo(0);
+      set('verdict', true);
+      SFX.verdict(ok);
+      buzz(ok ? 'flipok' : 'flipno');
+      during(() => {
+        store.ui.big = null;
+        done();
+      }, T.release - T.verdict);
+    };
+    if (turn) turn.finished.then(verdict, verdict);
+    else during(verdict, flip.turnMs);
+  }, T.turn);
 }

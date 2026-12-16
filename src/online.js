@@ -26,6 +26,7 @@
       hand: fill(p.hand), up: p.up, down: i === 0 ? p.down.map((c, j) => c || known(p, p.myDown[j]) || { id: p.myDown[j], rank: '?', suit: '?', hidden: true }) : fill(p.down),
       known: i === 0 && p.myKnown ? p.myKnown.map(c => c.id) : [],
     }));
+    if (v.phase === 'over') v = { ...v, ...Shed.finalResult(v) };
     const ev = v.lastEvent ? remapEvent(v.lastEvent, me, n) : null;
     return {
       rules: v.rules, players, draw: Array.from({ length: v.drawCount }, () => hiddenCard()), pile: v.pile.slice(),
@@ -143,6 +144,12 @@
     // my own cards drawn from the pile arrive as placeholders until the server tells us what they are
     for (const c of snap.players[0].hand) if (!bindInto(g.players[0].hand, c, rekeys)) return resync('could not bind my hand');
     Shed.sortHand(g.rules, g.players[0].hand);
+    // A replay knows neither the server's departures nor its full history.
+    // Use the confirmed seat order even if our prediction had another winner.
+    if (snap.phase === 'over' && g.phase === 'over') {
+      Object.assign(g, Shed.finalResult(snap), { left: snap.left, finishStats: snap.finishStats,
+        repeatedFinish: snap.repeatedFinish });
+    }
     if (digest(g) !== digest(snap)) return resync('digest', JSON.stringify([ev, digest(g), digest(snap)]));
     g.version = version; g.pending = false;
     return mode === 'mine' ? { mode, rekeys } : { mode, result, rekeys };

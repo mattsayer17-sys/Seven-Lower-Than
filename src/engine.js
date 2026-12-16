@@ -292,20 +292,29 @@
     return g.repeats >= 8 || (g.repeats >= 2 && g.turns - g.progressTurn >= 120);
   }
 
-  // Preserve completed places. Use the existing fewest-cards finish for a
-  // persistent cycle as well as the overall emergency turn limit.
+  // A repeated lead can still have other legal moves. Only stop the loop
+  // early when every remaining seat is automated. Never rank by card count.
   function checkStalemate(g) {
     if (g.phase !== 'play') return;
     const loop = repeatedLead(g);
-    if (!loop && g.turns < g.rules.maxTurns) return;
-    if (loop) g.repeatedFinish = true;
-    const left = g.players.filter(q => !q.out);
-    const tot = q => q.hand.length + q.up.length + q.down.length;
-    left.sort((a, b) => tot(a) - tot(b));
-    for (const q of left) { q.out = true; g.finished.push(q.id); }
-    if (g.winner == null) g.winner = g.finished[0];
-    g.loser = g.finished[g.finished.length - 1];
-    g.phase = 'over'; g.stalemate = true;
+    const competing = g.players.some(p => !p.out && p.human && !g.left?.includes(p.id));
+    if ((!loop || competing) && g.turns < g.rules.maxTurns) return;
+    g.repeatedFinish = loop && !competing;
+    g.phase = 'over';
+    g.stalemate = true;
+    Object.assign(g, finalResult(g));
+  }
+
+  // One order for storage, projected seat views, local stats and the result sheet.
+  // A stopped or incomplete game has no competitive result.
+  function finalResult(g) {
+    const order = g.finished || [], left = g.left || [];
+    if (g.stalemate || order.length !== g.players.length ||
+        !g.players.every((_, i) => order.includes(i))) {
+      return { finished: [], winner: null, loser: null, stalemate: true };
+    }
+    const finished = order.filter(i => !left.includes(i)).concat(left.filter(i => order.includes(i)));
+    return { finished, winner: finished[0], loser: finished.at(-1), stalemate: false };
   }
 
   function topFourOfAKind(g) {
@@ -597,6 +606,6 @@
     return play(g, pi, d.ids);
   }
 
-  const api = { canAct, canAdd, FIXED, PICKABLE, playPool, sortHand, SUITS, RED, EFFECTS, EFFECT_INFO, RANK_LIST, validateCustom, describeRule, makeRuleset, newGame, swap, cpuSwap, startPlay, zone, legalGroups, canAnyPlay, canPlayCard, play, playBlind, raceTap, followDone, pickUp, cpuChoose, cpuTurn, effectiveTop, power, effect, mulberry32 };
+  const api = { finalResult, canAct, canAdd, FIXED, PICKABLE, playPool, sortHand, SUITS, RED, EFFECTS, EFFECT_INFO, RANK_LIST, validateCustom, describeRule, makeRuleset, newGame, swap, cpuSwap, startPlay, zone, legalGroups, canAnyPlay, canPlayCard, play, playBlind, raceTap, followDone, pickUp, cpuChoose, cpuTurn, effectiveTop, power, effect, mulberry32 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Shed = api;
 })(typeof window !== 'undefined' ? window : globalThis);

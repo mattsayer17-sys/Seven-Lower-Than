@@ -346,11 +346,11 @@ function decide(g, seen) {
     ok(label + ': played to the end in ' + moves + ' moves, over sheet offers Rematch and Back to online');
     if (nBots === 1) {
       const tally = await text('#modal .rival');
-      assert.match(tally, /One win to draw level|defend your lead|All square|lead by|trail by/);
-      assert.match(tally, /^You \d+ – \d+ Bot1/);
+      assert.doesNotMatch(tally, /🪨|draw level|lead by/);
+      assert.match(tally, /^Head-to-head winsYou \d+ – \d+ Bot1/);
       const myUid = await ev(() => window.__MS_TRANSPORT.uid);
       const truth = (await handle(db, myUid, { op: 'h2h', with: [bots[0].uid] })).body.h2h[bots[0].uid];
-      await until(t => new RegExp('^You ' + t.w + ' – ' + t.l + ' Bot1').test((document.querySelector('#modal .rival') || {}).textContent || ''), 'tally matches the server', truth);
+      await until(t => new RegExp('^Head-to-head winsYou ' + t.w + ' – ' + t.l + ' Bot1').test((document.querySelector('#modal .rival') || {}).textContent || ''), 'tally matches the server', truth);
       ok(label + ': game-over sheet shows the running tally: ' + tally.replace(/\s+/g, ' ') + ', the same as the server');
     }
     if (nBots === 1 && !label.includes('follow')) {

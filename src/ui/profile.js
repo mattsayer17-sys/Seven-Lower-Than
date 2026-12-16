@@ -299,11 +299,11 @@ function recordGame(g, meIdx, youMouse) {
   }
   if (g._rec) return;
   g._rec = true;
-  const code = g.meta.online && store.remote?.code;
+  const code = g.meta.online && g.matchCode;
   if (code) {
     const recent = p.onlineResults || [];
     if (recent.includes(code)) return;
-    p.onlineResults = [code, ...recent.slice(0, 199)];
+    p.onlineResults = [code, ...recent];
   }
   p.g++;
   if (meIdx === 0) p.w++;
@@ -315,7 +315,6 @@ function recordGame(g, meIdx, youMouse) {
   if (youMouse) p.m++;
   p.safe = youMouse ? 0 : p.safe + 1;
   // Head to head: against each CPU level, and online against each person by their account, so it survives a rename.
-  // For people it also keeps the Rock Bottom tally both ways, because that is the bit friends rib each other about.
   g.players.forEach((q, i) => {
     if (i === 0) return;
     const bot = g.meta.online && g.bots?.includes(i);
@@ -330,14 +329,11 @@ function recordGame(g, meIdx, youMouse) {
       if (finish?.close && g.players.length === 2) h.close = (h.close || 0) + 1;
       if (finish?.sweep) h.sweep = (h.sweep || 0) + 1;
       h.n = q.name;
-      if (g.loser === i) h.theyRb = (h.theyRb || 0) + 1;
-      if (g.loser === 0) h.meRb = (h.meRb || 0) + 1;
       h.at = Date.now();
     }
   });
   const lo = g.players[g.loser];
   if (g.meta.daily && g.meta.counted && !p.daily[g.meta.daily]) p.daily[g.meta.daily] = {
-      ...(g.stalemate ? { stalemate: true } : {}),
     res: meIdx === 0 ? 'win' : youMouse ? 'mouse' : 'safe',
     turns: g.turns,
     picked: g.meta.picked || 0,
@@ -383,9 +379,8 @@ function h2hRows(p) {
   return ks.length ? ks.map(k => {
     const h = p.h2h[k],
       t = h.w + h.l,
-      nm = h.n || keyName(k),
-      rb = k.indexOf('h:') === 0 && (h.theyRb || h.meRb) ? ' · 🪨 ' + nm + ' ' + (h.theyRb || 0) + ', you ' + (h.meRb || 0) : '';
-    return '<div class="row"><span>' + esc(nm) + '<small>' + t + ' game' + (t === 1 ? '' : 's') + esc(rb) +
+      nm = h.n || keyName(k);
+    return '<div class="row"><span>' + esc(nm) + '<small>' + t + ' game' + (t === 1 ? '' : 's') +
       (h.close || h.sweep ? '<br>Photo finishes ' + (h.close || 0) + ' / Clean sweeps ' + (h.sweep || 0) : '') + '</small></span><b>' + h.w + ' – ' + h.l + '</b></div>';
   }).join('') : '<div class="row"><span>No games yet<small>Your record against each opponent builds here</small></span></div>';
 }
@@ -398,7 +393,7 @@ function applyRivals(map) {
   let changed = false;
   for (const uid of Object.keys(map)) {
     const s = map[uid], k = 'h:' + uid, h = p.h2h[k] = p.h2h[k] || { w: 0, l: 0 };
-    for (const f of ['w', 'l', 'meRb', 'theyRb']) if ((h[f] || 0) !== (s[f] || 0)) { h[f] = s[f] || 0; changed = true; }
+    for (const f of ['w', 'l']) if ((h[f] || 0) !== (s[f] || 0)) { h[f] = s[f] || 0; changed = true; }
   }
   if (changed) { save(); backupSoon(); }
   return changed;
@@ -472,7 +467,7 @@ function showProfile() {
   const profs = store.P.list.map(q => '<button class="chip pb' + (q.id === p.id ? ' on' : '') + '" data-id="' + q.id + '"><span class="chav">' + avHTML(q.av) + '</span>' + esc(q.name) + '</button>').join('');
   const names = ['Spade','Heart','Club','Diamond','Crown','Anchor'];
   const avs = AVATARS.map((a, i) => '<button class="av' + (a === p.av ? ' on' : '') + '" data-a="' + a + '" aria-label="' + names[i] + ' avatar" aria-pressed="' + (a === p.av) + '">' + avHTML(a) + '</button>').join('');
-  showModal('<div class="phead"><h2>Profile</h2><button class="x phx" id="pClose" aria-label="Close">×</button></div>' + '<h3>Record</h3><div class="stat3"><div><b>' + p.g + '</b><small>Played</small></div><div><b>' + p.w + '</b><small>Won</small></div><div><b>' + p.m + '</b><small>Shiphead</small></div></div>' + run + saveCardHTML() + history + (human ? '<h3>Lifetime rivalries</h3><p class="note">Your score comes first. Each game counts once against each friend you finish ahead of or behind. 🪨 counts last places.</p>' + rows : '') + highlights + '<h3>Players</h3><div class="chips">' + profs + '</div>' + '<label class="flab" for="pName">Your name</label><div class="inp"><input id="pName" maxlength="16" value="' + esc(p.name) + '"><button class="btn" id="pSave">Save name</button></div><div class="note err" id="pNote" role="status"></div>' + '<h3>Avatar</h3><div class="avs">' + avs + '</div>' + (human ? '' : '<h3>Head to head</h3>' + rows + '<p class="note" style="margin-top:8px">Play friends online and your record against each of them builds here, the same on their phone as on yours.</p>') + '<h3>Achievements ' + Object.keys(p.ach).length + '/' + ACH.length + '</h3>' + ach + '<label class="flab" for="pNew">Add a player</label><div class="inp"><input id="pNew" maxlength="16" placeholder="Player name"><button class="btn" id="pAdd">Add player</button></div>' + adsProfileHTML() + fbButtonHTML() + LEGAL);
+  showModal('<div class="phead"><h2>Profile</h2><button class="x phx" id="pClose" aria-label="Close">×</button></div>' + '<h3>Record</h3><div class="stat3"><div><b>' + p.g + '</b><small>Played</small></div><div><b>' + p.w + '</b><small>Won</small></div><div><b>' + p.m + '</b><small>Shiphead</small></div></div>' + run + saveCardHTML() + history + (human ? '<h3>Lifetime rivalries</h3><p class="note">Head-to-head wins · Your score comes first. In group games, whoever finishes ahead gets the point.</p>' + rows : '') + highlights + '<h3>Players</h3><div class="chips">' + profs + '</div>' + '<label class="flab" for="pName">Your name</label><div class="inp"><input id="pName" maxlength="16" value="' + esc(p.name) + '"><button class="btn" id="pSave">Save name</button></div><div class="note err" id="pNote" role="status"></div>' + '<h3>Avatar</h3><div class="avs">' + avs + '</div>' + (human ? '' : '<h3>Head to head</h3>' + rows + '<p class="note" style="margin-top:8px">Play friends online and your record against each of them builds here, the same on their phone as on yours.</p>') + '<h3>Achievements ' + Object.keys(p.ach).length + '/' + ACH.length + '</h3>' + ach + '<label class="flab" for="pNew">Add a player</label><div class="inp"><input id="pNew" maxlength="16" placeholder="Player name"><button class="btn" id="pAdd">Add player</button></div>' + adsProfileHTML() + fbButtonHTML() + LEGAL);
   wireAdsProfile(showProfile);
   wireFbButton(showModal, showProfile);
   wireLegal();
@@ -571,10 +566,8 @@ function rivalryHTML(g) {
     if (g.bots?.includes(j + 1)) return '';
     const h = p.h2h['h:' + uid];
     if (!h) return '';
-    const gap = h.w - h.l;
-    const next = gap === 0 ? 'All square · play for the lead' : gap === -1 ? 'One win to draw level' :
-      gap === 1 ? 'One ahead · defend your lead' : gap > 0 ? 'You lead by ' + gap : 'You trail by ' + -gap;
-    return '<div class="rival"><span>You <b>' + h.w + ' – ' + h.l + '</b> ' + esc(h.n || g.players[j + 1].name) + '</span><small>' + next + '</small>' + (h.theyRb || h.meRb ? '<small>🪨 ' + esc(h.n || '') + ' ' + (h.theyRb || 0) + ' · you ' + (h.meRb || 0) + '</small>' : '') + '</div>';
+    return '<div class="rival"><small>Head-to-head wins</small><span>You <b>' +
+      h.w + ' – ' + h.l + '</b> ' + esc(g.players[j + 1].name) + '</span></div>';
   }).join('');
   return lines ? '<div class="rivals" id="rivals">' + lines + '</div>' : '';
 }

@@ -136,7 +136,7 @@ export function resultHTML(day, counted) {
   const p = prof(), d = p.daily[day], st = dailyStreak(p);
   if (!d) return '<div class="dres"><p class="dkick">Daily Deal ' + dailyDate(day) + ' · practice</p><p>Practice games don\'t count. Your go today stays on the board. Next deal in ' + nextDealIn() + '.</p></div>';
   return '<div class="dres" id="dRes"><p class="dkick">Daily Deal ' + dailyDate(day) + (counted ? '' : ' · your go today') + '</p>' +
-    (counted ? outcome(d.res, d.stalemate ? 'Remaining players ranked by fewest cards left.' : d.res === 'mouse' ? lossDetail(d.left) : d.res === 'win' ? 'You were first out.' : 'You finished before the last player.') : '<p>' + esc(resLine(d)) + '</p>') +
+    (counted ? outcome(d.res, d.stalemate ? 'Recorded under the previous stalemate rule.' : d.res === 'mouse' ? lossDetail(d.left) : d.res === 'win' ? 'You were first out.' : 'You finished before the last player.') : '<p>' + esc(resLine(d)) + '</p>') +
     '<div class="dfacts"><div><b>' + d.turns + '</b><small>turns</small></div><div><b>' + (d.picked || 0) + '</b><small>picked up</small></div><div><b>' + st + '</b><small>day streak</small></div></div>' +
     '<p class="drank" id="dRank">Checking how everyone else did…</p><div class="dhist" id="dHist"></div><ol class="dtop" id="dTop"></ol>' +
     '<p class="dnext">Next deal in ' + nextDealIn() + '</p>' +

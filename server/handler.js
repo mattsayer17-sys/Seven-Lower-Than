@@ -94,13 +94,19 @@ async function bots(db) {
 
 // Write a moved-on game: version check, results (leavers last) before views, views, status.
 async function saveGame(db, code, g, prev) {
+  if (g.phase === 'over') {
+    Object.assign(g, T.finalResult(g));
+    // A failed result or projection rolls the entire final move back.
+    const saved = await db.rpc('shed_finish_game', {
+      p_code: code, p_prev: prev, p_state: g, p_views: g.seats.map((_, i) => T.projectView(g, i))
+    });
+    if (saved.error) throw new Error('Could not save game result');
+    return saved.data === true;
+  }
   const version = prev + 1;
   const up = await db.from('shed_games').update({ state: g, version, updated_at: new Date().toISOString() }).eq('code', code).eq('version', prev).select('code');
   if (!up.data || !up.data.length) return false;
-  // Results go in before the views, so by the time a phone sees the game is over its head to head already counts it.
-  if (g.phase === 'over') await db.from('shed_results').upsert(T.places(g).map((pi, k) => ({ code, user_id: g.seats[pi], place: k + 1, players: g.seats.length })));
   await db.from('shed_views').upsert(g.seats.map((id, i) => ({ code, user_id: id, view: T.projectView(g, i), version })));
-  if (g.phase === 'over') await db.from('shed_tables').update({ status: 'over' }).eq('code', code);
   return true;
 }
 

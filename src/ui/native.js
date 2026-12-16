@@ -20,7 +20,7 @@ export function initNative({ onJoin, onAuth, onPlay }) {
   const SB = plug('StatusBar');
   try { if (SB) { SB.setStyle({ style: 'DARK' }); SB.setOverlaysWebView({ overlay: true }); } } catch (e) { /* older shells */ }
   const SS = plug('SplashScreen');
-  if (SS) setTimeout(() => { try { SS.hide({ fadeOutDuration: 250 }); } catch (e) { /* already hidden */ } }, 350);
+  if (SS) { try { SS.hide({ fadeOutDuration: 0 }); } catch (e) { /* already hidden */ } }
   const App = plug('App');
   if (App) {
     const route = url => {

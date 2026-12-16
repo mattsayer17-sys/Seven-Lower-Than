@@ -51,14 +51,64 @@ test('custom seed 52 settles the repeating hands, preserves all cards and sends 
     assert.equal(allCardIds(g).length,52);
   }
   assert.ok(g.repeatedFinish && g.stalemate);
-  assert.equal(new Set(g.finished).size,3);
-  const left = g.players.map(p=>p.hand.length+p.up.length+p.down.length);
-  assert.equal(left[g.loser],Math.max(...left));
+  assert.deepEqual(g.finished, []);
+  assert.equal(g.winner,null);
+  assert.equal(g.loser,null);
+  assert.deepEqual(Table.places(g),[]);
   for (const i of g.players.keys()) {
     const v = Table.projectView(g,i);
     assert.ok(!('leads' in v) && !('progress' in v));
     const shadow = Online.fromView(v);
     assert.equal(shadow.repeatedFinish,true);
-    assert.equal(shadow.seats[shadow.loser],g.seats[g.loser]);
+    assert.equal(shadow.loser,null);
+  }
+});
+
+test('active people can choose a different move after eight identical leads and 120 turns',()=>{
+  const g=setup({hands:[['3H','4C'],['6D','7S']],pile:['AS']});
+  g.players[0].human=true;
+  for(let i=0;i<10;i++){
+    if(i===9) g.turns=130;
+    assert.ok(S.pickUp(g,0).ok);
+    assert.equal(g.phase,'play');
+    if(i<9){
+      const hand=g.players[0].hand;
+      g.pile.push(hand.splice(hand.findIndex(c=>c.rank==='A'),1)[0]);
+      g.turn=0;
+    }
+  }
+  assert.equal(g.repeats,10);
+  assert.ok(S.legalGroups(g,g.turn).length>1);
+  assert.equal(g.winner,null);
+});
+
+test('equal hands at the cap give neither seat a win, even on an older projected ranking',()=>{
+  const g=setup({rules:{maxTurns:1},hands:[['6D','8C'],['4D']]});
+  g.seats=['a','b'];
+  assert.ok(S.play(g,0,[g.players[0].hand[0].id]).ok);
+  assert.equal(g.stalemate,true);
+  for(let i=0;i<2;i++){
+    const v=Table.projectView(g,i);
+    const shadow=Online.fromView({...v,finished:[0,1],winner:0,loser:1});
+    assert.equal(shadow.winner,null);
+    assert.equal(shadow.loser,null);
+    assert.deepEqual(shadow.finished,[]);
+  }
+});
+
+test('server storage and every rotated device agree on the same order after a leaver',()=>{
+  for(let n=2;n<=5;n++){
+    const g=setup({players:n});
+    g.seats=Array.from({length:n},(_,i)=>'id'+i);
+    Object.assign(g,{phase:'over',left:[0],finished:g.players.map(p=>p.id),winner:0,loser:n-1});
+    const order=Table.places(g).map(i=>g.seats[i]);
+    assert.equal(order[0],'id1');
+    assert.equal(order.at(-1),'id0');
+    for(let i=0;i<n;i++){
+      const view=Table.projectView(g,i), shadow=Online.fromView(view);
+      assert.deepEqual(shadow.finished.map(j=>shadow.seats[j]),order);
+      assert.equal(shadow.seats[shadow.winner],order[0]);
+      assert.equal(shadow.seats[shadow.loser],order.at(-1));
+    }
   }
 });

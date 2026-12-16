@@ -330,6 +330,7 @@ function makeRemote(client, code) {
     if (store.remote !== r || version < (g()?.version || 0)) return;
     if (was === 'play' && !fresh.hiddenMiss) r.playResyncs++;
     fresh.version = version;
+    fresh.matchCode = code;
     fresh.players[0].name = 'You';
     fresh.meta = { tour: false, daily: null, keys: [], online: true };
     adoptElements(fresh);
@@ -415,6 +416,7 @@ function makeRemote(client, code) {
 function startGame(client, code, res) {
   const game = Online.fromView(res.view);
   game.version = res.version;
+  game.matchCode = code;
   game.players[0].name = 'You';
   const r = makeRemote(client, code);
   store.remote = r;

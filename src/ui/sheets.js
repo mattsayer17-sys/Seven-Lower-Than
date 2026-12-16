@@ -88,11 +88,18 @@ function initDialogs() {
 
 function showOver() {
   const g = store.game;
-  if (g.online && g.left?.length) {
-    // Match server/table.places when a computer finished a departed player's cards.
-    g.finished = g.finished.filter(i => !g.left.includes(i)).concat(g.left.filter(i => g.finished.includes(i)));
-    g.loser = g.finished.at(-1);
-    g.winner = g.finished[0];
+  Object.assign(g, Shed.finalResult(g));
+  if (g.stalemate) {
+    // A no-contest must never create stats, streaks, a Daily score or a winner.
+    const why = g.repeatedFinish ? 'The same position kept coming back.' :
+      'The game reached the turn limit.';
+    showModal('<h2>Stalemate</h2><p>' + why + ' No winner or loser. Your record stays the same.</p>' +
+      '<div class="btns"><button id="again" class="btn primary">' + (g.online ? 'Rematch' : 'Play again') +
+      '</button><button id="setup" class="btn">' + (g.online ? 'Back to online' : 'Home') + '</button></div>');
+    $('#again').onclick = g.online ? showOnline : () => newGame();
+    $('#setup').onclick = g.online ? showOnline : showHome;
+    if (g.online) wireRematch();
+    return;
   }
   const meIdx = g.finished.indexOf(0),
     youMouse = g.loser === 0;
@@ -103,9 +110,8 @@ function showOver() {
   (youMouse ? SFX.lose : SFX.win)();
   const result = youMouse ? 'mouse' : meIdx === 0 ? 'win' : 'safe';
   const me = g.players[0];
-  let sub = youMouse ? lossDetail(me.hand.length + me.up.length + me.down.length) :
+  const sub = youMouse ? lossDetail(me.hand.length + me.up.length + me.down.length) :
     (meIdx === 0 ? 'You were first out. ' : '') + g.players[g.loser].name + ' is the Shiphead.';
-  if (g.stalemate) sub = (g.repeatedFinish ? 'The same hands kept repeating.' : 'Turn limit reached.') + ' Remaining players ranked by fewest cards left.';
   const rows = g.finished.map((id, i) => '<div class="place' + (id === 0 ? ' me' : '') + '"><span>' + (i === g.finished.length - 1 ? 'Last' : ordinal(i + 1)) + '</span><b>' + esc(g.players[id].name) + '</b></div>').join('');
   later(() => {
     const dh = g.meta && g.meta.daily ? resultHTML(g.meta.daily, g.meta.counted) : '';
@@ -120,7 +126,7 @@ function showOver() {
     const practice = '<p class="dkick">Practice</p>' + banner;
     const key = !g.online && !dh && g.players.length === 2 && g.meta?.keys?.[0];
     const score = key && prof().h2h[key];
-    const record = score ? '<div class="soloScore"><small>Head to head</small><span>You <b>' +
+    const record = score ? '<div class="soloScore"><small>Head-to-head wins</small><span>You <b>' +
       Number(score.w) + ' – ' + Number(score.l) + '</b> ' + esc(keyName(key)) + '</span></div>' : rows;
     const body = dh ? (g.meta.counted ? '' : practice) + dh + hands : banner + recap + record + hands + rivalryHTML(g);
     // askHTML records a prompt, so only call it when the player will see it.

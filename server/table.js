@@ -59,10 +59,7 @@ function cpuMove(g, pi) {
 
 // Final places, leavers last (in the order they left), for the results table.
 function places(g) {
-  const left = g.left || [];
-  const order = g.finished.filter(i => !left.includes(i)).concat(left.filter(i => g.finished.includes(i)));
-  for (const i of g.players.keys()) if (!order.includes(i)) order.push(i);
-  return order;
+  return Shed.finalResult(g).finished;
 }
 
 const seatOf = (g, userId) => g.seats.indexOf(userId);
@@ -70,6 +67,7 @@ const seatOf = (g, userId) => g.seats.indexOf(userId);
 // What one seat is allowed to know. Other hands and every face-down card are replaced by nulls.
 function projectView(g, pi) {
   const hid = n => Array.from({ length: n }, () => null);
+  const result = g.phase === 'over' ? Shed.finalResult(g) : g;
   const view = {
     openingRank: pi === g.turn ? g.openingRank : undefined,
     phase: g.phase, turn: g.turn, me: pi, rules: g.rules, seats: g.seats, dir: g.dir,
@@ -83,7 +81,7 @@ function projectView(g, pi) {
     })),
     drawCount: g.draw.length, pile: g.pile, burnedCount: g.burned.length,
     bots: g.bots || [], left: g.left || [],
-    finishStats: g.finishStats, winner: g.winner, loser: g.loser, finished: g.finished, stalemate: !!g.stalemate, repeatedFinish: !!g.repeatedFinish, lastEvent: g.lastEvent || null,
+    finishStats: g.finishStats, winner: result.winner, loser: result.loser, finished: result.finished, stalemate: !!result.stalemate, repeatedFinish: !!g.repeatedFinish, lastEvent: g.lastEvent || null,
     follow: g.follow ? { pi: g.follow.pi, rank: g.follow.rank, count: g.follow.count, last: g.follow.last } : null,
   };
   // a missed face-down try goes into the tapper's hand: nobody else is told which card it was (Matt, 12 Dec)
@@ -138,4 +136,4 @@ function applyAction(g, userId, a) {
   }
 }
 
-module.exports = { cleanRules, createTable, projectView, applyAction, finalFlipOn, seatOf, actor, isBot, cpuMove, places };
+module.exports = { finalResult: Shed.finalResult, cleanRules, createTable, projectView, applyAction, finalFlipOn, seatOf, actor, isBot, cpuMove, places };

@@ -404,13 +404,19 @@ html[data-fx=off] #table.beating.beat::after{animation:none}
 #dim{position:absolute;inset:0;z-index:2900;pointer-events:none;opacity:0;transition:opacity .7s;background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,.15) 0,rgba(0,0,0,.72) 75%)}
 #table.flipping #dim{opacity:1}
 .card.big{transition-duration:.75s,.75s,.75s,.3s;transition-timing-function:cubic-bezier(.3,0,.2,1);filter:drop-shadow(0 22px 30px rgba(0,0,0,.65))}
-/* slow motion turn: quick off the mark, then crawls through edge-on before the face lands */
-.card.big .inner{transition:transform var(--flip-time,1.8s) cubic-bezier(.36,.4,.64,.6)}
-/* Both sides reach the edge halfway through the slow turn. */
-.card.big:not(.down) .back{transition-delay:calc(var(--flip-time,1.8s) / 2)}
+/* Keep both surfaces flat on WebKit. Swap at the narrow edge on the same
+   timeline as the turn. The face and all its children are clipped until then. */
+.card.big .inner,.card.big .back{transform:none;transition:none}
+.card.big .front,.card.big .back{transition:none}
+.card.big.down .front{display:none}
+.card.big:not(.down) .inner{animation:lastTurn var(--flip-time) ease-in-out both}
+.card.big:not(.down) .front{animation:lastFace var(--flip-time) steps(1,end) both}
+.card.big:not(.down) .back{animation:lastBack var(--flip-time) steps(1,end) both}
+@keyframes lastTurn{0%,100%{transform:scaleX(1)}50%{transform:scaleX(.025)}}
+@keyframes lastFace{0%{visibility:hidden;opacity:0}50%,100%{visibility:visible;opacity:1}}
+@keyframes lastBack{0%{visibility:visible;opacity:1}50%,100%{visibility:hidden;opacity:0}}
 /* Paint behind the rotating planes, independent of WebKit's 3D backface culling. */
 .card.big::before{content:"";position:absolute;inset:2% auto 2% 50%;width:2px;margin-left:-1px;border-radius:1px;background:linear-gradient(90deg,#c3a877,#fff8db);pointer-events:none}
-@media(prefers-reduced-motion:reduce){.card.big:not(.down) .back{transition-delay:.06s}}
 .card.big.tease{animation:tease .75s ease-in-out infinite alternate}
 /* position uses the translate/rotate/scale properties, so the rocking goes on transform, which adds to them */
 @keyframes tease{0%{transform:rotate(-2.5deg) translateY(0)}100%{transform:rotate(2.5deg) translateY(-6px)}}
@@ -640,7 +646,7 @@ html.land #app{max-width:none}
 .rl-card.court b{color:#7a1f1f}
 .rl-sym{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:30px;height:30px;border-radius:50%;background:#e9d29a;box-shadow:0 0 0 2px #14244d;display:grid;place-items:center;color:#14244d}
 .rl-sym svg{width:18px;height:18px}
-.rl-sym.burn{color:#b43c12}
+.rl-sym.burn{color:#ffb36b}
 .rl-txt{font-size:12.5px;line-height:1.3;color:#f3efe2}
 .rl-tile .htag{margin-left:0}
 .rl-order{display:flex;flex-wrap:wrap;gap:4px}
@@ -681,18 +687,17 @@ html.land #app{max-width:none}
 .rl-sym.quad svg{width:16px;height:16px}
 
 /* 13 Dec: loading screens. Sayer Studios splash, then the Shiphead title card while the game loads */
-#boot{position:fixed;inset:0;z-index:5000;background:#0b1530;transition:opacity .24s ease;--studio:1.6s}
+#boot{position:fixed;inset:0;z-index:5000;background:#0b1530;transition:opacity .24s ease;--studio:2s}
 #boot.gone{opacity:0;pointer-events:none}
 .bs{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;opacity:0}
 .bs1{animation:bsSplash var(--studio) ease forwards;background:#0c0d10;color:#ece8df}
 .sayer .sy-a{margin:0;padding-left:.5em;font:300 34px/1 "Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:.5em;color:#ece8df}
 .sayer .sy-b{margin:12px 0 0;padding-left:.7em;font:500 12px/1 Helvetica,Arial,sans-serif;letter-spacing:.7em;color:#8f98a3}
 .sayer .sy-rule{display:block;width:48px;height:1px;background:#ece8df;margin-top:22px;opacity:.6}
-#boot.returning{--studio:1.4s}
-.bs2{animation:bsIn .22s ease var(--studio) forwards;background:radial-gradient(ellipse at 50% 43%,#216c51,#104338 35%,#0a2230 66%,#09142b 88%);overflow:hidden;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
+.bs2{animation:bsIn .22s ease var(--studio) both;background:radial-gradient(ellipse at 50% 43%,#216c51,#104338 35%,#0a2230 66%,#09142b 88%);overflow:hidden;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
 .bs2::before{content:"";position:absolute;inset:max(14px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));border-radius:28px;border:1px solid #dfbf7b55;box-shadow:inset 0 0 0 4px #13264a33,inset 0 0 0 5px #dfbf7b18;pointer-events:none}
 @keyframes bsSplash{0%{opacity:0}13%{opacity:1}87%{opacity:1}100%{opacity:0}}
-@keyframes bsIn{to{opacity:1}}
+@keyframes bsIn{from{opacity:0}to{opacity:1}}
 #boot .titleFan{--cw:min(21vw,16dvh,118px);height:calc(var(--cw)*2.16);flex:none}
 #boot .titleFan i{animation:bsDeal .5s cubic-bezier(.15,.7,.25,1) calc(var(--studio) + var(--beat)) both}
 @keyframes bsDeal{
@@ -731,6 +736,12 @@ html.land #app{max-width:none}
 .guide ul li{display:grid;grid-template-columns:auto 30px 1fr;gap:10px;align-items:center}
 .guide ul .guideFace{--cw:42px;margin:0}
 .guide .rl-sym{position:static;transform:none}
+/* The same enamel disk on the card, guide, rules sheet and Daily Deal. */
+.rsym,.rl-sym,.dc .dsym,.dintro .drules .dsym{
+ background:#112649;color:#ffdf96;box-shadow:0 0 0 1.5px #f5cf83,0 2px 4px #00173066
+}
+:is(#trules,#rhint,.guide,.rl-card,.dintro .drules,.dc,.front) :is(.rl-sym,.dsym,.rsym).stinger svg{width:96%;height:96%}
+:is(#trules,#rhint,.guide,.rl-card,.dintro .drules,.dc,.front) :is(.rl-sym,.dsym,.rsym).burn svg{width:78%;height:78%}
 .guide summary{padding:14px 0;cursor:pointer}
 .guide #pmWatch{margin-top:10px;width:100%;font-size:1.05em;min-height:50px}
 .homeHow{margin:0;text-align:center}
