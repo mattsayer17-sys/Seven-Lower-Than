@@ -11,12 +11,12 @@ cleanup() {
   fi
 }
 trap cleanup EXIT
-# Select an available large iPhone on the newest installed iOS runtime.
+# Prefer a Pro Max across runtimes. Device-specific runtimes may only offer Duo.
 read -r type runtime < <(xcrun simctl list -j | python3 -c '
 import sys,json
 d=json.load(sys.stdin)
 versions=sorted((r for r in d["runtimes"] if ".iOS-" in r["identifier"] and r["isAvailable"]),key=lambda r:tuple(map(int,r["version"].split("."))),reverse=True)
-for runtime in versions:
+for runtime in sorted(versions,key=lambda r:not any("Pro Max" in m["name"] for m in r.get("supportedDeviceTypes",[]))):
     models=[m for m in runtime.get("supportedDeviceTypes",[]) if m["name"].startswith("iPhone")]
     if models:
         pick=max(models,key=lambda m: ("Pro Max" in m["name"],m["name"]))
@@ -34,6 +34,15 @@ echo "$type $runtime $(git rev-parse HEAD)" | tee "$out/build.txt"
 id=$(xcrun simctl create ShipheadQA "$type" "$runtime")
 xcrun simctl boot "$id"
 xcrun simctl bootstatus "$id" -b
+capture_screen() {
+  # The Duo exposes two displays. Resolve the primary from simctl's own list.
+  local diagnostic primary
+  if diagnostic=$(xcrun simctl io "$id" screenshot "$1" 2>&1); then return 0; fi
+  printf '%s\n' "$diagnostic" >&2
+  primary=$(printf '%s\n' "$diagnostic" | sed -nE 's/.*--display=([0-9]+).*\(primary\).*/\1/p')
+  [[ "$primary" =~ ^[0-9]+$ ]] || return 1
+  xcrun simctl io "$id" screenshot --display="$primary" "$1"
+}
 derived=$(mktemp -d)
 xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
   -destination "platform=iOS Simulator,id=$id" -derivedDataPath "$derived" \
@@ -56,9 +65,9 @@ for ((i=0;i<150;i++)); do
   case "$result" in
     PASS) exit 0 ;;
     FAIL*) break ;;
-    home\ *|guide\ *|daily\ *|lesson\ *|setup\ *|swap\ *|play\ *) xcrun simctl io "$id" screenshot "$out/${result%% *}.png" ;;
+    home\ *|guide\ *|daily\ *|lesson\ *|setup\ *|swap\ *|play\ *) capture_screen "$out/${result%% *}.png" ;;
   esac
 done
-xcrun simctl io "$id" screenshot "$out/failed.png" || true
+capture_screen "$out/failed.png" || true
 echo "Simulator check failed or timed out" >&2
 exit 1
