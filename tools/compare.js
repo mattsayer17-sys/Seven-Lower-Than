@@ -105,10 +105,12 @@ for (const seed of seeds) {
     }
     // This fixture is a guest with zero Daily attempts. Require all the new
     // labels and empty Daily counts, preserving the original CPU and game totals.
+    // Seeds 42 and 2026 each unlock Down to the wire on their only win.
+    const lastFlips = ['42', '2026'].includes(String(seed)) ? 1 : 0;
     const profile = expected.findIndex(line => line.startsWith('profile '));
     if (profile >= 0) expected[profile] = expected[profile].replace(
       'Save your progress Free. Keeps your record, streaks and friends if you change phone Save Saved on another phone? Sign in',
-      'Keep your record Sign in to back up your wins and streaks. Sign in Daily Deal 0 Day streak 0 Best streak 0 / 0 Won / played Winning moments 0 Last flip 0 Photo finish 0 Clean sweep Won on your final blind flip, with a rival one card away, or before anyone else played a table card.');
+      'Keep your record Sign in to back up your wins and streaks. Sign in Daily Deal 0 Day streak 0 Best streak 0 / 0 Won / played Winning moments ' + lastFlips + ' Last flip 0 Photo finish 0 Clean sweep Won on your final blind flip, with a rival one card away, or before anyone else played a table card.');
     const i = expected.findIndex(line => line.startsWith('legend This table '));
     if (i >= 0) expected[i] = expected[i]
       .replace('legend This table ', 'legend This table \u00d7 ')
