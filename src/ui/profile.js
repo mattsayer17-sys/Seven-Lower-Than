@@ -307,6 +307,11 @@ function recordGame(g, meIdx, youMouse) {
   }
   p.g++;
   if (meIdx === 0) p.w++;
+  const finish = meIdx === 0 && !g.left?.length && g.finishStats;
+  if (finish) {
+    const highlights = p.highlights ||= { blind: 0, close: 0, sweep: 0 };
+    for (const key of ['blind', 'close', 'sweep']) if (finish[key]) highlights[key]++;
+  }
   if (youMouse) p.m++;
   p.safe = youMouse ? 0 : p.safe + 1;
   // Head to head: against each CPU level, and online against each person by their account, so it survives a rename.
@@ -322,6 +327,8 @@ function recordGame(g, meIdx, youMouse) {
       };
     if (g.finished.indexOf(0) < g.finished.indexOf(i)) h.w++;else h.l++;
     if (human) {
+      if (finish?.close && g.players.length === 2) h.close = (h.close || 0) + 1;
+      if (finish?.sweep) h.sweep = (h.sweep || 0) + 1;
       h.n = q.name;
       if (g.loser === i) h.theyRb = (h.theyRb || 0) + 1;
       if (g.loser === 0) h.meRb = (h.meRb || 0) + 1;
@@ -376,7 +383,8 @@ function h2hRows(p) {
       t = h.w + h.l,
       nm = h.n || keyName(k),
       rb = k.indexOf('h:') === 0 && (h.theyRb || h.meRb) ? ' · 🪨 ' + nm + ' ' + (h.theyRb || 0) + ', you ' + (h.meRb || 0) : '';
-    return '<div class="row"><span>' + esc(nm) + '<small>' + t + ' game' + (t === 1 ? '' : 's') + esc(rb) + '</small></span><b>' + h.w + ' – ' + h.l + '</b></div>';
+    return '<div class="row"><span>' + esc(nm) + '<small>' + t + ' game' + (t === 1 ? '' : 's') + esc(rb) +
+      (h.close || h.sweep ? '<br>Photo finishes ' + (h.close || 0) + ' / Clean sweeps ' + (h.sweep || 0) : '') + '</small></span><b>' + h.w + ' – ' + h.l + '</b></div>';
   }).join('') : '<div class="row"><span>No games yet<small>Your record against each opponent builds here</small></span></div>';
 }
 
@@ -424,6 +432,11 @@ function showProfile() {
   const p = prof(),
     ks = Object.keys(p.h2h);
   const daily = dailyStats(p);
+  const wins = p.highlights || {};
+  const highlights = '<h3>Winning moments</h3><div class="stat3" id="finishStats"><div><b>' + (wins.blind || 0) +
+    '</b><small>Last flip</small></div><div><b>' + (wins.close || 0) + '</b><small>Photo finish</small></div><div><b>' +
+    (wins.sweep || 0) + '</b><small>Clean sweep</small></div></div>' +
+    '<p class="note">Won on your final blind flip, with a rival one card away, or before anyone else played a table card.</p>';
   const history = '<h3>Daily Deal</h3><div class="stat3" id="dailyStats"><div><b>' + dailyStreak(p) +
     '</b><small>Day streak</small></div><div><b>' + daily.best + '</b><small>Best streak</small></div><div><b>' +
     daily.wins + ' / ' + daily.played + '</b><small>Won / played</small></div></div>';
@@ -436,7 +449,7 @@ function showProfile() {
   const profs = store.P.list.map(q => '<button class="chip pb' + (q.id === p.id ? ' on' : '') + '" data-id="' + q.id + '"><span class="chav">' + avHTML(q.av) + '</span>' + esc(q.name) + '</button>').join('');
   const names = ['Spade','Heart','Club','Diamond','Crown','Anchor'];
   const avs = AVATARS.map((a, i) => '<button class="av' + (a === p.av ? ' on' : '') + '" data-a="' + a + '" aria-label="' + names[i] + ' avatar" aria-pressed="' + (a === p.av) + '">' + avHTML(a) + '</button>').join('');
-  showModal('<div class="phead"><h2>Profile</h2><button class="x phx" id="pClose" aria-label="Close">×</button></div>' + '<h3>Record</h3><div class="stat3"><div><b>' + p.g + '</b><small>Played</small></div><div><b>' + p.w + '</b><small>Won</small></div><div><b>' + p.m + '</b><small>Shiphead</small></div></div>' + saveCardHTML() + history + '<h3>Players</h3><div class="chips">' + profs + '</div>' + '<label class="flab" for="pName">Your name</label><div class="inp"><input id="pName" maxlength="16" value="' + esc(p.name) + '"><button class="btn" id="pSave">Save name</button></div><div class="note err" id="pNote" role="status"></div>' + '<h3>Avatar</h3><div class="avs">' + avs + '</div>' + '<h3>Head to head</h3>' + rows + (human ? '' : '<p class="note" style="margin-top:8px">Play friends online and your record against each of them builds here, the same on their phone as on yours.</p>') + '<h3>Achievements ' + Object.keys(p.ach).length + '/' + ACH.length + '</h3>' + ach + '<label class="flab" for="pNew">Add a player</label><div class="inp"><input id="pNew" maxlength="16" placeholder="Player name"><button class="btn" id="pAdd">Add player</button></div>' + adsProfileHTML() + fbButtonHTML() + LEGAL);
+  showModal('<div class="phead"><h2>Profile</h2><button class="x phx" id="pClose" aria-label="Close">×</button></div>' + '<h3>Record</h3><div class="stat3"><div><b>' + p.g + '</b><small>Played</small></div><div><b>' + p.w + '</b><small>Won</small></div><div><b>' + p.m + '</b><small>Shiphead</small></div></div>' + saveCardHTML() + history + (human ? '<h3>Head to head</h3>' + rows : '') + highlights + '<h3>Players</h3><div class="chips">' + profs + '</div>' + '<label class="flab" for="pName">Your name</label><div class="inp"><input id="pName" maxlength="16" value="' + esc(p.name) + '"><button class="btn" id="pSave">Save name</button></div><div class="note err" id="pNote" role="status"></div>' + '<h3>Avatar</h3><div class="avs">' + avs + '</div>' + (human ? '' : '<h3>Head to head</h3>' + rows + '<p class="note" style="margin-top:8px">Play friends online and your record against each of them builds here, the same on their phone as on yours.</p>') + '<h3>Achievements ' + Object.keys(p.ach).length + '/' + ACH.length + '</h3>' + ach + '<label class="flab" for="pNew">Add a player</label><div class="inp"><input id="pNew" maxlength="16" placeholder="Player name"><button class="btn" id="pAdd">Add player</button></div>' + adsProfileHTML() + fbButtonHTML() + LEGAL);
   wireAdsProfile(showProfile);
   wireFbButton(showModal, showProfile);
   wireLegal();
