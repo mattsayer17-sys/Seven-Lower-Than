@@ -256,13 +256,33 @@ function decide(g, seen) {
       ok('one complete deal with no outstanding card flights');
     }
     ok(label + ': game started in the page, 52 card elements');
+    if (nBots === 1) {
+      await until(() => !window.__ms.ui().busy && !window.__ms.ui().intro && window.__ms.game().phase === 'swap', 'swaps available');
+      const version = await ev(() => {
+        const g = window.__ms.game(), p = g.players[0];
+        const el = c => document.querySelector('.card[data-id="'+c.id+'"]');
+        window.stableSlots = [...g.draw,...g.players[1].hand,...g.players[1].down].map(el);
+        window.swapped = [p.up[0].id,p.hand[0].id];
+        el(p.up[0]).click();
+        el(p.hand[0]).click();
+        return g.version;
+      });
+      await until(v => window.__ms.game().version > v, 'swap confirmed', version);
+      assert.ok(await ev(() => {
+        const g = window.__ms.game(), p = g.players[0];
+        return p.hand.some(c=>c.id===window.swapped[0]) && p.up.some(c=>c.id===window.swapped[1]) &&
+          [...g.draw,...g.players[1].hand,...g.players[1].down].every((c,i)=>
+            window.stableSlots[i]===document.querySelector('.card[data-id="'+c.id+'"]'));
+      }), 'face-up-first swap keeps every opponent and deck back in its slot');
+    }
     if (nBots === 1) { assert.equal(await ev(() => window.__ms.game().rules.fourOfAKindBurns), false); ok(label + ': the game was dealt with the voted rules'); }
     // reactions: another player's shows over their seat, mine reaches the server, no free-text box
     await until(() => window.__ms.remote().chatAfter != null, 'chat baseline');
     const before = db.t.shed_chat.length;
     assert.equal((await handle(db, bots[0].uid, { op: 'react', code, text: '😂' })).status, 200);
     await until(() => [...document.querySelectorAll('#fx .bubble')].some(b => b.textContent === '😂' && !b.classList.contains('me')), 'bot reaction bubble');
-    assert.match(await text('#chatlog'), /Bot1/);
+    assert.match(await text('#reactionStatus'), /Bot1/);
+    assert.equal(await ev(() => !!document.querySelector('#chatBadge, #chatlog, #chatBtn.unread')), false);
     await click('#chatBtn');
     assert.equal(await ev(() => document.querySelector('#chatTextRow').classList.contains('hidden')), true);
     await click('#chatPanel .e[data-e="👍"]');
@@ -270,7 +290,7 @@ function decide(g, seen) {
     assert.ok(db.t.shed_chat.some(c => c.user_id === 'ui' && c.body === '👍'), 'my reaction reached the server');
     assert.equal(db.t.shed_chat.length, before + 2);
     await wait(200);
-    assert.equal((await text('#chatlog')).split('👍').length - 1, 1, 'my own reaction is not echoed back');
+    assert.equal(await ev(() => document.querySelectorAll('#fx .bubble.me').length), 1);
     ok(label + ': reactions relayed both ways (bot 😂 bubble over its seat, my 👍 stored once), preset-only panel');
     await page.screenshot({ path: shots + '/online-start-' + nBots + '.png' });
     if (nBots === 1) {

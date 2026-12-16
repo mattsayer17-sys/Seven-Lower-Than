@@ -6,12 +6,13 @@ import { allCards, findCard } from './cards.js';
 import { beatCheck } from './beat.js';
 import { syncMirror } from './access.js';
 import { dailyBar } from './dailyshow.js';
+import { watchTable } from './last-card.js';
 
 // ---------- layout ----------
-function computeLayout() {
-  const g = store.game,
-    W = table.clientWidth,
-    H = table.clientHeight - (parseFloat(getComputedStyle(table).paddingBottom) || 0),
+function computeLayout(model = store, replay = false) {
+  const g = model.game,
+    W = replay ? 360 : table.clientWidth,
+    H = replay ? 568 : table.clientHeight - (parseFloat(getComputedStyle(table).paddingBottom) || 0),
     pos = {};
   const me = g.players[0],
     cpus = g.players.slice(1),
@@ -22,22 +23,22 @@ function computeLayout() {
   // a short table (the sideways one on a phone) can't fit a 38pt card and its hand: let the cards shrink (Matt, 13 Dec)
   const maxCard = W >= 600 ? 148 : 92;
   const floorCw = H < 420 ? 24 : 38;
-  store.cw = wide ? Math.max(floorCw, Math.min(W / 5.1, (H - 152) / (hsT + 1.22 * scT + 3.92) / 1.4, maxCard)) : Math.max(floorCw, Math.min(W / 5.1, m > 1 ? (H - 130) / 5.9 / 1.4 : (H - 140) / 5.15 / 1.4, maxCard));
+  model.cw = wide ? Math.max(floorCw, Math.min(W / 5.1, (H - 152) / (hsT + 1.22 * scT + 3.92) / 1.4, maxCard)) : Math.max(floorCw, Math.min(W / 5.1, m > 1 ? (H - 130) / 5.9 / 1.4 : (H - 140) / 5.15 / 1.4, maxCard));
   // Keep the player's cards at full size by compacting the opponent first.
-  const lesson = !!store.tour;
+  const lesson = !!model.tour;
   const compactDuel = m === 1 && H >= 460 && H < 680;
-  if (compactDuel) store.cw = Math.min(W / 5, (H - 141) / 4.32 / 1.4, maxCard);
+  if (compactDuel) model.cw = Math.min(W / 5, (H - 141) / 4.32 / 1.4, maxCard);
   const notch = lesson ? parseFloat(getComputedStyle(table).paddingTop) || 0 : 0;
   const narration = lesson ? (W <= 365 ? 128 : 120) : 0;
-  if (lesson) store.cw = Math.max(32, Math.min(W / 4.85, (H - notch - 102 - narration) / 4.32 / 1.4, maxCard));
-  store.ch = store.cw * 1.4;
-  table.style.setProperty('--cw', store.cw + 'px');
+  if (lesson) model.cw = Math.max(32, Math.min(W / 4.85, (H - notch - 102 - narration) / 4.32 / 1.4, maxCard));
+  model.ch = model.cw * 1.4;
+  if (!replay) table.style.setProperty('--cw', model.cw + 'px');
   const L = {
     W,
     H
   };
   const panelW = wide ? W / nTop : W / m,
-    sc = lesson || compactDuel ? .5 : m === 1 ? .8 : wide ? Math.min(scT, (panelW - 16) / (store.cw * 3.16)) : Math.min(.56, (panelW - 16) / (store.cw * 3.16)),
+    sc = lesson || compactDuel ? .5 : m === 1 ? .8 : wide ? Math.min(scT, (panelW - 16) / (model.cw * 3.16)) : Math.min(.56, (panelW - 16) / (model.cw * 3.16)),
     hs = lesson || compactDuel ? .29 : m === 1 ? .52 : wide ? sc * hsT / scT : sc * .75,
     t0 = notch + (m === 1 ? 6 : 24);
   L.inset = notch;
@@ -45,37 +46,37 @@ function computeLayout() {
   L.m = m;
   L.gap = wide ? .98 : 1.35;
   L.drawS = wide ? .8 : 1;
-  L.cpuHandCy = t0 + store.ch * hs * .5;
-  const cpuTop = t0 + store.ch * hs + 8;
-  L.cpuTableCy = cpuTop + store.ch * sc * .5;
-  const cpuBot = cpuTop + store.ch * sc * 1.22;
+  L.cpuHandCy = t0 + model.ch * hs * .5;
+  const cpuTop = t0 + model.ch * hs + 8;
+  L.cpuTableCy = cpuTop + model.ch * sc * .5;
+  const cpuBot = cpuTop + model.ch * sc * 1.22;
   L.statusY = cpuBot + 4;
   if (lesson) $('#cap').style.setProperty('--voice-y', (cpuBot + 6) + 'px');
   const cTop = cpuBot + (lesson ? narration : 53);
-  L.centerCy = cTop + store.ch * .5;
-  L.btnY = cTop + store.ch + 8;
+  L.centerCy = cTop + model.ch * .5;
+  L.btnY = cTop + model.ch + 8;
   const meTop = L.btnY + 44;
-  L.meTableCy = meTop + store.ch * .5;
-  const meBot = meTop + store.ch * 1.22;
-  L.meHandCy = meBot + 10 + store.ch * .5 + store.ch * .2;
-  const spare = Math.max(0, H - (L.meHandCy + store.ch * .5 + 12));
+  L.meTableCy = meTop + model.ch * .5;
+  const meBot = meTop + model.ch * 1.22;
+  L.meHandCy = meBot + 10 + model.ch * .5 + model.ch * .2;
+  const spare = Math.max(0, H - (L.meHandCy + model.ch * .5 + 12));
   L.centerCy += spare * .2;
   L.btnY += spare * .2;
   L.meTableCy += spare * .45;
   L.meHandCy += spare * .75;
-  const drawX = W / 2 - store.cw * L.gap,
+  const drawX = W / 2 - model.cw * L.gap,
     pileX = W / 2,
-    burnX = W / 2 + store.cw * L.gap;
+    burnX = W / 2 + model.cw * L.gap;
   // one entry per opponent: where its hand, its table cards and its name go
   L.seats = cpus.map((p, k) => ({ cx: L.panels[k], handCy: L.cpuHandCy, tableCy: L.cpuTableCy, sc, hs, w: panelW, kf: m === 1 ? 1.2 : 1.08, labelTop: 4 }));
   if (wide) {
-    const half = store.cw * 1.38 + 4,
+    const half = model.cw * 1.38 + 4,
       sideW = Math.max(60, W / 2 - half - 2),
-      scS = Math.min(.4, (sideW - 6) / (store.cw * 2.64)),
+      scS = Math.min(.4, (sideW - 6) / (model.cw * 2.64)),
       hsS = scS * .75,
-      sideH = 16 + store.ch * hsS + 4 + store.ch * scS * 1.22,
+      sideH = 16 + model.ch * hsS + 4 + model.ch * scS * 1.22,
       top = Math.max(L.statusY + 40, L.centerCy + 6 - sideH / 2),
-      side = { handCy: top + 16 + store.ch * hsS * .5, tableCy: top + 16 + store.ch * hsS + 4 + store.ch * scS * .5, sc: scS, hs: hsS, w: sideW, kf: .82, labelTop: top, side: true };
+      side = { handCy: top + 16 + model.ch * hsS * .5, tableCy: top + 16 + model.ch * hsS + 4 + model.ch * scS * .5, sc: scS, hs: hsS, w: sideW, kf: .82, labelTop: top, side: true };
     const tops = Array.from({ length: nTop }, (_, j) => ({ cx: W * (j + .5) / nTop, handCy: L.cpuHandCy, tableCy: L.cpuTableCy, sc, hs, w: panelW, kf: 1.08, labelTop: 4 }));
     const left = Object.assign({ cx: sideW / 2 + 2 }, side), right = Object.assign({ cx: W - sideW / 2 - 2 }, side);
     L.seats = (m === 3 ? [left, tops[0], right] : [left, tops[0], tops[1], right]);
@@ -85,9 +86,9 @@ function computeLayout() {
   L.burnX = burnX;
   L.pileX = pileX;
   // intro: everything stacked on the draw spot
-  if (store.ui.intro) {
+  if (model.ui.intro) {
     const all = allCards(g),
-      blank = store.ui.intro === 'blank';
+      blank = model.ui.intro === 'blank';
     all.forEach((c, i) => {
       pos[c.id] = {
         zone: 'deck',
@@ -122,16 +123,16 @@ function computeLayout() {
       nosh: i < g.draw.length - 3
     };
   });
-  const holdSet = new Set((store.ui.hold || []).map(c => c.id));
+  const holdSet = new Set((model.ui.hold || []).map(c => c.id));
   // a card you play while a burn or pick-up is still playing out sits on top of it straight away (taps are never held back)
-  const pileList = store.ui.hold ? store.ui.hold.concat(g.pile.filter(c => !holdSet.has(c.id))) : g.pile;
+  const pileList = model.ui.hold ? model.ui.hold.concat(g.pile.filter(c => !holdSet.has(c.id))) : g.pile;
   // Keep the class stable across renders so the cycle never restarts mid-turn.
   let ghostFrom = pileList.length;
-  if (!store.ui.hold) while (ghostFrom > 0 && Shed.effect(g.rules, pileList[ghostFrom - 1]) === 'transparent') ghostFrom--;
+  if (!model.ui.hold) while (ghostFrom > 0 && Shed.effect(g.rules, pileList[ghostFrom - 1]) === 'transparent') ghostFrom--;
   // a live stinger smoulders round its edge until it's picked up or covered by another stinger
   // Every stinger and invisible card stacked on a live stinger catches fire too, and they all burn until someone is stung.
   const fire = new Set();
-  if (!store.ui.hold) {
+  if (!model.ui.hold) {
     let k = pileList.length, low = -1;
     while (k > 0 && ['stinger', 'transparent'].includes(Shed.effect(g.rules, pileList[k - 1]))) {
       k--;
@@ -140,14 +141,14 @@ function computeLayout() {
     if (low >= 0) for (let i = low; i < pileList.length; i++) fire.add(pileList[i].id);
   }
   // Show all four rank corners during the existing burn hold, without adding a wait.
-  const four = store.ui.hold && g.lastEvent?.burned && pileList.length >= 4 &&
+  const four = model.ui.hold && g.lastEvent?.burned && pileList.length >= 4 &&
     pileList.slice(-4).every(card => card.rank === pileList[pileList.length - 1].rank);
   pileList.forEach((c, i) => {
     const spread = four && i >= pileList.length - 4;
     const slot = i - pileList.length + 2.5;
     pos[c.id] = {
       zone: 'pile',
-      cx: spread ? pileX + slot * store.cw * .36 : pileX + (c.id * 53 % 9 - 4) * 1.6,
+      cx: spread ? pileX + slot * model.cw * .36 : pileX + (c.id * 53 % 9 - 4) * 1.6,
       cy: spread ? L.centerCy : L.centerCy + (c.id * 29 % 9 - 4) * 1.6,
       rot: spread ? slot * 3 : (c.id * 37 % 13 - 6) * 1.6,
       s: spread ? .91 : 1,
@@ -171,16 +172,16 @@ function computeLayout() {
     };
   });
   const placeTable = (p, cx, cy, sz, kf) => {
-    const sx = i => cx + (i - 1) * store.cw * kf * sz;
+    const sx = i => cx + (i - 1) * model.cw * kf * sz;
     p.down.forEach((c, i) => {
       if (c._slot == null) c._slot = i;
-      const rv = store.ui.reveal === c.id;
+      const rv = model.ui.reveal === c.id;
       // face-down follow-up: a face-down card of mine I have already turned over shows its face, to me only
       const pk = p === me && !rv && !c.hidden && (p.known || []).includes(c.id);
       pos[c.id] = {
         zone: 'down',
         cx: sx(c._slot),
-        cy: rv ? cy + store.ch * .1 * sz : cy,
+        cy: rv ? cy + model.ch * .1 * sz : cy,
         rot: 0,
         s: rv ? Math.min(1, sz * 1.25) : sz,
         z: rv ? 300 : 20,
@@ -194,7 +195,7 @@ function computeLayout() {
       pos[c.id] = {
         zone: 'up',
         cx: sx(c._uslot),
-        cy: cy + store.ch * .22 * sz,
+        cy: cy + model.ch * .22 * sz,
         rot: 0,
         s: sz,
         z: 30,
@@ -204,12 +205,12 @@ function computeLayout() {
   };
   cpus.forEach((p, k) => { const S = L.seats[k]; placeTable(p, S.cx, S.tableCy, S.sc, S.kf); });
   placeTable(me, W / 2, L.meTableCy, 1, 1.2);
-  store.ui.handRaise = 0;
+  model.ui.handRaise = 0;
   const fan = (cards, cx, cy, scale, down, isMe, maxW, zBase = 200, split = true) => {
     cards = cards.filter(c => !holdSet.has(c.id));
     const n = cards.length;
     if (!n) return;
-    const maxSpread = maxW - store.cw * scale - 8;
+    const maxSpread = maxW - model.cw * scale - 8;
     // a big hand on a small phone: when each card would show less than a thumb's width (about 44pt), lay it out in two
     // rows, the back row raised so its corners stay visible and tappable (launch review, 6 Dec: a 16-card hand at 375 wide
     // showed 33pt per card and taps landed on the neighbour)
@@ -217,31 +218,31 @@ function computeLayout() {
     // Before splitting, try one row with the cards a little smaller (Matt, 9 Dec: 8 cards in two rows of 4 looked busy).
     // A strip 38pt wide and a whole card tall is still an easy target; below that, rows as before.
     if (isMe && split && n > 1 && maxSpread / (n - 1) < 44) {
-      const s1 = scale * .86, sp1 = maxW - store.cw * s1 - 8;
-      if (sp1 / (n - 1) >= 38) return fan(cards, cx, cy + store.ch * (scale - s1) * .5, s1, down, isMe, maxW, zBase, false);
+      const s1 = scale * .86, sp1 = maxW - model.cw * s1 - 8;
+      if (sp1 / (n - 1) >= 38) return fan(cards, cx, cy + model.ch * (scale - s1) * .5, s1, down, isMe, maxW, zBase, false);
     }
     if (isMe && split && n > 1 && maxSpread / (n - 1) < 44) {
       const perRow = Math.max(2, Math.floor(maxSpread / 44) + 1);
-      const rows = Math.min(3, Math.ceil(n / perRow)), each = Math.ceil(n / rows), lift = Math.max(store.ch * .46, 50);
-      store.ui.handRaise = lift * (rows - 1); // your name plate and the chat button move up with the back rows
+      const rows = Math.min(3, Math.ceil(n / perRow)), each = Math.ceil(n / rows), lift = Math.max(model.ch * .46, 50);
+      model.ui.handRaise = lift * (rows - 1); // your name plate and the chat button move up with the back rows
       for (let r = 0; r < rows; r++) fan(cards.slice(r * each, (r + 1) * each), cx, cy - lift * (rows - 1 - r), scale, down, isMe, maxW, zBase + r * 100, false);
       return;
     }
-    const step = n > 1 ? Math.min(isMe ? store.cw * (n <= 3 ? 1.12 : .82) : store.cw * .3 * scale, maxSpread / (n - 1)) : 0;
+    const step = n > 1 ? Math.min(isMe ? model.cw * (n <= 3 ? 1.12 : .82) : model.cw * .3 * scale, maxSpread / (n - 1)) : 0;
     // a card picked with matching cards still in hand: the matching ones rise with it and the fan opens round them,
     // so in a big hand you can see and tap every card of that rank
-    const selRank = isMe && store.ui.sel.length ? (findCard(store.ui.sel[0]) || {}).rank : null;
+    const selRank = isMe && model.ui.sel.length ? (findCard(model.ui.sel[0]) || {}).rank : null;
     const inGroup = c => !!selRank && c.rank === selRank;
     const gaps = [];
     for (let i = 0; i < n - 1; i++) gaps.push(step);
-    const wide = store.cw * .5;
+    const wide = model.cw * .5;
     if (selRank && step < wide) {
       const g = [];
       for (let i = 0; i < n - 1; i++) if (inGroup(cards[i])) g.push(i);
       if (g.length) {
         const rest = n - 1 - g.length,
           room = maxSpread - g.length * wide,
-          other = rest ? Math.max(store.cw * .12, Math.min(step, room / rest)) : 0;
+          other = rest ? Math.max(model.cw * .12, Math.min(step, room / rest)) : 0;
         for (let i = 0; i < n - 1; i++) gaps[i] = g.includes(i) ? wide : other;
       }
     }
@@ -249,13 +250,13 @@ function computeLayout() {
     let x = cx - span / 2;
     cards.forEach((c, i) => {
       const mm = i - (n - 1) / 2;
-      const sel = isMe && (store.ui.sel.includes(c.id) || store.ui.swapSel === c.id);
+      const sel = isMe && (model.ui.sel.includes(c.id) || model.ui.swapSel === c.id);
       const twin = !sel && inGroup(c);
       pos[c.id] = {
         zone: 'hand',
         cx: x,
-        cy: cy + (isMe && store.ui.handRaise ? 0 : Math.min(mm * mm * .9, 16)) * (isMe ? 1 : -.3) * (isMe ? 1 : scale) - (sel ? store.ch * .3 : twin ? store.ch * .2 : 0),
-        rot: isMe && store.ui.handRaise ? 0 : mm * (n > 6 ? 1.1 : 2.2) * (isMe ? 1 : -1),
+        cy: cy + (isMe && model.ui.handRaise ? 0 : Math.min(mm * mm * .9, 16)) * (isMe ? 1 : -.3) * (isMe ? 1 : scale) - (sel ? model.ch * .3 : twin ? model.ch * .2 : 0),
+        rot: isMe && model.ui.handRaise ? 0 : mm * (n > 6 ? 1.1 : 2.2) * (isMe ? 1 : -1),
         s: scale,
         z: zBase + i + (sel || twin ? 500 : 0),
         down: down || !!c.hidden
@@ -266,10 +267,10 @@ function computeLayout() {
   cpus.forEach((p, k) => { const S = L.seats[k]; fan(p.hand, S.cx, S.handCy, S.hs, true, false, S.w); });
   fan(me.hand.filter(c => !c.hidden), W / 2, L.meHandCy, 1, false, true, W - 6);
   // the final face-down card, lifted to the middle of the felt for everyone to watch it turn
-  if (store.ui.big) pos[store.ui.big.id] = { cx: W / 2, cy: (L.centerCy + L.meTableCy) / 2, rot: 0, s: 1.9, z: 3000, down: !store.ui.big.face };
-  if (store.ui.drag && store.ui.drag.active && pos[store.ui.drag.id]) pos[store.ui.drag.id] = {
-    cx: store.ui.drag.x,
-    cy: store.ui.drag.y - store.ch * .2,
+  if (model.ui.big) pos[model.ui.big.id] = { cx: W / 2, cy: (L.centerCy + L.meTableCy) / 2, rot: 0, s: 1.9, z: 3000, down: !model.ui.big.face };
+  if (model.ui.drag && model.ui.drag.active && pos[model.ui.drag.id]) pos[model.ui.drag.id] = {
+    cx: model.ui.drag.x,
+    cy: model.ui.drag.y - model.ch * .2,
     rot: 0,
     s: 1.1,
     z: 2000,
@@ -291,6 +292,7 @@ function humanLegal(c) {
 
 function render() {
   if (!store.game) return;
+  watchTable(store.game, computeLayout);
   const {
     pos,
     L
@@ -299,7 +301,8 @@ function render() {
   const g = store.game,
     me = g.players[0],
     z = Shed.zone(g, me);
-  const canTapSwap = g.phase === 'swap' && !store.ui.busy && !store.ui.intro;
+  const fromUp = me.up.some(c => c.id === store.ui.swapSel);
+  const canTapSwap = g.phase === 'swap' && !me.ready && !store.ui.locked && !store.ui.busy && !store.ui.intro;
   const myTurn = Shed.canAct(g, 0) && !g.pending && !store.ui.busy && !store.ui.intro;
   if (g.phase !== 'play' || store.tour || store.settings.oneTap) store.ui.playTip = false;
   $('#playTip').classList.toggle('hidden', !store.ui.playTip);
@@ -360,7 +363,7 @@ function render() {
     el.classList.toggle('dragging', !!(store.ui.drag && store.ui.drag.active && store.ui.drag.id === +id));
     el.classList.toggle('sel', store.ui.sel.includes(+id) || store.ui.swapSel === +id);
     el.classList.toggle('twin', !!(c && myTurn && tap && store.ui.sel.length && !store.ui.sel.includes(+id) && c.rank === (findCard(store.ui.sel[0]) || {}).rank));
-    el.classList.toggle('pulse', canTapSwap && store.ui.swapSel != null && c && me.up.includes(c));
+    el.classList.toggle('pulse', canTapSwap && store.ui.swapSel != null && c && (fromUp ? me.hand : me.up).includes(c));
     const swaps = me.up.includes(c) && (store.tour ? store.tour.swaps :
       g.phase === 'swap' && (store.ui.locked ? 'locked' : canTapSwap && store.ui.swapSel != null && 'open'));
     el.classList.toggle('swap-target', !!exchange && exchange.dest === +id);
@@ -498,7 +501,11 @@ function statusText() {
   }
   if (store.ui.intro || store.ui.hideui) return '';
   if (!store.settings.tips && g.phase !== 'over' && !(g.phase === 'play' && g.players[0].out)) return g.phase === 'play' ? (g.turn !== 0 ? g.players[g.turn].name + '…' : 'Your turn') : '';
-  if (g.phase === 'swap') return store.ui.busy ? '' : store.ui.swapSel != null ? 'Choose a face-up card to swap' : 'Choose a hand card or lock in';
+  if (g.phase === 'swap') {
+    if (store.ui.busy) return '';
+    if (store.ui.swapSel == null) return 'Tap either row to swap or lock in';
+    return g.players[0].up.some(c => c.id === store.ui.swapSel) ? 'Choose a hand card to swap' : 'Choose a face-up card to swap';
+  }
   if (g.phase === 'over') return '';
   if (g.players[0].out) return 'You finished ' + ordinal(g.finished.indexOf(0) + 1) + '. Watching play';
   if (g.turn !== 0 && Shed.canAct(g, 0)) return 'Your turn. Play now';

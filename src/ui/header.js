@@ -3,7 +3,7 @@ import { showHome } from './home.js';
 import { newGame } from './flow.js';
 import { trackStart } from './feedback.js';
 import { save, store } from './state.js';
-import { SFX } from './audio.js';
+import { SFX, setSound, wakeSound } from './audio.js';
 import { render } from './render.js';
 import { showProfile } from './profile.js';
 import { startDemo } from './tour.js';
@@ -47,11 +47,13 @@ function showSettings() {
   const st = store.settings;
   showModal('<div class="phead"><h2>Settings</h2><button class="x phx" id="setX" aria-label="Close">×</button></div>' +
     '<button class="setrow" role="switch" aria-checked="' + !!st.sound + '" id="setSound"><span>Sound</span>' + sw(st.sound) + '</button>' +
+    (st.sound ? '<button class="lnk" id="testSound">Test card sound</button>' : '') +
     '<button class="setrow" role="switch" aria-checked="' + (st.ruleHints !== false) + '" id="setHints"><span>Show hints<small>Small cues when a action card first lands</small></span>' + sw(st.ruleHints !== false) + '</button>' +
     '<button class="setrow" role="switch" aria-checked="' + !!st.landscape + '" id="setLand"><span>Sideways table<small>Turn the table to landscape</small></span>' + sw(st.landscape) + '</button>' +
     '<div class="btns col"><button class="btn" id="setHow">How to play</button><button class="btn" id="setFb">Send feedback</button></div>');
   $('#setX').onclick = hideModal;
-  $('#setSound').onclick = () => { st.sound = !st.sound; save(); if (st.sound) SFX.play(); showSettings(); };
+  $('#setSound').onclick = () => { setSound(!st.sound); save(); if (st.sound) SFX.play(); showSettings(); };
+  if ($('#testSound')) $('#testSound').onclick = () => { wakeSound(true); SFX.play(); };
   $('#setHints').onclick = () => { st.ruleHints = st.ruleHints === false; save(); showSettings(); };
   $('#setLand').onclick = () => { st.landscape = !st.landscape; document.documentElement.classList.toggle('land', st.landscape); save(); showSettings(); };
   $('#setHow').onclick = () => { hideModal(); showWelcome({}); };

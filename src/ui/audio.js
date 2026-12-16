@@ -5,7 +5,13 @@ import { FAST, store } from './state.js';
 // file can't load (offline first visit, file:// test pages), the synthesised tones below stand in.
 let AC = null;
 let output = null;
+const nativeAudio = () => window.Capacitor?.Plugins?.ShipNative;
+let needsActivation = true;
+let mix = 0;
 function silence() {
+  mix++;
+  needsActivation = true;
+  nativeAudio()?.stopEffects?.().catch(() => {});
   if (!output) return;
   // Retire this mix so queued effects cannot return on unmute.
   const old = output;
@@ -16,14 +22,30 @@ function silence() {
 export function setSound(enabled) {
   store.settings.sound = enabled;
   if (!enabled) silence();
+  else wakeSound();
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) silence(); });
+export function wakeSound(reactivate = false) {
+  if (!store.settings.sound || FAST || document.hidden) return;
+  if (needsActivation || reactivate) {
+    needsActivation = false;
+    nativeAudio()?.setAudioSession?.().catch(() => { needsActivation = true; });
+  }
+  try { ctx(); } catch { /* native effects can still play without Web Audio */ }
+}
+function unlockSound() {
+  if (needsActivation || AC?.state !== 'running') wakeSound();
+}
+for (const event of ['pointerdown','touchend','keydown']) document.addEventListener(event, unlockSound, {capture:true,passive:true});
+document.addEventListener('visibilitychange', () => { if (document.hidden) silence(); else wakeSound(); });
 const SAMPLES = ['play', 'deal', 'burn', 'stung', 'pick', 'boom', 'heart', 'win', 'lose', 'rise'];
 const BUF = {};
 let loading = false;
 
 function ctx() {
-  AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+  if (!AC || AC.state === 'closed') {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    output = null;
+  }
   if (AC.state === 'suspended' || AC.state === 'interrupted') AC.resume().catch(() => {});
   if (!output) {
     output = AC.createGain();
@@ -48,6 +70,19 @@ function loadSamples() {
 
 // Plays a recorded effect. Returns false when it isn't available, so the caller falls back to synth.
 function sample(name, vol, delay) {
+  if (!store.settings.sound || FAST || document.hidden) return true;
+  const native = nativeAudio();
+  if (native?.playEffect && !delay) {
+    const generation = mix;
+    native.playEffect({name,volume:.8 * (vol ?? 1)}).catch(() => {
+      if (generation === mix && !webSample(name, vol, delay)) tone(460,.12,'triangle',.12,220);
+    });
+    return true;
+  }
+  return webSample(name,vol,delay);
+}
+
+function webSample(name, vol, delay) {
   if (!store.settings.sound || FAST || document.hidden) return true;
   try {
     ctx();

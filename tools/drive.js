@@ -152,7 +152,7 @@ const HI = n => n % 2 === 1;
   await ev(() => document.querySelector('#lClose').click());
   // effects and chat
   await ev(() => { window.__ms.pickFx(0, 12); window.__ms.pickFx(1, 4); window.__ms.chatOnline(); window.__ms.chatIncoming('Tali', 'hello'); });
-  log('chat ' + await ev(() => document.querySelector('#chatPeek').textContent + '|' + document.querySelector('#chatBadge').textContent));
+  log('chat ' + await ev(() => document.querySelector('#reactionStatus').textContent + '|' + (document.querySelector('#chatBadge, #chatlog') ? 'badge' : 'temporary')));
   await wait(100);
   // tour
   await ev(() => document.querySelector('#bNew').click());

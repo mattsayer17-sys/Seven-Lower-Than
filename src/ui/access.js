@@ -13,9 +13,6 @@ let sr = null;
 export function initAccess() {
   ['#cards', '#ring', '#wm', '#flash', '#fx', '#dir', '#drawCount', '#lock'].forEach(s => $(s).setAttribute('aria-hidden', 'true'));
   [['#status', 'status'], ['#msg', 'status'], ['#toast', 'status']].forEach(([s, r]) => { const e = $(s); e.setAttribute('role', r); e.setAttribute('aria-live', 'polite'); e.setAttribute('aria-atomic', 'true'); });
-  const log = $('#chatlog');
-  log.setAttribute('role', 'log');
-  log.setAttribute('aria-live', 'polite');
   sr = document.createElement('section');
   sr.id = 'sr';
   sr.className = 'sr';

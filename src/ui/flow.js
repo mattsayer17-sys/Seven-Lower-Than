@@ -17,6 +17,7 @@ import { hideWelcome } from './welcome.js';
 import { hideTableRules, ruleHint, showTableRules } from './tablerules.js';
 import { hideModal, showOver } from './sheets.js';
 import { finalFlip, isFinalFlip } from './reveal.js';
+import { rememberPlay } from './last-card.js';
 
 // ---------- new game: blank felt, then the deck, then the deal ----------
 function newGame(o) {
@@ -259,6 +260,7 @@ function afterAction(r) {
   }
   const ev = r.event,
     mine = ev.pi === 0;
+  rememberPlay(g, ev);
   // the last card of the last two players: this play runs in slow motion, then a breath before anything else
   const slow = store.ui.beat === ev.pi && fxOn();
   // slow motion is theatre only: it must not hold the online game, so updates and other players' moves keep coming in (Matt, 12 Dec)

@@ -354,8 +354,11 @@ function makeRemote(client, code) {
       // start from now: reactions sent before I sat down (or before a reload) are not replayed
       if (r.chatAfter == null) { r.chatAfter = await t.chatHead(code); return; }
       const rows = await t.chat(code, r.chatAfter);
+      if (store.remote !== r || r.stopped || !chatOn()) return;
       for (const m of rows) {
+        if (m.id <= r.chatAfter) continue;
         r.chatAfter = Math.max(r.chatAfter, m.id);
+        if (Date.now() - Date.parse(m.created_at) > 6000) continue;
         if (m.user_id === t.uid || !Reactions.allowed(m.body)) continue;
         const game = g(), i = game && game.seats ? game.seats.indexOf(m.user_id) : -1;
         if (i > 0) chatFrom(i, game.players[i].name, m.body);
@@ -397,7 +400,7 @@ function makeRemote(client, code) {
     // with the live channel up, polling is only the safety net
     r.timer = setTimeout(loop, FAST ? POLL : soon ? 60 : r.botTurn() ? 350 : r.live ? 4000 : waiting() ? 450 : 1500);
   };
-  r.over = () => { r.stopped = true; clearTimeout(r.timer); if (r.unwatch) r.unwatch(); };
+  r.over = () => { r.stopped = true; clearTimeout(r.timer); clearInterval(r.chatTimer); if (r.unwatch) r.unwatch(); };
   // one loop only: if a poll is on its way, the next one just comes sooner
   r.pollNow = () => { if (r.stopped) return; if (r.polling) { r.soon = true; return; } clearTimeout(r.timer); r.timer = setTimeout(loop, FAST ? 5 : 16); };
   r.timer = setTimeout(loop, POLL);

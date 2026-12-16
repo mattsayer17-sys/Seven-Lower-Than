@@ -11,18 +11,17 @@ export function joinCodeFrom(url) {
 }
 
 // Start-up: status bar over the felt, hide the splash once the table is drawn, and route invite links into the lobby.
-export function initNative({ onJoin, onAuth, onPlay }) {
+export function initNative({ onJoin, onAuth, onPlay, onResume }) {
   if (!isNative()) return;
   document.documentElement.classList.add('native');
-  // game sound on through the silent switch (ShipNative, iOS); a no-op where the plugin isn't there
-  const SN = plug('ShipNative');
-  if (SN) SN.setAudioSession().catch(() => {});
+  // Audio is activated on the first gesture and again when returning to the game.
   const SB = plug('StatusBar');
   try { if (SB) { SB.setStyle({ style: 'DARK' }); SB.setOverlaysWebView({ overlay: true }); } } catch (e) { /* older shells */ }
   const SS = plug('SplashScreen');
   if (SS) { try { SS.hide({ fadeOutDuration: 0 }); } catch (e) { /* already hidden */ } }
   const App = plug('App');
   if (App) {
+    if (onResume) App.addListener('resume', onResume);
     const route = url => {
       if (!url) return;
       if (url.startsWith('com.playshiphead.app://callback')) {

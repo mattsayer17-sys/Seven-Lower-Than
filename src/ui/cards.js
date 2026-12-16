@@ -137,6 +137,24 @@ function rekeyCard(from, to) {
 
 // A whole new picture of the table arrived. Keep every element that still has a card, hand spare ones to new cards.
 function adoptElements(g) {
+  // During setup the server replaces every private slot with a new placeholder.
+  // Keep the backs anchored to their own row, including on the lock-in update.
+  const before = store.game;
+  if (before?.phase === 'swap' && (g.phase === 'swap' || (g.phase === 'play' && !g.lastEvent)) &&
+      before.seats?.every((id,i) => id === g.seats?.[i])) {
+    const anchor = (old, fresh) => {
+      if (old.length !== fresh.length) return;
+      fresh.forEach((c,i) => {
+        if (c.hidden && c.id < 0 && old[i].hidden && old[i].id < 0) c.id = old[i].id;
+      });
+    };
+    anchor(before.draw, g.draw);
+    g.players.forEach((p,i) => {
+      if (!i) return;
+      anchor(before.players[i].hand,p.hand);
+      anchor(before.players[i].down,p.down);
+    });
+  }
   const cards = allCards(g), want = new Set(cards.map(c => c.id));
   const spare = Object.keys(store.els).filter(id => !want.has(+id)).map(id => ({ id: +id, el: store.els[id] }));
   spare.forEach(s => delete store.els[s.id]);

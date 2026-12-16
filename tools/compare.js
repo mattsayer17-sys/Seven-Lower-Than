@@ -110,6 +110,8 @@ for (const seed of seeds) {
     // 42 ends L/L/W, 7 ends L/L and 2026 ends L/W. Capped games don't count.
     const rate = {42: 33, 7: 0, 2026: 50}[seed];
     const streak = String(seed) === '7' ? 0 : 1;
+    const chat = expected.indexOf('chat Tali hello|1');
+    if (chat >= 0) expected[chat] = 'chat Tali hello|temporary';
     const profile = expected.findIndex(line => line.startsWith('profile '));
     if (profile >= 0) expected[profile] = expected[profile].replace(
       'Save your progress Free. Keeps your record, streaks and friends if you change phone Save Saved on another phone? Sign in',

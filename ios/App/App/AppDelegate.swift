@@ -62,11 +62,74 @@ public class ShipNativePlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "ShipNativePlugin"
     public let jsName = "ShipNative"
     public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "shareReplay", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "playEffect", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "stopEffects", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setAudioSession", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "heartbeat", returnType: CAPPluginReturnPromise)
     ]
 
     private var engine: CHHapticEngine?
+    private var players: [AVAudioPlayer] = []
+    private let effects: Set<String> = ["play","deal","burn","stung","pick","boom","heart","win","lose","rise"]
+
+    @objc func playEffect(_ call: CAPPluginCall) {
+        guard let name = call.getString("name"), effects.contains(name),
+              let url = Bundle.main.url(forResource: name, withExtension: "mp3", subdirectory: "public/sfx")
+        else { call.reject("Missing sound"); return }
+        let volume = Float(min(1, max(0, call.getDouble("volume") ?? 0.8)))
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self, UIApplication.shared.applicationState == .active else { call.resolve(); return }
+            do {
+                self.players.removeAll { !$0.isPlaying }
+                if self.players.count >= 8 { self.players.removeFirst().stop() }
+                let player = try AVAudioPlayer(contentsOf: url)
+                player.volume = volume
+                guard player.play() else { call.reject("Could not start sound"); return }
+                self.players.append(player)
+                call.resolve()
+            } catch { call.reject(error.localizedDescription) }
+        }
+    }
+
+    @objc func stopEffects(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { [weak self] in
+            self?.players.forEach { $0.stop() }
+            self?.players.removeAll()
+            call.resolve()
+        }
+    }
+
+    @objc func shareReplay(_ call: CAPPluginCall) {
+        guard let raw = call.getString("data"), raw.utf8.count <= 16000000,
+              let data = Data(base64Encoded: raw), data.count > 12,
+              data[4..<8] == Data("ftyp".utf8)
+        else { call.reject("Invalid replay"); return }
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("Shiphead-\(UUID().uuidString)")
+            .appendingPathExtension("mp4")
+        do { try data.write(to: url, options: .atomic) }
+        catch { call.reject("Cannot prepare replay"); return }
+        DispatchQueue.main.async { [weak self] in
+            guard let host = self?.bridge?.viewController, host.presentedViewController == nil else {
+                try? FileManager.default.removeItem(at: url)
+                call.reject("Share sheet unavailable")
+                return
+            }
+            let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+            if let popover = sheet.popoverPresentationController {
+                popover.sourceView = host.view
+                popover.sourceRect = CGRect(x: host.view.bounds.midX, y: host.view.bounds.midY, width: 1, height: 1)
+                popover.permittedArrowDirections = []
+            }
+            sheet.completionWithItemsHandler = { _, completed, _, error in
+                try? FileManager.default.removeItem(at: url)
+                if let error = error { call.reject(error.localizedDescription) }
+                else { call.resolve(["shared": completed]) }
+            }
+            host.present(sheet, animated: true)
+        }
+    }
 
     // Playback category: the card sounds play even with the ring/silent switch on, and music elsewhere keeps playing.
     @objc func setAudioSession(_ call: CAPPluginCall) {

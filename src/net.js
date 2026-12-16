@@ -182,7 +182,7 @@
       },
       // Reactions at my table newer than `after`. The read policy only returns them to seated players and hides anyone I blocked.
       async chat(code, after) {
-        return rest('shed_chat?code=eq.' + encodeURIComponent(code) + '&id=gt.' + (after | 0) + '&select=id,user_id,body&order=id.asc&limit=20');
+        return rest('shed_chat?code=eq.' + encodeURIComponent(code) + '&id=gt.' + (after | 0) + '&select=id,user_id,body,created_at&order=id.asc&limit=20');
       },
       async chatHead(code) {
         const rows = await rest('shed_chat?code=eq.' + encodeURIComponent(code) + '&select=id&order=id.desc&limit=1');

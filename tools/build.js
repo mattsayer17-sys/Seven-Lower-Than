@@ -29,6 +29,6 @@ console.log('dist/index.html', (html.length / 1024).toFixed(1) + ' KB');
 const nativeDir = path.join(root, 'dist-ios');
 fs.rmSync(nativeDir, { recursive: true, force: true });
 fs.mkdirSync(nativeDir);
-for (const file of ['index.html', 'sfx', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest', 'og.png']) {
+for (const file of ['index.html', 'sfx', 'deck.webp', 'felt.webp', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest', 'og.png']) {
   fs.cpSync(path.join(root, 'dist', file), path.join(nativeDir, file), { recursive: true });
 }

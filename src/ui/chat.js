@@ -5,9 +5,7 @@ import { prof, unlock } from './profile.js';
 
 // ---------- chat and quick reactions: float over the felt, never take space from the cards ----------
 // Against the computer the CPUs banter back now and then, so the reactions are part of every game.
-let chatMsgs = [],
-  chatOpen = false,
-  chatUnread = 0,
+let chatOpen = false,
   peekT = null;
 
 const chatOn = () => !!(store.game && store.game.meta && !store.game.meta.tour && store.settings.chat !== false);
@@ -32,6 +30,8 @@ function bubble(i, text) {
     tr = t.getBoundingClientRect();
   const b = document.createElement('div');
   b.className = 'bubble' + (i === 0 ? ' me' : '');
+  t.querySelector('.bubble[data-seat="' + i + '"]')?.remove();
+  b.dataset.seat = i;
   b.textContent = text;
   b.style.left = Math.min(tr.width - 70, Math.max(70, r.left - tr.left + r.width / 2)) + 'px';
   b.style.top = (r.top - tr.top) + 'px';
@@ -43,12 +43,10 @@ let lastBanter = 0;
 function cpuSay(i, lines, chance) {
   if (online() || !chatOn() || i <= 0 || rnd() > chance || Date.now() - lastBanter < 3500) return;
   lastBanter = Date.now();
-  const line = pick(lines);
+  const line = pick(lines), game = store.game;
   setTimeout(() => {
-    if (!store.game || !store.game.players[i]) return;
+    if (store.game !== game || !chatOn() || !game.players[i]) return;
     bubble(i, line);
-    chatMsgs.push({ n: store.game.players[i].name, t: line });
-    chatDraw();
   }, 500 + rnd() * 600);
 }
 const cpus = () => store.game.players.filter(p => p.id > 0 && !p.out).map(p => p.id);
@@ -99,10 +97,6 @@ function cpuReply(t) {
   cpuSay(pick(others), lines, .6);
 }
 
-function chatDraw() {
-  $('#chatlog').innerHTML = chatMsgs.slice(-2).map(m => '<div><b>' + esc(m.n) + '</b> ' + esc(m.t) + '</div>').join('');
-}
-
 function chatSync() {
   const on = chatOn();
   // reactions only, online too: a fixed list means nothing rude can be typed at the table
@@ -116,51 +110,28 @@ function chatSync() {
 
 function chatReset() {
   if ($('#chips')) $('#chips').remove();
-  chatMsgs = [];
+  clearTimeout(announceTimer);
+  $('#reactionStatus').textContent = '';
+  document.querySelectorAll('#fx .bubble').forEach(b => b.remove());
   chatOpen = false;
-  chatUnread = 0;
   clearTimeout(peekT);
-  $('#chatBadge').classList.add('hidden');
-  $('#chatBtn').classList.remove('unread');
   $('#chatPeek').classList.add('hidden');
-  chatDraw();
   chatSync();
 }
 
+let announceTimer;
 function chatIncoming(name, text) {
   if (!chatOn()) return;
-  chatMsgs.push({
-    n: name,
-    t: String(text).slice(0, 40)
-  });
-  if (chatMsgs.length > 40) chatMsgs.shift();
-  chatDraw();
   SFX.chat();
-  if (chatOpen) return;
-  chatUnread++;
-  const bd = $('#chatBadge');
-  bd.textContent = chatUnread > 9 ? '9+' : chatUnread;
-  bd.classList.remove('hidden');
-  const b = $('#chatBtn');
-  b.classList.remove('unread');
-  void b.offsetWidth;
-  b.classList.add('unread');
-  const pk = $('#chatPeek');
-  pk.innerHTML = '<b>' + esc(name) + '</b> ' + esc(String(text).slice(0, 40));
-  pk.classList.remove('hidden');
-  clearTimeout(peekT);
-  peekT = setTimeout(() => pk.classList.add('hidden'), 4000);
+  const status = $('#reactionStatus');
+  status.textContent = name + ' ' + text;
+  clearTimeout(announceTimer);
+  announceTimer = setTimeout(() => { status.textContent = ''; }, 2800);
 }
 
 function chatSend(t) {
   t = String(t || '').trim().slice(0, 40);
   if (!t || !chatOn()) return;
-  chatMsgs.push({
-    n: prof().name,
-    t
-  });
-  if (chatMsgs.length > 40) chatMsgs.shift();
-  chatDraw();
   bubble(0, t);
   unlock('banter');
   // a quick reaction closes the panel so it never sits over your cards
@@ -169,7 +140,7 @@ function chatSend(t) {
   else if (store.remote && store.remote.react) store.remote.react(t);
 }
 
-// A reaction from another player at an online table: a bubble over their seat and a line in the log.
+// A reaction from another player at an online table: a bubble over their seat.
 function chatFrom(i, name, text) {
   if (!chatOn()) return;
   bubble(i, text);
@@ -179,11 +150,7 @@ function chatFrom(i, name, text) {
 function chatOpenIt() {
   if ($('#chips')) $('#chips').remove();
   chatOpen = true;
-  chatUnread = 0;
-  $('#chatBadge').classList.add('hidden');
-  $('#chatBtn').classList.remove('unread');
   $('#chatPeek').classList.add('hidden');
-  chatDraw();
   chatSync();
 }
 

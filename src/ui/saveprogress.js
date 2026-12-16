@@ -16,6 +16,17 @@ const set = (key, value) => {
 const SAVED = 'ms.saved', OWNER = 'ms.backupOwner', REV = 'ms.backupRevision';
 const DIRTY = 'ms.backupPending', OFFER = 'ms.saveNudgeOff', AUTH = 'ms.signinRequest';
 export const isSaved = () => get(SAVED) === '1';
+// Count cold launches only. A link, sign-in callback or first-run tutorial takes priority.
+export function secondOpen() {
+  if (!isNative() || !CFG.saveProgress || isSaved()) return false;
+  const key = 'ms.backupLaunch', previous = get(key);
+  if (previous === 'offered') return false;
+  return set(key, previous ? 'offered' : 'first') && previous === 'first';
+}
+
+export function offerBackup(back) {
+  if (!isSaved()) showSaveFlow('save', back);
+}
 const snapshot = () => SaveFields.portable(Object.fromEntries(SaveFields.keys.map(k => [k, get(k)])));
 function valid(data) {
   try {

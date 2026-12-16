@@ -121,11 +121,12 @@ async function shadowGame(n, opts, stats) {
       else if (out.mode === 'mine') stats.mine++;
     }
   };
+  const vary = Shed.mulberry32(52);
   for (let step = 0; step < 4000; step++) {
     if (db.t.shed_tables.find(t => t.code === code).status === 'over') break;
     let moved = false;
     for (let i = 0; i < n; i++) {
-      const g = G[i], a = decide(g);
+      const g = G[i], a = decide(g, step >= 150 ? vary : null);
       if (!a) continue;
       if (a.type === 'ready') { await cs[i].act(a); }
       else if (a.type === 'blind') {

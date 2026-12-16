@@ -56,10 +56,16 @@ function humanTap(id) {
   }
   if (g.phase === 'swap') {
     if (!store.tour) hideTableRules();
-    if (me.hand.includes(c)) store.ui.swapSel = store.ui.swapSel === id ? null : id;else if (me.up.includes(c) && store.ui.swapSel != null) {
-      if (Shed.swap(g, 0, store.ui.swapSel, id)) {
+    if (me.ready || store.ui.locked || (!me.hand.includes(c) && !me.up.includes(c))) return;
+    const first = store.ui.swapSel;
+    const other = me.hand.includes(c) ? me.up : me.hand;
+    if (!other.some(card => card.id === first)) {
+      store.ui.swapSel = first === id ? null : id;
+    } else {
+      const [hand, up] = me.hand.includes(c) ? [id, first] : [first, id];
+      if (Shed.swap(g, 0, hand, up)) {
         buzz('play');
-        if (store.remote) store.remote.send({ type: 'swap', hand: store.ui.swapSel, up: id });
+        if (store.remote) store.remote.send({ type: 'swap', hand, up });
       }
       store.ui.swapSel = null;
       Shed.sortHand(g.rules, me.hand);

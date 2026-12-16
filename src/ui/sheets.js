@@ -1,4 +1,6 @@
 import { outcome, lossDetail } from './outcome.js';
+import { lastCard } from './last-card.js';
+import { wireReplay } from './replay.js';
 import Shed from '../engine.js';
 import Meta from '../rules-meta.js';
 import { $, esc } from './dom.js';
@@ -137,6 +139,7 @@ function showOver() {
       (g.online ? '' : '<button class="btn" id="endHome">Home</button>') +
       '<button class="btn" id="setup">' + (g.online ? 'Back to online' : 'Setup') + '</button></div>';
     showModal(body + extra + actions);
+    wireReplay($('.resultActions'), lastCard(g));
     // an ad break, when one is due, comes here: after the tap on Play again and before the deal, so it never meets a card tap
     $('#again').onclick = g.online ? showOnline : async ev => {
       const b = ev.currentTarget;

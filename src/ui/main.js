@@ -7,6 +7,7 @@ import { showOnline } from './online.js';
 import { render } from './render.js';
 import { advance, newGame } from './flow.js';
 import { initInput } from './input.js';
+import { wakeSound } from './audio.js';
 import { loadProfiles, prof, toastTest, updateStats } from './profile.js';
 import { applyMotion, fxTest, pickFx } from './fx.js';
 import { startDemo } from './tour.js';
@@ -20,7 +21,7 @@ import { tableForTest } from './vote.js';
 import Online from '../online.js';
 import { initNative, onPushOpen } from './native.js';
 import { initAds } from './ads.js';
-import { finishSocialReturn, resumeBackup } from './saveprogress.js';
+import { finishSocialReturn, resumeBackup, secondOpen, offerBackup } from './saveprogress.js';
 import { dayKey as currentDeal } from './daily.js';
 import { maybeDailyPrompt, retryDaily, headerDot as refreshDot } from './dailyshow.js';
 import { trackOpen } from './feedback.js';
@@ -67,6 +68,7 @@ window.__ms = {
 updateStats();
 applyFelt();
 const params = new URLSearchParams(location.search);
+const offerOnOpen = !FAST && !location.search && secondOpen();
 newGame({ lobby: !FAST && !params.has('show') });
 initShowcase();
 // Every visit starts on the setup sheet with the last choices ticked. First-timers get the welcome instead.
@@ -81,7 +83,15 @@ initShowcase();
   if (join) {
     if (p) p.flags.welcomed = true;
     showOnline({ join });
-  } else if (p && (p.flags.welcomed || p.flags.offer || p.g > 0) && (!FAST || window.__MS_START)) { if (window.__MS_START) showSetup('game'); else showHome(); }
+  } else if (p && (p.flags.welcomed || p.flags.offer || p.g > 0) && (!FAST || window.__MS_START)) {
+    if (window.__MS_START) showSetup('game');
+    else {
+      showHome();
+      if (offerOnOpen) setTimeout(() => {
+        if (!store.remote && store.game?.meta?.lobby && document.querySelector('#modal:not(.hidden) #hLearn')) offerBackup(showHome);
+      }, 4100);
+    }
+  }
   else if (!FAST && !params.has('show')) maybeWelcome();
 }
 // the iPhone app: invite links and notification taps open the table
@@ -93,7 +103,7 @@ function openPlayLink(mode) {
 }
 if (!params.has('join') && ['learn','home'].includes(params.get('play'))) openPlayLink(params.get('play'));
 const authReturn = url => finishSocialReturn(url, showHome);
-initNative({ onPlay: openPlayLink, onJoin: join => {
+initNative({ onPlay: openPlayLink, onResume: () => wakeSound(true), onJoin: join => {
   document.getElementById('boot')?.remove();
   showOnline({ join });
 }, onAuth: url => {
