@@ -1,4 +1,4 @@
-// This table's rules, without stopping play (Matt, 6 Dec; 12 Dec: shown at the start of every game).
+// This table's rules, without stopping play (Matt, 6 Dec; once per profile).
 // 1. At the deal, a small card on the felt lists every action card with its symbol, the same symbols the cards wear
 //    and the This table sheet uses. House changes are added under it. Closing it (or your first move) shrinks it into
 //    the ⓘ at the top right, so players know where it lives.
@@ -8,7 +8,8 @@
 import Shed from '../engine.js';
 import Meta from '../rules-meta.js';
 import { $, esc } from './dom.js';
-import { FAST, store } from './state.js';
+import { prof } from './profile.js';
+import { FAST, save, store } from './state.js';
 import { RSYM } from './cards.js';
 
 let keys = null;
@@ -22,6 +23,8 @@ export function showTableRules(force) {
   if ($('#trules')) return;
   if (!force && (store.tour || store.demo)) return;
   if (!force && !(g.phase === 'swap' || g.turns === 0)) return; // a fresh deal only, not a reconnect mid-game
+  const profile = prof();
+  if (!force && (profile?.flags.tableRulesSeen || profile?.g > 0 || g.phase !== 'swap')) return;
   const std = Meta.isStandard(g.rules);
   const quick = std && !force;
   const brief = {2:'Reset, pile stays', 7:'Same or lower', 8:'Skip next', 10:'Burn, go again'};
@@ -45,6 +48,10 @@ export function showTableRules(force) {
     (extra.length ? '<small class="trx">' + esc(extra.join('. ')) + '.</small>' : '') +
     '<div class="cbtns"><button class="btn sm primary" id="trOk">Got it</button><span class="trnote">Find these any time under ⓘ</span></div>';
   $('#table').appendChild(c);
+  if (!force && profile) {
+    profile.flags.tableRulesSeen = true;
+    save();
+  }
   void c.offsetWidth;
   c.classList.add('on');
   $('#trX').onclick = () => hideTableRules();

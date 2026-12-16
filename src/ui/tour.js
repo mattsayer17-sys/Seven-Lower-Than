@@ -7,7 +7,7 @@ import { afterAction, cpuStep, newGame } from './flow.js';
 import { prof, unlock } from './profile.js';
 import { hideModal } from './sheets.js';
 
-import { humanPlay, humanTap, revealBlind } from './input.js';
+import { humanPlay, revealBlind } from './input.js';
 import { buzz } from './audio.js';
 import { showHome } from './home.js';
 
@@ -32,20 +32,37 @@ const until = async (fn, max) => {
 function capShow(title, text) {
   $('#capT').innerHTML = '<b>' + title + '</b>' + text;
   $('#cap').classList.remove('hidden');
-  $('#capNext').classList.add('hidden');
+  const b = $('#capNext');
+  b.textContent = 'Next';
+  b.disabled = true;
+  b.classList.remove('hidden');
 }
 
-// Reading time and motion time are separate. Background tabs do not consume reading time.
-async function hold(ms) {
-  do {
-    await sleep(50);
-    if (!store.demo.paused && !document.hidden) ms -= FAST ? 500 : 50;
-  } while (ms > 0 || store.demo.paused);
+// Disable immediately on tap. A second tap during movement cannot advance the next caption.
+async function proceed(done = () => false) {
+  const b = $('#capNext');
+  const demo = store.demo;
+  await sleep(350);
+  if (done()) return;
+  let pressed = false;
+  demo.release = () => {
+    pressed = true;
+    b.disabled = true;
+    demo.release = null;
+  };
+  b.disabled = false;
+  try {
+    while (!pressed && !done()) await sleep(40);
+    chk();
+  } finally {
+    b.disabled = true;
+    demo.release = null;
+  }
 }
 
-async function explain(title, text, ms = 5000) {
+async function explain(title, text) {
   capShow(title, text);
-  await hold(ms);
+  await proceed();
 }
 
 async function setupHand(g) {
@@ -54,10 +71,10 @@ async function setupHand(g) {
   tour.swaps = 'open';
   tour.focus = me.hand.map(c => c.id);
   render();
-  await explain('Your nine cards', 'Empty your hand first, then play the three face-up cards. Finish with the three hidden underneath.', 7500);
+  await explain('Your nine cards', 'Empty your hand first, then play the three face-up cards. Finish with the three hidden underneath.');
   tour.focus = null;
   render();
-  await explain('Take turns', 'Play the same rank or higher. Can’t play? Take the pile. Draw back to three while the deck lasts.', 8000);
+  await explain('Take turns', 'Play the same rank or higher. Can’t play? Take the pile. Draw back to three while the deck lasts.');
   for (const [code, target, title, text] of [
     ['10D', '3S', 'Save your best cards', 'Before play, swap any of your three face-up cards with your hand. Save the 10 for later.'],
     ['AS', '4H', 'Keep the King', 'Ace is high and 3 is low. Keep the King and swap the Ace for the 4.']
@@ -67,26 +84,26 @@ async function setupHand(g) {
     tour.glow = id;
     tour.exchange = {id, dest};
     render();
-    capShow(title, text + ' Tap the highlighted hand card, then its partner, or watch.');
-    for (let left = 6000; left > 0 && !tour.exchange.confirmed; left -= FAST ? 500 : 50) await hold(50);
+    capShow(title, text + ' Tap the highlighted hand card, then its partner, or tap Next to watch.');
+    await proceed(() => tour.exchange.confirmed);
     store.ui.swapSel = null;
     tour.exchange = null;
     if (Shed.swap(g, 0, id, dest)) buzz('play');
     tour.glow = id;
     render();
-    await hold(1900);
+    await sleep(750);
   }
   tour.glow = null;
   tour.lock = true;
   render();
-  capShow('Lock in', 'Your 10, Ace and King are ready. Tap Lock in or watch it happen automatically.');
-  for (let left = 6000; left > 0 && tour.lock; left -= FAST ? 500 : 50) await hold(50);
+  capShow('Lock in', 'Your 10, Ace and King are ready. Tap Lock in to start.');
+  await proceed(() => !tour.lock);
   tour.lock = false;
   tour.swaps = 'locked';
   buzz('lock');
   capShow('Locked in', 'No more swaps this game. Play your hand, then the face-up cards, then flip blind.');
   render();
-  await hold(5200);
+  await proceed();
   Shed.startPlay(g);
 }
 
@@ -97,32 +114,25 @@ async function guide(title, text, id, demonstrate = false) {
   tour.waiting = false;
   capShow(title, text);
   render();
-  let elapsed = 0, selected = 0;
-  while (!tour.waiting) {
-    await hold(50);
-    if (tour.waiting || store.ui.busy) continue;
-    elapsed += FAST ? 500 : 50;
-    if (!store.ui.sel.length) {
-      if (demonstrate && elapsed >= 5000) humanTap(id);
-      continue;
-    }
-    if (!selected && tour.free) capShow(title, 'Tap Play or tap your card again to send it.');
-    selected += FAST ? 500 : 50;
-    if (!tour.free && selected >= 1500) humanPlay();
+  if (demonstrate) await sleep(550);
+  else await proceed(() => tour.waiting || store.ui.busy);
+  if (!tour.waiting && !store.ui.busy) {
+    humanPlay([id ?? store.ui.sel[0] ?? store.game.players[0].hand[0].id]);
   }
+  await until(() => tour.waiting);
   tour.want = tour.glow = null;
   tour.free = false;
   render();
-  await hold(1600);
+  if (demonstrate) await proceed();
 }
 
-async function cpuMove(readTime = 4800) {
+async function cpuMove(more = false) {
   await until(() => store.tour.waiting && store.game.turn !== 0);
-  await hold(readTime);
+  await sleep(450);
   store.tour.waiting = false;
   cpuStep();
   await until(() => store.tour.waiting);
-  await hold(2000);
+  if (!more) await proceed();
 }
 
 // Jump to a separate, legal endgame example. Keep all 52 cards and use the
@@ -154,12 +164,13 @@ async function finishExample(g) {
   store.tour.ending = true;
   store.tour.swaps = null;
   render();
-  await hold(7000);
+  await proceed();
   async function playCards(pi, cards) {
     const result = Shed.play(g, pi, cards.map(c => c.id));
     if (!result.ok) throw new Error(result.err);
     afterAction(result);
-    await hold(2100);
+    await sleep(650);
+    await proceed();
   }
   async function flip() {
     const card = me.down[0];
@@ -167,31 +178,29 @@ async function finishExample(g) {
     revealBlind(card);
     await until(() => g.lastEvent !== before);
     if (g.lastEvent === before) throw new Error('Blind reveal did not finish');
-    await hold(2000);
+    await proceed();
   }
-  await explain('Three Queens', 'Play matching ranks together. Your last hand card can bring both face-up Queens with it.', 6500);
+  capShow('Three Queens', 'Play matching ranks together. Your last hand card can bring both face-up Queens with it.');
   const queens = Shed.playPool(g, me);
   store.ui.sel = queens.map(c => c.id);
   render();
-  await hold(2200);
+  await proceed();
   store.ui.sel = [];
   capShow('Four of a kind', 'Four Queens clear the pile. Four of any rank in a row do this. You go again.');
   await playCards(0, queens);
-  await hold(4700);
-  await explain('Three face down', 'After your last face-up card, try a blind match. Here the pile burned, so any card can start.', 7500);
+  capShow('Three face down', 'After your last face-up card, try a blind match. Here the pile burned, so any card can start.');
   await flip();
-  await explain('Try for another 6', 'Flip again for a match. Another 6 joins the play. A miss goes into your hand.', 6500);
+  capShow('Try for another 6', 'Flip again for a match. Another 6 joins the play. A miss goes into your hand.');
   await flip();
-  await explain('The 5 stays with you', 'You missed, so keep just the 5. Your opponent plays a 7.', 5000);
+  capShow('The 5 stays with you', 'You missed, so keep just the 5. Your opponent plays a 7.');
   await playCards(1, [cpu.hand[0]]);
-  await explain('Back to your hand', 'The 7 allows a 5. Play it before you turn over your last hidden card.', 5200);
+  capShow('Back to your hand', 'The 7 allows a 5. Play it before you turn over your last hidden card.');
   await playCards(0, me.hand);
   capShow('One card left', 'They play a 9. Your last blind card must match or beat it, or you take the pile.');
   await playCards(1, [cpu.hand[0]]);
-  await hold(4400);
   capShow('The final flip', 'Can you beat the 9?');
   await flip();
-  await explain('Ace beats 9', 'Your Ace plays. No cards left in your hand, face up or face down.', 4600);
+  await explain('Ace beats 9', 'Your Ace plays. No cards left in your hand, face up or face down.');
 }
 
 // The opening deal. Hands, face-up and face-down rows, the pile, and the draw order are all fixed.
@@ -243,11 +252,6 @@ async function startLearn() {
 
   const theme = document.querySelector('meta[name="theme-color"]');
   const previousTheme = theme.content;
-  const pause = $('#capPause');
-  pause.onclick = () => {
-    store.demo.paused = !store.demo.paused;
-    pause.textContent = store.demo.paused ? 'Resume' : 'Pause';
-  };
   const snap = JSON.stringify(store.settings);
   let finished = false;
   try {
@@ -258,6 +262,7 @@ async function startLearn() {
     newGame({ tour: true });
     capShow('First out wins', 'Get rid of all your cards. You each get three face down, three face up and a private hand of three.');
     await until(() => store.tour && store.tour.ready, 15000);
+    await proceed();
     store.tour.manual = true;
     const mine = () => store.game.players[0].hand;
 
@@ -270,11 +275,11 @@ async function startLearn() {
     const play = (code, title, text, demo) => guide(title, text, idIn(mine(), code), demo);
     await play('3S', '1 of 5 · You start', 'Lowest card starts, ignoring action cards (2, 7, 8 and 10). Tap your 3.');
     capShow('Match or beat it', 'You draw back to three while the deck lasts. They must match your 3 or play higher.');
-    await cpuMove(5800);
+    await cpuMove();
     await play('4H', '2 of 5 · Seven goes low', 'Match the 7 or play lower. A 2 resets, but a 10 can’t burn a 7. Try your 4.');
     capShow('Eight skips you', 'Their 8 skips your turn. With two players, they go twice in a row.');
+    await cpuMove(true);
     await cpuMove();
-    await cpuMove(1100);
     await play('2H', '3 of 5 · Reset', 'The 2 resets play. The pile stays, but any card can follow.', true);
     capShow('Fresh start', 'They can play anything on your 2.');
     await cpuMove();
@@ -289,16 +294,12 @@ async function startLearn() {
     await finishExample(g0);
     capShow('You’re out!', 'You played every card. The last player holding cards is the Shiphead.');
     $('#capNext').textContent = 'Finish';
-    $('#capNext').classList.remove('hidden');
-    await new Promise(resolve => { store.demo.release = resolve; });
-    chk();
+    await proceed();
     finished = true;
   } catch (e) {
     if (e !== ABORT) console.error(e);
   } finally {
     const felt = !!store.tour;
-    pause.onclick = null;
-    pause.textContent = 'Pause';
     store.ui.reveal = store.ui.swapSel = null;
     $('#capNext').textContent = 'Continue';
     store.demo = null;

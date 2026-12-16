@@ -105,8 +105,11 @@ function computeLayout() {
       L
     };
   }
-  g.draw.forEach((c, i) => {
-    const f = i / Math.max(1, g.draw.length);
+  // Unknown refills stay on the stock until their faces arrive. The element
+  // then travels to its sorted position with a real face, even during a burn.
+  const stock = g.online ? g.draw.concat(me.hand.filter(c => c.hidden)) : g.draw;
+  stock.forEach((c, i) => {
+    const f = i / Math.max(1, stock.length);
     pos[c.id] = {
       zone: 'stock',
       cx: drawX - f * 3,
@@ -121,7 +124,7 @@ function computeLayout() {
   const holdSet = new Set((store.ui.hold || []).map(c => c.id));
   // a card you play while a burn or pick-up is still playing out sits on top of it straight away (taps are never held back)
   const pileList = store.ui.hold ? store.ui.hold.concat(g.pile.filter(c => !holdSet.has(c.id))) : g.pile;
-  // invisible cards sitting on top of the pile keep a slow see-through flicker until something covers them
+  // Keep the class stable across renders so the cycle never restarts mid-turn.
   let ghostFrom = pileList.length;
   if (!store.ui.hold) while (ghostFrom > 0 && Shed.effect(g.rules, pileList[ghostFrom - 1]) === 'transparent') ghostFrom--;
   // a live stinger smoulders round its edge until it's picked up or covered by another stinger
@@ -254,13 +257,13 @@ function computeLayout() {
         rot: isMe && store.ui.handRaise ? 0 : mm * (n > 6 ? 1.1 : 2.2) * (isMe ? 1 : -1),
         s: scale,
         z: zBase + i + (sel || twin ? 500 : 0),
-        down: down
+        down: down || !!c.hidden
       };
       x += gaps[i] || 0;
     });
   };
   cpus.forEach((p, k) => { const S = L.seats[k]; fan(p.hand, S.cx, S.handCy, S.hs, true, false, S.w); });
-  fan(me.hand, W / 2, L.meHandCy, 1, false, true, W - 6);
+  fan(me.hand.filter(c => !c.hidden), W / 2, L.meHandCy, 1, false, true, W - 6);
   // the final face-down card, lifted to the middle of the felt for everyone to watch it turn
   if (store.ui.big) pos[store.ui.big.id] = { cx: W / 2, cy: (L.centerCy + L.meTableCy) / 2, rot: 0, s: 1.9, z: 3000, down: !store.ui.big.face };
   if (store.ui.drag && store.ui.drag.active && pos[store.ui.drag.id]) pos[store.ui.drag.id] = {
@@ -279,14 +282,14 @@ function computeLayout() {
 
 function humanLegal(c) {
   const g = store.game;
-  if (g.phase !== 'play' || g.turn !== 0 || store.ui.busy) return false;
+  if (Shed.canAdd(g, 0, c)) return true;
+  if (!Shed.canAct(g, 0) || store.ui.busy || g.pending) return false;
   if (Shed.zone(g, g.players[0]) === 'down') return g.players[0].down.includes(c);
   return (!g.openingRank || g.openingRank === c.rank) && Shed.playPool(g, g.players[0]).includes(c) && Shed.canPlayCard(g.rules, c, g.pile);
 }
 
 function render() {
   if (!store.game) return;
-  if (store.drainHook && store.ui.queued && store.ui.queued.length && !store.ui.busy) setTimeout(store.drainHook, 0);
   const {
     pos,
     L
@@ -296,7 +299,7 @@ function render() {
     me = g.players[0],
     z = Shed.zone(g, me);
   const canTapSwap = g.phase === 'swap' && !store.ui.busy && !store.ui.intro;
-  const myTurn = g.phase === 'play' && g.turn === 0 && !store.ui.busy && !store.ui.intro;
+  const myTurn = Shed.canAct(g, 0) && !g.pending && !store.ui.busy && !store.ui.intro;
   if (g.phase !== 'play' || store.tour || store.settings.oneTap) store.ui.playTip = false;
   $('#playTip').classList.toggle('hidden', !store.ui.playTip);
   table.classList.toggle('blank', store.ui.intro === 'blank');
@@ -347,6 +350,7 @@ function render() {
         dim = !humanLegal(c);
       }
     }
+    if (c && !store.tour && !store.ui.intro && Shed.canAdd(g, 0, c)) tap = true;
     if (tap) tapIds.add(+id);
     if (myTurn && c && me.up.includes(c) && !tap) dim = true;
     if (dim) dimIds.add(+id);
@@ -471,7 +475,7 @@ function render() {
   // no Done button (Matt, 12 Dec): the go runs until a try misses
   $('#bDone').classList.add('hidden');
   // the race is open (Matt, 12 Dec): my face-down cards get a quiet outline while another player's try is running
-  $('#table').classList.toggle('race-open', !!(g.follow && g.follow.pi !== 0 && z === 'down'));
+  $('#table').classList.toggle('race-open', !!(myTurn && g.follow && g.follow.pi !== 0 && z === 'down'));
   $('#bSkip').classList.toggle('hidden', !(g.phase === 'play' && me.out) || !!g.online);
   syncMirror(g, { tap: tapIds, dim: dimIds, picking: myTurn && z === 'down' });
   beatCheck();
@@ -496,6 +500,11 @@ function statusText() {
   if (g.phase === 'swap') return store.ui.busy ? '' : store.ui.swapSel != null ? 'Choose a face-up card to swap' : 'Choose a hand card or lock in';
   if (g.phase === 'over') return '';
   if (g.players[0].out) return 'You finished ' + ordinal(g.finished.indexOf(0) + 1) + '. Watching play';
+  if (g.turn !== 0 && Shed.canAct(g, 0)) return 'Your turn. Play now';
+  if (g.turn !== 0 && !store.tour) {
+    const match = Shed.playPool(g, g.players[0]).find(c => Shed.canAdd(g, 0, c));
+    if (match) return 'Tap another ' + match.rank + ' before ' + g.players[g.turn].name + ' plays';
+  }
   if (g.turn !== 0) {
     // online, say how long it has been, so a long wait reads as "they've put the phone down", not as a broken game
     const n = g.players[g.turn].name;

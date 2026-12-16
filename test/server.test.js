@@ -519,18 +519,20 @@ test('in a 3 player game, head to head compares places, Rock Bottom is last plac
 test('rate limits: a flood of requests from one user is turned away, others are not', async () => {
   const db = new FakeDb();
   db.limitsOn = true;
+  db.now = () => 120000; // All requests in this burst share one fixed window.
   let last;
   for (let i = 0; i < 125; i++) last = await handle(db, 'u1', { op: 'profile', name: 'Ann' });
   assert.equal(last.status, 429);
   assert.equal((await handle(db, 'u2', { op: 'profile', name: 'Ben' })).status, 200);
   // a new minute starts a new window
-  db.now = () => Date.now() + 61000;
+  db.now = () => 181000;
   assert.equal((await handle(db, 'u1', { op: 'profile' })).status, 200);
 });
 
 test('rate limits: one network is capped across users', async () => {
   const db = new FakeDb();
   db.limitsOn = true;
+  db.now = () => 120000; // All requests in this burst share one fixed window.
   let st = 200;
   for (let i = 0; i < LIMITS.ip[0] + 10 && st === 200; i++) st = (await handle(db, 'n' + (i % 100), { op: 'peek', code: 'ZZZZZ' }, '1.2.3.4')).status === 429 ? 429 : 200;
   assert.equal(st, 429);
@@ -739,4 +741,33 @@ test('finalFlipOn: only the last face-down card with two players left and an emp
   assert.equal(T.finalFlipOn(g, 0, 'zz'), false);
   assert.equal(T.finalFlipOn(Object.assign({}, g, { draw: [card('d')] }), 0, 'a'), false);
   assert.equal(T.finalFlipOn(Object.assign({}, g, { players: [g.players[0], Object.assign({}, g.players[1], { out: true })] }), 0, 'a'), false);
+});
+
+test('a late blind tap never plays on the next turn, even when the same card is still legal',async()=>{
+  const db=new FakeDb(), code=await lobby(db,2);
+  await handle(db,'u1',{op:'start',code});
+  const row=db.t.shed_games[0], g=row.state;
+  g.phase='play'; g.turn=0; g.draw=[]; g.pile=[]; g.rules.blindFollow=true; g.openingRank=null;
+  for(const p of g.players){p.hand=[];p.up=[];}
+  g.players[0].down=[{id:1,rank:'9',suit:'H'},{id:2,rank:'9',suit:'S'}];
+  g.players[1].down=[{id:3,rank:'4',suit:'S'},{id:4,rank:'Q',suit:'C'}];
+  const flip=(uid,id,version)=>handle(db,uid,{op:'act',code,version,action:{type:'blind',id}});
+  const first=await flip('u1',1,row.version);
+  assert.equal(first.status,200);
+  const version=first.body.version;
+  const win=await flip('u2',3,version);
+  assert.equal(win.status,200);
+  assert.equal(win.body.view.turn,0);
+  assert.equal(win.body.view.players[1].hand.length,2);
+  assert.deepEqual(win.body.view.players[0].down,[null]);
+  assert.equal((await flip('u1',2,version)).status,409);
+  assert.equal(db.t.shed_games[0].state.players[0].down.length,1);
+  assert.equal((await flip('u1',2,version+1)).status,200);
+});
+test('a game action is sent once on conflict and carries the revision at tap time', async()=>{
+  const Online=require('../src/online.js');
+  const calls=[];
+  const c=new Online.Client({call:async b=>{calls.push(b);return {status:409,body:{error:'Out of date, try again'}};}});
+  await assert.rejects(c.act({type:'blind',id:5},12),/Out of date/);
+  assert.deepEqual(calls.map(b=>b.version),[12]);
 });

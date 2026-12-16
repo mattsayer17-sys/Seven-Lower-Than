@@ -599,19 +599,23 @@ test('race: a legal face-down tap by another player stops the open try and plays
   assert.deepEqual(g.follow && [g.follow.pi, g.follow.rank], [0, '9']);
   const r = S.raceTap(g, 1, ids(g, 1, 'down', ['JH'])[0]);
   assert.equal(r.ok, true);
-  assert.equal(r.event.type, 'race');
-  assert.equal(g.follow, null);
+  assert.equal(r.event.type, 'blind');
+  assert.equal(g.follow.pi, 1);
   assert.deepEqual(g.pile.map(c => c.rank + c.suit), ['5D', '9S', 'JH']);
   assert.deepEqual(g.players[1].down.map(c => c.rank + c.suit), ['4D']);
-  assert.equal(g.turn, 0);
+  assert.equal(g.turn, 1);
+  assert.ok(S.canAct(g, 0));
 });
-test('race: an illegal face-down tap does nothing and the try stays open', () => {
+test('race: a failed blind interruption picks up immediately', () => {
   const g = setup({ rules: BF, hands: [[], []], downs: [['9S', '3C'], ['4D', 'JH']], pile: ['5D'] });
   S.playBlind(g, 0, ids(g, 0, 'down', ['9S'])[0]);
   const r = S.raceTap(g, 1, ids(g, 1, 'down', ['4D'])[0]);
-  assert.equal(r.ok, false);
-  assert.deepEqual(g.follow && [g.follow.pi, g.follow.rank], [0, '9']);
-  assert.equal(g.players[1].down.length, 2);
+  assert.equal(r.ok, true);
+  assert.equal(r.event.success, false);
+  assert.equal(g.follow, null);
+  assert.equal(g.players[1].down.length, 1);
+  assert.deepEqual(names(g.players[1].hand).sort(), ['4D','5D','9S']);
+  assert.equal(g.turn, 0);
 });
 test('race: the player whose try is open cannot race their own try', () => {
   const g = setup({ rules: BF, hands: [[], []], downs: [['9S', '3C'], ['10H']], pile: ['5D'] });
@@ -665,4 +669,33 @@ test('a playable face-up card cannot save an unplayable hand', () => {
   assert.equal(S.canAnyPlay(g, 0), false);
   assert.equal(S.pickUp(g, 0).ok, true);
   assert.equal(S.zone(g, g.players[0]), 'hand');
+});
+
+for (const source of ['hand','refill']) test('add a matching nine from '+source+' before the next player commits', () => {
+  const g = setup({players:4,hands:[source==='hand'?['9H','9D','5D']:['9H','5D','6D'],['JS','6H'],['9C'],['9S']],draw:source==='hand'?[]:['9D']});
+  assert.ok(playSpecs(g,0,'hand',['9H']).ok);
+  assert.equal(g.turn,1);
+  assert.equal(playSpecs(g,2,'hand',['9C']).ok,false);
+  assert.equal(playSpecs(g,0,'hand',['5D']).ok,false);
+  const lost=JSON.parse(JSON.stringify(g));
+  assert.ok(playSpecs(lost,1,'hand',['JS']).ok);
+  assert.equal(playSpecs(lost,0,'hand',['9D']).ok,false);
+  assert.ok(playSpecs(g,0,'hand',['9D']).ok);
+  assert.equal(g.turn,1);
+  assert.deepEqual(names(g.pile),['9H','9D']);
+});
+test('only the next clockwise seat can interrupt a blind continuation, including by hand or pickup',()=>{
+  const g=setup({players:3,rules:BF,hands:[[],['4C','JH'],[]],downs:[['9D','9S'],[],['QC','5S']]});
+  assert.ok(S.playBlind(g,0,g.players[0].down[0].id).ok);
+  const before=JSON.parse(JSON.stringify(g));
+  assert.equal(S.playBlind(g,2,g.players[2].down[0].id).ok,false);
+  assert.equal(playSpecs(g,1,'hand',['4C']).ok,false);
+  assert.deepEqual(g.follow,before.follow);
+  assert.ok(playSpecs(g,1,'hand',['JH']).ok);
+  assert.equal(g.follow,null);
+  assert.equal(g.turn,2);
+  before.players[1].hand.pop();
+  assert.ok(S.pickUp(before,1).ok);
+  assert.equal(before.follow,null);
+  assert.equal(before.turn,2);
 });

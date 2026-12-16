@@ -31,13 +31,18 @@ function humanTap(id) {
     else return shake(id);
     return render();
   }
-  // the law: a tap made while an animation plays on your go is queued, not lost. Play it the moment the animation ends.
-  // Someone else's slow motion never holds your taps (Matt, 12 Dec). Taps wait in order: one plays per animation.
-  // 13 Dec: queue first, then hurry. Hurrying finishes the animation at once, and a tap checked mid-update was rejected as illegal.
-  if (store.ui.busy && !store.tour) {
-    if (store.game && store.game.phase === 'play' && store.game.turn === 0) { (store.ui.queued = store.ui.queued || []).push(id); hurryOwn(); return; }
-    hurryOwn();
+  const game = store.game;
+  if (!store.tour && (store.ui.big || store.ui.reveal != null)) return;
+  if (game?.phase === 'play' && !store.tour && !store.ui.intro) {
+    const card = findCard(id);
+    if (Shed.canAdd(game, 0, card)) {
+      store.ui.busy = false;
+      return humanPlay([id]);
+    }
+    if (game.pending || card?.hidden && game.players[0].hand.includes(card)) return;
+    if (game.follow && game.follow.pi !== 0 && Shed.canAct(game, 0)) store.ui.busy = false;
   }
+  if (store.ui.busy && !store.tour) hurryOwn();
   if (!store.game || store.ui.busy || store.ui.intro || (store.tour && store.tour.want == null && !store.tour.free)) return;
   const g = store.game,
     me = g.players[0],
@@ -61,13 +66,7 @@ function humanTap(id) {
     }
     return render();
   }
-  // race (Matt, 12 Dec): another player's face-down try is open and I tap one of my face-down cards that is legal on the pile
-  if (g.phase === 'play' && g.follow && g.follow.pi !== 0 && Shed.zone(g, me) === 'down' && me.down.includes(c)) {
-    if (!Shed.canPlayCard(g.rules, c, g.pile)) return;
-    if (store.remote) return store.remote.race(id);
-    return;
-  }
-  if (g.phase !== 'play' || g.turn !== 0) return;
+  if (!Shed.canAct(g, 0)) return;
   // cards picked: a tap on the pile plays them
   if (store.ui.sel.length && g.pile.includes(c)) return humanPlay();
   const z = Shed.zone(g, me);
@@ -77,8 +76,6 @@ function humanTap(id) {
   }
   if (!Shed.playPool(g, me).includes(c)) return;
   if (!humanLegal(c)) {
-    // 13 Dec: just after a play the table can still show the old pile. A tap then waits for it to settle, instead of shaking
-    if (g.phase === 'play' && g.turn === 0 && Date.now() < (store.ui.settleUntil || 0)) { (store.ui.queued = store.ui.queued || []).push(id); setTimeout(store.drainHook, 40); return; }
     shake(id);
     SFX.bad();
     const top = Shed.effectiveTop(g.rules, g.pile);
@@ -139,6 +136,7 @@ function humanPlay(ids, method) {
   ids = ids || store.ui.sel.slice();
   if (store.ui.busy && !store.tour) hurryOwn();
   if (!ids.length || store.ui.busy) return;
+  if (store.game.pending && !Shed.canAdd(store.game, 0, findCard(ids[0]))) return;
   const me = store.game.players[0];
   if (me.up.some(c => ids.includes(c.id)) && me.hand.length) {
     const pool = Shed.playPool(store.game, me);
@@ -239,7 +237,7 @@ function endDrag(e, cancel) {
     render();
     return;
   }
-  if (g.phase === 'play' && g.turn === 0 && d.y < L.meTableCy - store.ch * .6) {
+  if (Shed.canAct(g, 0) && d.y < L.meTableCy - store.ch * .6) {
     if (!humanLegal(c)) {
       shake(id);
       SFX.bad();
@@ -282,7 +280,7 @@ $('#ring').onclick = () => {
   if (store.ui.sel.length) humanPlay();
 };
 $('#bPick').onclick = () => {
-  if (store.ui.busy) return;
+  if (store.ui.busy || store.game.pending) return;
   store.ui.busy = true;
   const r = Shed.pickUp(store.game, 0);
   if (r.ok && store.remote) store.remote.send({ type: 'pickup' });
@@ -349,23 +347,4 @@ $('#table').addEventListener('pointerdown', () => {
 
 
 store.tapHook = humanTap;
-// 13 Dec: a queued tap is played as soon as the table is free, whichever path cleared the busy flag, so it can't be stranded.
-// If the table has not settled yet (the pile still shows what a burn is clearing), the tap waits and retries; it is dropped only
-// once it has had its chance, never because it was drained too early.
-store.drainHook = () => {
-  const u = store.ui, g = store.game;
-  if (!u.queued || !u.queued.length) return;
-  // 13 Dec: keep trying while the table is busy, so a queued tap is never left waiting for a drain that does not come
-  if (u.busy) { setTimeout(store.drainHook, 40); return; }
-  const id = u.queued[0];
-  const c = g && findCard(id);
-  const mine = g && g.phase === 'play' && g.turn === 0;
-  const legal = !!(c && mine && humanLegal(c));
-  if (!legal && mine && (u.queuedTries = (u.queuedTries || 0) + 1) < 30) { setTimeout(store.drainHook, 40); return; }
-  u.queuedTries = 0;
-  u.queued.shift();
-  if (!u.queued.length) u.queued = null;
-  humanTap(id);
-};
-
 export { humanPlay, humanTap, onDown, shake };

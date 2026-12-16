@@ -445,13 +445,19 @@ function showProfile() {
     const icon = $('.pb.on .chav');
     if (icon) icon.innerHTML = avHTML(p.av);
   });
-  $('#pSave').onclick = () => {
+  const saveName = () => {
     const nc = Names.check($('#pName').value);
     if (!nc.ok) { $('#pNote').textContent = nc.error; return; }
     p.name = nc.name;
     save();
     updateStats();
-    showProfile();
+    return true;
+  };
+  $('#pName').onkeydown = e => {
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('#pSave').click(); }
+  };
+  $('#pSave').onclick = () => {
+    if (saveName()) showProfile();
   };
   $('#pAdd').onclick = () => {
     const nc = Names.check($('#pNew').value);
@@ -464,7 +470,9 @@ function showProfile() {
     updateStats();
     showProfile();
   };
-  $('#pClose').onclick = hideModal;
+  $('#pClose').onclick = () => {
+    if ($('#pName').value === p.name || saveName()) hideModal();
+  };
   const people = ks.filter(k => k.indexOf('h:') === 0).map(k => k.slice(2));
   if (people.length) syncRivals(people, () => { const el = $('#pH2h'); if (el) el.innerHTML = h2hRows(prof()); });
 }

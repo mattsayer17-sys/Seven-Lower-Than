@@ -16,7 +16,9 @@ async function check(browser,[width,height,top,bottom,deviceScaleFactor]) {
   await page.setViewport({width,height,deviceScaleFactor,isMobile:true,hasTouch:true});
   const client = await page.createCDPSession();
   await client.send('Emulation.setSafeAreaInsetsOverride',{insets:{top,bottom,topMax:top,bottomMax:bottom}});
-  await page.evaluateOnNewDocument(()=>{window.__MS_FAST=true;window.__MS_WELCOME=true;});
+  // Use the real lobby. Fast mode deals an extra match before the welcome
+  // screen, consuming the once-per-profile rules card before the first tap.
+  await page.evaluateOnNewDocument(()=>{ window.__MS_NO_STATS=true; });
   await page.goto(url);
   await page.addStyleTag({content:'.card,.inner{transition:none!important}'});
   const visible = s=>page.waitForSelector(s,{visible:true,timeout:7000});
@@ -33,6 +35,7 @@ async function check(browser,[width,height,top,bottom,deviceScaleFactor]) {
     assert.deepEqual(bad,[],width+' '+selector+' '+JSON.stringify(bad));
   };
   await visible('#hLearn');
+  await page.waitForSelector('#boot',{hidden:true});
   assert.deepEqual(await page.evaluate(()=>[innerWidth,innerHeight,...['paddingTop','paddingBottom'].map(k=>parseFloat(getComputedStyle(document.querySelector('#app'))[k]))]),[width,height,top,bottom]);
   await fit('.club button');
   await shot('home');
@@ -41,9 +44,10 @@ async function check(browser,[width,height,top,bottom,deviceScaleFactor]) {
   await shot('daily');
   await tap('#dBack');
   await tap('#hLearn');
-  await visible('#capPause');
-  await tap('#capPause');
-  await fit('#capPause,#capSkip,#cap');
+  await page.waitForFunction(()=>document.querySelector('#capNext')?.offsetWidth && !document.querySelector('#capNext').disabled,{timeout:25000});
+  await tap('#capNext');
+  await page.waitForFunction(()=>document.querySelector('#capT')?.innerText.includes('Your nine cards'),{timeout:25000});
+  await fit('#capNext,#capSkip,#cap');
   await shot('learn');
   await tap('#capSkip');
   await tap('#hPlay');

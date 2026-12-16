@@ -8,7 +8,7 @@ const file = require('path').resolve(process.argv[2] || 'dist/index.html');
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  page.setDefaultTimeout(90000);
+  page.setDefaultTimeout(25000);
   try {
     await page.setViewport({width: Number(process.env.WIDTH || 390), height: Number(process.env.HEIGHT || 844), hasTouch: true});
     if (process.env.QUICK) await page.evaluateOnNewDocument(() => { window.__MS_FAST = true; window.__MS_WELCOME = true; });
@@ -22,13 +22,23 @@ const file = require('path').resolve(process.argv[2] || 'dist/index.html');
       await page.waitForFunction(t => document.querySelector('#capT').innerText.includes(t), {}, text);
       console.log('Reached', text);
     };
+    await caption('First out wins');
+    await page.waitForFunction(()=>window.__ms.tour()?.ready);
+    const ready=()=>page.waitForFunction(()=>{const b=document.querySelector('#capNext');return b.offsetWidth && !b.disabled;},{timeout:20000});
+    const next=async()=>{await ready();await page.tap('#capNext');};
+    const advance=async title=>{await caption(title);await next();};
+    await ready();
+    await new Promise(r=>setTimeout(r,process.env.QUICK?500:8100));
+    assert.match(await page.$eval('#capT',el=>el.innerText),/First out wins/);
+    await page.$eval('#capNext',b=>{b.click();b.click();});
     await caption('Your nine cards');
+    await ready();
+    assert.match(await page.$eval('#capT',el=>el.innerText),/Your nine cards/);
+    console.log('PASS idle hold and double tap guard');
     assert.equal(await page.$$eval('.swap-open', cards => cards.length), 3);
-    await page.tap('#capPause');
-    await new Promise(r => setTimeout(r, 800));
-    assert.equal(await page.$eval('#capPause',el=>el.textContent), 'Resume');
     if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+'/start.png'});
-    await page.tap('#capPause');
+    await next();
+    await advance('Take turns');
     for (const [title, from, to] of [['Save your best cards','10','3'],['Keep the King','A','4']]) {
       await caption(title);
       const pair = await page.evaluate(() => {
@@ -36,12 +46,15 @@ const file = require('path').resolve(process.argv[2] || 'dist/index.html');
         return [p.hand.find(c=>c.id===t.id).rank,p.up.find(c=>c.id===t.dest).rank,!!document.querySelector('#swapCue').offsetWidth];
       });
       assert.deepEqual(pair,[from,to,true]);
+      await next();
     }
     await caption('Lock in');
     assert.deepEqual(await page.evaluate(()=>window.__ms.game().players[0].up.map(c=>c.rank)), ['10','A','K']);
+    await next();
     await caption('Locked in');
     assert.equal(await page.$$eval('.swap-locked', cards => cards.length), 3);
     assert.equal(await page.$eval('#swapCue', el => el.hidden), true);
+    await next();
     const step = async (prompt, code) => {
       console.log(prompt, code);
       await page.waitForFunction(t => document.querySelector('#capT').innerText.includes(t), {}, prompt);
@@ -69,36 +82,59 @@ const file = require('path').resolve(process.argv[2] || 'dist/index.html');
       }
 
       if(prompt.startsWith('1 of')) assert.deepEqual(state.slots,[3,3]);
-      if (['3 of 5','4 of 5'].includes(prompt)) return;
+      if (['3 of 5','4 of 5'].includes(prompt)) return next();
+      await ready();
       await page.waitForSelector(state.sel,{visible:true});
       await page.tap(state.sel);
-      if(code==='*') {
+      if(code!=='*') {
+        if(await page.$eval('#bPlay',b=>!!b.offsetWidth && !b.disabled)) await next();
+      } else {
         await page.waitForFunction(sel => document.querySelector('#bPlay').offsetWidth || !window.__ms.game().players[0].hand.some(c=>String(c.id)===document.querySelector(sel).dataset.id), {}, state.sel);
         if(await page.$eval('#bPlay',b=>!!b.offsetWidth && !b.disabled)) await page.tap('#bPlay');
       }
     };
-    for(const [i,c] of ['3S','4H','2H','JC','10H'].entries()) await step((i+1)+' of 5',c);
+    await step('1 of 5','3S');
+    await advance('Match or beat it');
+    await step('2 of 5','4H');
+    await advance('Eight skips you');
+    await step('3 of 5','2H');
+    await advance('Fresh start');
+    await step('4 of 5','JC');
+    await advance('They pick up');
+    await advance('You lead again');
+    await advance('They play a 9');
+    await step('5 of 5','10H');
     await step('Your turn again','*');
+    await advance('Later in the game');
     await caption('Three Queens');
     if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+'/up.png'});
+    await next();
     await caption('Four of a kind');
     assert.equal(await page.evaluate(()=>window.__ms.game().lastEvent.burned),true);
+    await next();
     await caption('Three face down');
     assert.equal(await page.evaluate(()=>window.__ms.game().pile.length),0);
     if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+'/down.png'});
+    await next();
+    await advance('Try for another 6');
     await caption('The 5 stays with you');
     assert.deepEqual(await page.evaluate(()=>window.__ms.game().players[0].hand.map(c=>c.rank)),['5']);
+    await next();
+    await advance('Back to your hand');
+    await advance('One card left');
     await caption('The final flip');
     if (!process.env.QUICK) {
       await page.waitForSelector('.card.big.ok',{visible:true,timeout:10000});
       if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+'/verdict.png'});
     }
+    await next();
+    await advance('Ace beats 9');
     await caption('You’re out!');
     assert.deepEqual(await page.evaluate(()=>{
       const g=window.__ms.game(), p=g.players[0];
       return [g.phase,p.out,p.hand.length,p.up.length,p.down.length,g.pile.slice(-3).map(c=>c.rank)];
     }),['over',true,0,0,0,['5','9','A']]);
-    await page.waitForSelector('#capNext',{visible:true});
+    await ready();
     assert.ok(await page.evaluate(()=>document.querySelector('#capT').getBoundingClientRect().right < document.querySelector('#capNext').getBoundingClientRect().left));
     if (process.env.SHOTS) await page.screenshot({path:process.env.SHOTS+'/finish.png'});
     await page.tap('#capNext');
@@ -108,7 +144,7 @@ const file = require('path').resolve(process.argv[2] || 'dist/index.html');
     console.log('PASS guided hand');
   } catch(e) {
     console.error(e,errors); console.error( await page.$eval('#capT',el=>el.innerText));
-    await page.screenshot({path:'/tmp/shipfail.png'});
+    await page.screenshot({path:(process.env.SHOTS || '.')+'/shipfail.png'});
     throw e;
   } finally { await browser.close(); }
 })();

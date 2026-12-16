@@ -43,7 +43,7 @@ let steps0 = [];
 
   // 2. Skip returns home without completing the guided hand.
   await click('#hLearn');
-  await until(() => !!document.querySelector('.card.glow'), 'lesson starts', 400);
+  await until(() => !!document.querySelector('#capNext:enabled') && document.querySelector('#capT').innerText.includes('First out wins'), 'lesson starts', 400);
   await click('#capSkip');
   await until(() => !!document.querySelector('#hDaily') && document.querySelector('#cap').classList.contains('hidden') && !document.querySelector('#modal').classList.contains('hidden'), 'home after the lesson', 1500);
 

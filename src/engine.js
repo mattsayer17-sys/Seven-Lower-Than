@@ -350,8 +350,34 @@
     }
   }
 
+  // A blind continuation is optional. Preview the next seat without changing
+  // the pile, direction or follow until that seat commits a valid move.
+  function canAct(g, pi) {
+    if (g.phase !== 'play' || !g.players[pi] || g.players[pi].out) return false;
+    if (g.turn === pi) return true;
+    const f = g.follow;
+    if (!f || effect(g.rules, f.last) === 'pickup') return false;
+    const preview = { ...g };
+    afterPlay(preview, f.pi, f.last, false, {}, f.count);
+    return preview.turn === pi;
+  }
+  function takeTurn(g, pi) {
+    if (!g.follow || g.follow.pi === pi) return;
+    const f = g.follow;
+    g.follow = null;
+    afterPlay(g, f.pi, f.last, false, {}, f.count);
+  }
+  function canAdd(g, pi, c) {
+    const ev = g.lastEvent, top = g.pile[g.pile.length - 1];
+    return !!(g.phase === 'play' && !g.follow && g.turn !== pi && ev && ev.type === 'play' &&
+      ev.pi === pi && !ev.burned && !ev.forced && !g.players[pi].out && top &&
+      top.id === ev.cards[ev.cards.length - 1].id && c && !c.hidden && c.rank === top.rank &&
+      playPool(g, g.players[pi]).includes(c) && canPlayCard(g.rules, c, g.pile));
+  }
+
   function play(g, pi, cardIds) {
-    if (g.phase !== 'play' || g.turn !== pi) return { ok: false, err: 'not your turn' };
+    const add = g.turn !== pi && g.players[pi] && canAdd(g, pi, playPool(g, g.players[pi]).find(c => c.id === cardIds[0]));
+    if (!add && !canAct(g, pi)) return { ok: false, err: 'not your turn' };
     if (followOpen(g, pi)) return { ok: false, err: 'try a face-down card or tap Done' };
     const p = g.players[pi], z = zone(g, p);
     if (z !== 'hand' && z !== 'up') return { ok: false, err: 'bad zone' };
@@ -363,6 +389,11 @@
     if (g.openingRank && cards[0].rank !== g.openingRank) return { ok: false, err: 'wrong opening rank' };
     if (cards.some(c => p.up.includes(c)) && !p.hand.every(c => cardIds.includes(c.id))) return { ok: false, err: 'bad cards' };
     if (!canPlayCard(g.rules, cards[0], g.pile)) return { ok: false, err: 'illegal' };
+    const count = cards.length + (add ? g.lastEvent.count || g.lastEvent.cards.length : 0);
+    if (add) {
+      if (g.lastEvent.reversed) g.dir = -g.dir;
+      g.turn = pi;
+    } else takeTurn(g, pi);
     g.openingRank = null;
     const zones = cards.map(c => (p.hand.includes(c) ? 'hand' : 'up'));
     p.hand = p.hand.filter(c => !cardIds.includes(c.id));
@@ -371,15 +402,16 @@
     if (z === 'hand') refill(g, p);
     g.turns++;
     const ev = { type: 'play', pi, cards, burned, from: z, zones };
+    if (add) ev.count = count;
     g.lastEvent = ev;
     const out = checkOut(g, pi);
     // last face-up card gone: the go stays open so a face-down card of the same rank can follow it (Matt, 4 Dec)
     if (zones.includes('up') && g.rules.blindFollow && !p.up.length && !p.hand.length && p.down.length && !burned && !out && g.phase === 'play') {
-      g.follow = { pi, rank: cards[0].rank, count: cards.length, last: cards[cards.length - 1] };
+      g.follow = { pi, rank: cards[0].rank, count, last: cards[cards.length - 1] };
       ev.open = true;
       return { ok: true, burned, event: ev, out, over: false };
     }
-    afterPlay(g, pi, cards[cards.length - 1], burned, ev, cards.length);
+    afterPlay(g, pi, cards[cards.length - 1], burned, ev, count);
     checkStalemate(g);
     return { ok: true, burned, event: ev, out, over: g.phase === 'over' };
   }
@@ -429,41 +461,20 @@
     return { ok: true, event: ev, over: g.phase === 'over' };
   }
 
-  // Race (Matt, 12 Dec): while a face-down go is open, any other player may tap one of their own face-down cards.
-  // If it is legal on the pile it goes on, the open go ends, and that player's card is their play. Illegal taps do nothing.
-  // Online the server takes the first legal tap it receives.
+  // Backwards-compatible action name for older tables.
   function raceTap(g, pi, cardId) {
-    if (g.phase !== 'play' || !g.follow || g.follow.pi === pi) return { ok: false, err: 'no race' };
-    const p = g.players[pi];
-    if (zone(g, p) !== 'down') return { ok: false, err: 'bad zone' };
-    const c = p.down.find(x => x.id === cardId);
-    if (!c) return { ok: false, err: 'no card' };
-    if (!canPlayCard(g.rules, c, g.pile)) return { ok: false, err: 'illegal' };
-    const f = g.follow, owner = f.pi;
-    // the owner's chain ends first: its cards already on the pile take their effect
-    g.follow = null;
-    const ownerEv = { type: 'follow', pi: owner, interrupted: true, count: f.count };
-    afterPlay(g, owner, f.last, false, ownerEv, f.count);
-    p.down = p.down.filter(y => y.id !== c.id);
-    if (p.known) p.known = p.known.filter(id => id !== c.id);
-    g.turn = pi;
-    g.turns++;
-    const burned = applyPlayedCards(g, pi, [c]);
-    const ev = { type: 'race', pi, cards: [c], burned, interrupted: owner, count: f.count };
-    g.lastEvent = ev;
-    const out = checkOut(g, pi);
-    afterPlay(g, pi, c, burned, ev, 1);
-    checkStalemate(g);
-    return { ok: true, burned, event: ev, out, over: g.phase === 'over' };
+    if (!g.follow || g.follow.pi === pi) return { ok: false, err: 'no race' };
+    return playBlind(g, pi, cardId);
   }
 
   function playBlind(g, pi, cardId) {
-    if (g.phase !== 'play' || g.turn !== pi) return { ok: false, err: 'not your turn' };
+    if (!canAct(g, pi)) return { ok: false, err: 'not your turn' };
     const p = g.players[pi];
     if (zone(g, p) !== 'down') return { ok: false, err: 'bad zone' };
     if (followOpen(g, pi)) return followFlip(g, pi, cardId);
     const c = p.down.find(x => x.id === cardId);
     if (!c) return { ok: false, err: 'no card' };
+    takeTurn(g, pi);
     p.down = p.down.filter(y => y.id !== c.id);
     if (p.known) p.known = p.known.filter(id => id !== c.id);
     g.turns++;
@@ -507,11 +518,12 @@
 
   // force skips the 'you can play' check. Online, the client replays another player's pick-up without seeing their hand.
   function pickUp(g, pi, force) {
-    if (g.phase !== 'play' || g.turn !== pi) return { ok: false, err: 'not your turn' };
+    if (!canAct(g, pi)) return { ok: false, err: 'not your turn' };
     if (followOpen(g, pi)) return { ok: false, err: 'try a face-down card or tap Done' };
     if (!force && canAnyPlay(g, pi)) return { ok: false, err: 'you can play' };
     const p = g.players[pi];
     if (!g.pile.length) return { ok: false, err: 'empty pile' };
+    takeTurn(g, pi);
     const stung = stungTop(g);
     const t = takePile(g, p);
     g.turns++;
@@ -576,6 +588,6 @@
     return play(g, pi, d.ids);
   }
 
-  const api = { FIXED, PICKABLE, playPool, sortHand, SUITS, RED, EFFECTS, EFFECT_INFO, RANK_LIST, validateCustom, describeRule, makeRuleset, newGame, swap, cpuSwap, startPlay, zone, legalGroups, canAnyPlay, canPlayCard, play, playBlind, raceTap, followDone, pickUp, cpuChoose, cpuTurn, effectiveTop, power, effect, mulberry32 };
+  const api = { canAct, canAdd, FIXED, PICKABLE, playPool, sortHand, SUITS, RED, EFFECTS, EFFECT_INFO, RANK_LIST, validateCustom, describeRule, makeRuleset, newGame, swap, cpuSwap, startPlay, zone, legalGroups, canAnyPlay, canPlayCard, play, playBlind, raceTap, followDone, pickUp, cpuChoose, cpuTurn, effectiveTop, power, effect, mulberry32 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Shed = api;
 })(typeof window !== 'undefined' ? window : globalThis);

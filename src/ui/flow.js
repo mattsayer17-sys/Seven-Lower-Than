@@ -243,8 +243,6 @@ function isSting(ev) {
 
 function afterAction(r) {
   const g = store.game;
-  // 13 Dec: for a moment after any play the pile may still show what is being cleared; taps in that moment wait, not shake
-  store.ui.settleUntil = Date.now() + 900;
   if (!r.ok) {
     console.warn('action failed', r);
     store.ui.busy = false;
@@ -257,6 +255,10 @@ function afterAction(r) {
   const slow = store.ui.beat === ev.pi && fxOn();
   // slow motion is theatre only: it must not hold the online game, so updates and other players' moves keep coming in (Matt, 12 Dec)
   if (store.remote && !slow) store.remote.busy = true;
+  if (store.remote && g.phase === 'play' && (g.follow || ev.type === 'play' && !ev.burned && !ev.forced)) {
+    store.remote.busy = false;
+    store.ui.busy = !Shed.canAct(g, 0);
+  }
   if (slow) {
     table.classList.add('slowmo');
     later(() => table.classList.remove('slowmo'), 1800);
@@ -328,6 +330,7 @@ function afterAction(r) {
     // an invisible card shows itself, then the card beneath, then itself again before the next move
     else if (lastIs(ev, 'transparent') && fxOn()) delay = 2400;
   }
+  if (store.remote && g.phase === 'play' && !store.remote.busy && !slow) return advance();
   // The narrated finish controls the next move and never records a match result.
   if (store.tour?.ending) return;
   if (slow) delay += 1100;
@@ -349,7 +352,7 @@ const lastIs = (ev, e) => { const c = ev.cards && ev.cards[ev.cards.length - 1];
 // The next CPU step waits here so a tap on the table can run it straight away.
 let pend = null;
 // locked: a last-card moment (heartbeat, slow motion). A tap can't fast-forward it, so the drama plays out the same for
-// everyone; a tap on your own cards made during it waits and counts the moment it's your go (Matt, 9 Dec)
+// everyone. A blocked tap is never saved for a later turn.
 function schedule(fn, ms, own, locked) {
   if (pend) clearTimeout(pend.t);
   const p = { fn, own: !!own, locked: !!locked };
@@ -391,6 +394,7 @@ function advance() {
   if (store.remote) {
     store.remote.busy = false;
     if (g.phase === 'over') {
+      if (g.pending && g.unconfirmed) { store.ui.busy = true; render(); return; }
       store.remote.over();
       store.ui.busy = false;
       render();
@@ -398,7 +402,7 @@ function advance() {
       store.remote.overShown = true;
       return showOver();
     }
-    store.ui.busy = g.phase === 'swap' ? !!g.players[0].ready : g.turn !== 0 || g.players[0].out;
+    store.ui.busy = g.phase === 'swap' ? !!g.players[0].ready : !Shed.canAct(g, 0);
     render();
     if (store.ui.busy && store.remote.pollNow) store.remote.pollNow(); // their go: look for their move straight away
     if (g.phase === 'play' && g.turn === 0 && !g.players[0].out) { SFX.turn(); flagTurn(); }
@@ -434,9 +438,6 @@ function advance() {
     store.ui.busy = false;
     render();
     if (g.phase === 'play' && !g.players[0].out) SFX.turn();
-    // a tap made while a last-card moment was playing out counts now
-    // taps made during the animation wait in order: play the first now, the rest after its animation ends
-    if (store.ui.queued && store.ui.queued.length && store.drainHook) store.drainHook();
   }
 }
 

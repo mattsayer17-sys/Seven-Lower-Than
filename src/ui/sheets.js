@@ -80,7 +80,7 @@ function initDialogs() {
   });
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape' || !seen() || walking()) return;
-    const b = ['#dX', '#dClose', '#pmDone', '#tblLeave', '#rClose', '#lClose', '#lgClose', '#pClose', '#olClose', '#lvStay'].map(s => m.querySelector(s)).find(Boolean);
+    const b = ['#qBack', '#stayGame', '#dX', '#dClose', '#pmDone', '#tblLeave', '#rClose', '#lClose', '#lgClose', '#pClose', '#olClose', '#lvStay'].map(s => m.querySelector(s)).find(Boolean);
     e.preventDefault();
     if (b) b.click(); else if (!m.querySelector('.club')) hideModal();
   });
@@ -162,14 +162,14 @@ function showLegend() {
   const off = Meta.houseLines(r).filter(l => / is a plain card here$| does not burn$/.test(l));
   const steps = '<div class="rl-steps"><div><span>1</span>Lowest ordinary card starts</div><div><span>2</span>Play equal or higher</div><div><span>3</span>' + (r.fourOfAKindBurns ? 'Four in a row burns the pile' : 'Burn cards clear the pile') + '</div></div>';
   const ranks = '<div class="rl-order">' + order.map(k => '<span class="' + (r.ranks[k].effect ? 'sp' : '') + '">' + k + '</span>').join('') + '</div>';
-  showModal('<h2>This table</h2><p class="legend-std">' + (std ? 'Standard rules.' : 'Standard rules, with the house rules marked.') + (off.length ? ' ' + esc(off.join('. ')) + '.' : '') + '</p>'
+  showModal('<div class="phead legendHead"><h2>This table</h2><button id="lX" class="x phx" aria-label="Close table rules">×</button></div><p class="legend-std">' + (std ? 'Standard rules.' : 'Standard rules, with the house rules marked.') + (off.length ? ' ' + esc(off.join('. ')) + '.' : '') + '</p>'
     + steps
     + '<h3>Action cards</h3><div class="rl-grid">' + tiles + '</div>'
     + '<h3>Ordinary cards, low to high</h3>' + ranks
-    + '<h3>Pairs</h3><p class="rl-p">Tap a card, then tap a lifted card of the same rank to keep it back. Play sends the rest. Two queens, keep one: tap a queen, tap the other, then Play.</p>'
-    + '<h3>Face-down tries</h3><p class="rl-p">After a face-down card goes on, tap another face-down card to try it. A match goes on and you try again. A miss goes into your hand and your go ends. Anyone can stop a try with a legal tap of their own face-down card. The first legal tap wins.</p>'
-    + '<label class="row"><span>Move hints<small>What you can play each turn. Your turn always shows</small></span><input type="checkbox" id="lTips"' + (store.settings.tips ? ' checked' : '') + '></label>' + '<label class="row"><span>Card reminders<small>The first time a action card lands, say what it does</small></span><input type="checkbox" id="lHints"' + (store.settings.ruleHints !== false ? ' checked' : '') + '></label>' + '<label class="row"><span>Sound<small>Card sounds and effects</small></span><input type="checkbox" id="lSnd"' + (store.settings.sound ? ' checked' : '') + '></label>' + '<div class="btns"><button class="btn" id="lClose">Close</button><button class="btn primary" id="lSetup">Change rules</button></div>');
-  $('#lClose').onclick = hideModal;
+    + '<h3>Pairs</h3><p class="rl-p">Tap a card to lift all its matches. Tap any you want to keep, then tap Play. If you have or draw another match, tap it before the next player plays.</p>'
+    + (r.blindFollow ? '<h3>Face-down tries</h3><p class="rl-p">Try another face-down card for a match. A miss goes into your hand. The next player can take their turn immediately. If they flip and miss, they pick up the pile.</p>' : '')
+    + '<label class="row"><span>Move hints<small>What you can play each turn. Your turn always shows</small></span><input type="checkbox" id="lTips"' + (store.settings.tips ? ' checked' : '') + '></label>' + '<label class="row"><span>Card reminders<small>The first time an action card lands, say what it does</small></span><input type="checkbox" id="lHints"' + (store.settings.ruleHints !== false ? ' checked' : '') + '></label>' + '<label class="row"><span>Sound<small>Card sounds and effects</small></span><input type="checkbox" id="lSnd"' + (store.settings.sound ? ' checked' : '') + '></label>' + '<div class="btns"><button class="btn" id="lClose">Close</button><button class="btn primary" id="lSetup">Change rules</button></div>');
+  $('#lX').onclick = $('#lClose').onclick = hideModal;
   // turn the move hints off or on mid-game, without leaving the table (Matt, 6 Dec)
   $('#lTips').onchange = () => { store.settings.tips = $('#lTips').checked; save(); render(); };
   // the same switches as Setup, so sound and reminders can be turned off without leaving the table (Matt, 12 Dec)

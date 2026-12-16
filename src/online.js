@@ -156,9 +156,9 @@
     async join(code) { const r = await this._do({ op: 'join', code }); this.code = r.code; return r.code; }
     leave() { return this._do({ op: 'leave', code: this.code }); }
     start() { return this._do({ op: 'start', code: this.code }); }
-    // Two players acting at the same moment (both locking in, say): the server saves one and answers the other
-    // "Out of date". It re-checks the move from the latest state, so trying again is safe. Twice, a beat apart (6 Dec).
-    async act(action) {
+    // Setup can retry a concurrent lock-in. A move belongs only to the table the player saw.
+    async act(action, version) {
+      if (!['ready', 'swap'].includes(action.type)) return this._do({ op: 'act', code: this.code, action, version });
       for (let i = 0; ; i++) {
         try { return await this._do({ op: 'act', code: this.code, action }); } catch (e) {
           if (i >= 2 || !/Out of date/.test(e.message || '')) throw e;

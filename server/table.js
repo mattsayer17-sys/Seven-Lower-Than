@@ -130,12 +130,9 @@ function applyAction(g, userId, a) {
     }
     case 'blind': return isId(a.id) ? Shed.playBlind(g, pi, a.id) : { ok: false, err: 'bad card' };
     case 'done': return Shed.followDone(g, pi);
-    // race: any seat other than the one whose face-down go is open may tap a legal face-down card (first legal tap wins)
-    case 'race': {
-      if (!isId(a.id)) return { ok: false, err: 'bad card' };
-      if (!g.follow || g.follow.pi === pi) return { ok: false, err: 'no race' };
-      return Shed.raceTap(g, pi, a.id);
-    }
+    // Older clients send race for a blind interruption. Apply normal turn and pickup rules.
+    case 'race':
+      return isId(a.id) ? Shed.raceTap(g, pi, a.id) : { ok: false, err: 'bad card' };
     case 'pickup': return Shed.pickUp(g, pi);
     default: return { ok: false, err: 'unknown action' };
   }

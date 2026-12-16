@@ -91,6 +91,25 @@ for (const seed of seeds) {
     console.log('  Seed ' + seed + ': checking revised CPU moves at steps ' + start + '–' + (start + lines.length - 1));
     expected.splice(start, lines.length, ...lines);
   }
+  // This fixture uses a table with blind follow disabled. Preserve every
+  // move and the original transcripts, and check the revised help text exactly.
+  if (!baseline && !handover) {
+    // A second click during a blind flip used to preselect that same card
+    // after a pickup. Require a fresh Play and the identical resulting table.
+    const unqueued = {7:[140,'26','35.9.26','9010|4330'],2026:[134,'32','30.32','4020|0330']}[seed];
+    if (unqueued) {
+      const [step, id, pile, seats] = unqueued;
+      const move = `${id} \u2192 play 1 1 ${pile} ${seats} 0 `;
+      if (expected[step] !== 'tap ' + move) throw new Error('Unexpected pickup fixture');
+      expected[step] = 'play ' + move;
+    }
+    const i = expected.findIndex(line => line.startsWith('legend This table '));
+    if (i >= 0) expected[i] = expected[i]
+      .replace('legend This table ', 'legend This table \u00d7 ')
+      .replace('Tap a card, then tap a lifted card of the same rank to keep it back. Play sends the rest. Two queens, keep one: tap a queen, tap the other, then Play. Face-down tries After a face-down card goes on, tap another face-down card to try it. A match goes on and you try again. A miss goes into your hand and your go ends. Anyone can stop a try with a legal tap of their own face-down card. The first legal tap wins.',
+        'Tap a card to lift all its matches. Tap any you want to keep, then tap Play. If you have or draw another match, tap it before the next player plays.')
+      .replace('The first time a action card', 'The first time an action card');
+  }
   const b = run('dist/index.html', seed);
   let diff = 0;
   for (let i = 0; i < Math.max(a.transcript.length, b.transcript.length); i++) {

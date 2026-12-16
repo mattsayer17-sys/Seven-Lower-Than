@@ -88,11 +88,20 @@ function buildCard(c) {
   d.dataset.id = c.id;
   d.innerHTML = '<div class="inner">' + faceHTML(c) + '<div class="back"></div></div>';
   // read the id off the element, because online a card element can be handed to a different card
-  d.addEventListener('click', () => {
+  let pressed;
+  d.addEventListener('click', e => {
+    const start = pressed;
+    pressed = null;
     if (store.ui.suppress) return;
+    if (e.detail && start && (start.game !== store.game || start.id !== d.dataset.id ||
+        start.event !== store.game.lastEvent || start.version !== store.game.version)) return;
     humanTap(+d.dataset.id);
   });
-  d.addEventListener('pointerdown', e => onDown(e, +d.dataset.id));
+  d.addEventListener('pointerdown', e => {
+    pressed = { game: store.game, id: d.dataset.id, event: store.game.lastEvent, version: store.game.version };
+    onDown(e, +d.dataset.id);
+  });
+  d.addEventListener('pointercancel', () => { pressed = null; });
   return d;
 }
 
@@ -132,7 +141,11 @@ function adoptElements(g) {
   const spare = Object.keys(store.els).filter(id => !want.has(+id)).map(id => ({ id: +id, el: store.els[id] }));
   spare.forEach(s => delete store.els[s.id]);
   cards.forEach(c => {
-    if (store.els[c.id]) return;
+    if (store.els[c.id]) {
+      // A resync can expose a previously hidden card without changing its ID.
+      showFace(store.els[c.id], c);
+      return;
+    }
     const s = spare.pop();
     if (s) {
       s.el.dataset.id = c.id;

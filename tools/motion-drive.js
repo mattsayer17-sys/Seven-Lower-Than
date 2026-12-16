@@ -32,7 +32,7 @@ fs.mkdirSync(out,{recursive:true});
     // Freeze only the title for size checks. Gameplay below uses the real clock.
     const timer=window.setTimeout;
     window.setTimeout=(cb,ms,...args)=>{
-      if(ms===2530||ms===1520){
+      if(ms===3900||ms===3500){
         window.launchDuration=ms;
         return timer(cb,60000,...args);
       }
@@ -44,8 +44,9 @@ fs.mkdirSync(out,{recursive:true});
   const shot=name=>page.screenshot({path:path.join(out,name+'.png')});
   await page.goto(file);
   await page.waitForSelector('.titleFan i');
-  await wait(2050);
-  assert.equal(await ev(()=>window.launchDuration),2530);
+  assert.equal(await ev(()=>getComputedStyle(document.querySelector('.bs1')).animationDuration),'1.6s');
+  await wait(2500);
+  assert.equal(await ev(()=>window.launchDuration),3900);
   for(const [width,height] of [[390,844],[320,568],[844,390]]){
     await page.setViewport({width,height,hasTouch:true});
     await wait(200);
@@ -93,15 +94,38 @@ fs.mkdirSync(out,{recursive:true});
   await wait(1100);
   console.log('Gameplay',await ev(()=>window.moves.slice(18).map(m=>m.kind)));
   assert.ok(await ev(()=>window.moves.some(m=>m.kind==='play')));
+  const checkInvisible = async reduced => ev(reduce=>{
+    const game=window.__ms.game();
+    const four=[...game.draw,...game.pile,...game.burned,...game.players.flatMap(p=>[...p.hand,...p.up,...p.down])].find(c=>c.rank==='4');
+    const el=document.querySelector('#cards .card[data-id="'+four.id+'"]').cloneNode(true);
+    el.className='card ghosting';
+    document.querySelector('#cards').append(el);
+    const face=el.querySelector('.front');
+    const anim=face.getAnimations().find(a=>a.animationName==='ghosting');
+    const sample=()=>[Number(getComputedStyle(face).opacity),getComputedStyle(face).filter];
+    try {
+      if(reduce) return [!!anim,...sample()];
+      anim.pause();
+      const timing=anim.effect.getTiming();
+      return [timing.iterations===Infinity,...[0,.25,.75,1,1.75,2].map(f=>{anim.currentTime=f*timing.duration;return sample();})];
+    } finally {el.remove();}
+  },reduced);
+  const solid=[1,'none'];
+  const transparent=[.12,'none'];
+  assert.deepEqual(await checkInvisible(false),[true,solid,solid,transparent,solid,transparent,solid]);
+  console.log('PASS 4 starts solid and alternates continuously across two full cycles');
   await page.reload();
-  assert.equal(await ev(()=>window.launchDuration),1520);
+  assert.equal(await ev(()=>window.launchDuration),3500);
+  assert.equal(await ev(()=>getComputedStyle(document.querySelector('.bs1')).animationDuration),'1.4s');
   await page.tap('#boot'); await page.waitForSelector('#boot',{hidden:true});
-  console.log('PASS shorter returning title and dismissal');
+  console.log('PASS first title 3900ms, returning title 3500ms, tap to dismiss');
   await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
   await page.reload();
   assert.equal(await page.$('#boot'),null);
-  await click('#hPlay');await click('#rNew');await page.waitForSelector('#trOk',{visible:true});
+  await click('#hPlay');await click('#rNew');await page.waitForSelector('#bReady',{visible:true});
+  assert.equal(await page.$('#trOk'),null);
   assert.equal(await ev(()=>window.moves.length),0);
+  assert.deepEqual(await checkInvisible(true),[false,...solid]);
   console.log('PASS reduced motion skips the splash and all card flights');
   assert.deepEqual(errors,[]);
  } finally {await browser.close();}

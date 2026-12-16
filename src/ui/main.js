@@ -103,7 +103,7 @@ const welcomeTimer = setInterval(() => { maybeWelcome(); const p = prof(); if (p
 let dailyTries = 0;
 const dailyTimer = setInterval(() => { if (maybeDailyPrompt() || ++dailyTries > 60) clearInterval(dailyTimer); }, 800);
 
-// A short returning launch. Invites, shortcuts and reduced motion go directly to play.
+// Give each title a readable hold after the deal animation. Invites, shortcuts and reduced motion go directly to play.
 {
   const boot = document.getElementById('boot');
   if (boot) {
@@ -128,7 +128,7 @@ const dailyTimer = setInterval(() => { if (maybeDailyPrompt() || ++dailyTries > 
         setTimeout(() => boot.remove(), 260);
       };
       boot.addEventListener('pointerdown', hide, {once:true});
-      setTimeout(hide, returning ? 1520 : 2530);
+      setTimeout(hide, returning ? 3500 : 3900);
     }
   }
 }

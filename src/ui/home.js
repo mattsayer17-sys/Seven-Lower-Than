@@ -9,7 +9,7 @@ import { displayCard } from './cards.js';
 import { keyName, prof } from './profile.js';
 import { dailyStreak, dailyTried, dayKey } from './daily.js';
 import { newGame } from './flow.js';
-import { store } from './state.js';
+import { save, store } from './state.js';
 import { showOnline } from './online.js';
 
 function dailyDetail(p) {
@@ -46,9 +46,42 @@ export function showHome() {
   </div>`);
   $('.club').style.setProperty('--backimg', getComputedStyle($('#table')).getPropertyValue('--backimg'));
   $('#hLearn').onclick = () => { hideModal(); startLearn(); };
-  if (ready) $('#hQuick').onclick = () => newGame();
+  if (ready) $('#hQuick').onclick = quickGame;
   $('#hOnline').onclick = () => showOnline({back:showHome});
   $('#hDaily').onclick = () => openDaily(showHome);
   $('#hPlay').onclick = () => showSetup('game',showHome);
   $('#hHow').onclick = () => showPrimer(showHome);
+}
+
+function quickGame() {
+  const settings = store.settings;
+  let count = Math.min(4, Math.max(1, settings.players - 1));
+  let level = settings.cpu[0];
+  const choices = (id, title, values, selected) =>
+    `<h3 id="${id}Title">${title}</h3><div id="${id}" class="seg" role="group" aria-labelledby="${id}Title">` +
+    values.map(([value, label]) => `<button data-value="${value}" class="${selected === value ? 'on' : ''}">${label}</button>`).join('') + '</div>';
+  showModal(`<div class="quickGame">
+    <h2>Quick play</h2>
+    ${choices('qCount','Computer opponents', [1,2,3,4].map(n => [n,n]), count)}
+    ${choices('qLevel','Difficulty', [['easy','Easy'],['normal','Medium'],['hard','Hard']], level)}
+    <div class="btns"><button class="btn" id="qBack">Back</button><button class="btn primary" id="qDeal">Deal</button></div>
+  </div>`);
+  document.querySelectorAll('.quickGame .seg button').forEach(button => {
+    button.onclick = () => {
+      const group = button.parentElement;
+      if (group.id === 'qCount') count = Number(button.dataset.value);
+      else level = button.dataset.value;
+      for (const other of group.children) {
+        other.classList.toggle('on', other === button);
+        other.setAttribute('aria-pressed', String(other === button));
+      }
+    };
+  });
+  $('#qBack').onclick = showHome;
+  $('#qDeal').onclick = () => {
+    settings.players = count + 1;
+    settings.cpu.fill(level, 0, count);
+    save();
+    newGame();
+  };
 }

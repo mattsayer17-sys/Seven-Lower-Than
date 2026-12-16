@@ -1,4 +1,7 @@
 import { $, esc } from './dom.js';
+import { showHome } from './home.js';
+import { newGame } from './flow.js';
+import { trackStart } from './feedback.js';
 import { save, store } from './state.js';
 import { SFX } from './audio.js';
 import { render } from './render.js';
@@ -29,9 +32,7 @@ $('#capSkip').onclick = () => {
   }
 };
 $('#capNext').onclick = () => {
-  if (!store.demo) return;
-  if (store.demo.release === null || store.demo.release === undefined) store.demo.release = 'lock'; // Lock in on the swap step
-  else if (typeof store.demo.release === 'function') store.demo.release();
+  if (store.demo?.release) store.demo.release();
 };
 $('#offNo').onclick = () => $('#offer').classList.add('hidden');
 $('#offYes').onclick = () => {
@@ -63,20 +64,34 @@ $('#bRules').onclick = () => {
   else showWelcome({});
 };
 // Mid online game, New would quietly walk out on the others. Ask first, and say how to get back.
-$('#bNew').onclick = () => {
+const goHome = () => {
+  if (!store.game?.meta?.lobby) trackStart(null, store.game);
+  newGame({ lobby: true });
+  showHome();
+};
+$('#bHome').onclick = () => {
+  if (store.demo || store.tour) return $('#capSkip').click();
+  if (store.remote) return leaveOnline(goHome);
+  if (store.game?.phase !== 'play') return goHome();
+  showModal('<h2>Return home?</h2><p>This ends the current game.</p><div class="btns"><button class="btn" id="stayGame">Keep playing</button><button class="btn primary" id="goHome">Home</button></div>');
+  $('#stayGame').onclick = hideModal;
+  $('#goHome').onclick = goHome;
+};
+$('#bNew').onclick = () => leaveOnline(showSetup);
+function leaveOnline(next) {
   const g = store.game;
-  if (!(store.remote && g && g.online && g.phase !== 'over')) return showSetup();
+  if (!(store.remote && g && g.online && g.phase !== 'over')) return next();
   showModal('<h2>Leave this game?</h2><p>Leave for now and come back from Play online, under Your tables. If you are away for 90 seconds on your go, the computer plays it for you.</p><p>Leave for good and the computer takes your seat. You finish last.</p>' +
     '<div class="btns col"><button class="btn primary" id="lvStay">Keep playing</button><button class="btn" id="lvGo">Leave for now</button><button class="btn danger" id="lvQuit">Leave for good</button></div>');
   $('#lvStay').onclick = hideModal;
-  $('#lvGo').onclick = showSetup;
+  $('#lvGo').onclick = () => next();
   $('#lvQuit').onclick = async () => {
     const r = store.remote;
     $('#lvQuit').disabled = true;
     try { if (r) await r.client.t.call({ op: 'leave_game', code: r.code }); } catch (e) { /* the 90s rule covers it */ }
-    showSetup();
+    next();
   };
-};
+}
 window.addEventListener('resize', () => render());
 }
 

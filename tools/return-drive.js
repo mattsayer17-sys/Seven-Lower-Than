@@ -37,6 +37,13 @@ const url = require('node:url').pathToFileURL(path.resolve(process.argv[2] || 'd
   await visible('#hLearn.primary');
   await shot('first');
   await onlineAndBack();
+  await page.tap('#hOnline');await visible('#olEdit');await page.tap('#olEdit');
+  await page.$eval('#olName',el=>el.select());await page.type('#olName','Marlow');
+  await page.tap('#olEdit');await page.tap('#olClose');
+  await page.reload();await visible('#hOnline');await page.tap('#hOnline');await visible('#olMeName');
+  assert.equal(await page.$eval('#olMeName',el=>el.textContent),'Marlow');
+  console.log('PASS online name saved on Done without creating a room, persists across reload');
+  await page.tap('#olClose');
   await page.keyboard.press('Escape');
   await visible('#hLearn.primary');
   await ev(()=>{
@@ -74,13 +81,40 @@ const url = require('node:url').pathToFileURL(path.resolve(process.argv[2] || 'd
   await onlineAndBack();
   console.log('PASS first and returning players reach create and join directly, Back restores home');
   await page.tap('#hPlay');await visible('#rClose');await page.tap('#rClose');await visible('#hQuick');
-  await page.tap('#hQuick');await visible('#bReady');
+  await page.tap('#hQuick');await visible('#qDeal');
+  await shot('quick-game');
+  await page.tap('#qBack');await visible('#hQuick');
+  await page.tap('#hQuick');await visible('#qDeal');await page.tap('#qDeal');await visible('#bReady');
   assert.deepEqual(await ev(()=>{const g=window.__ms.game();return [g.phase,g.players.length,g.meta.online,g.meta.keys[0],g.players[1].rp,window.__ms.settings().mode,g.rules.ranks['4'].effect];}),['swap',2,false,'cpu-hard',.02,'online','transparent']);
   console.log('PASS Quick play deals locally with saved difficulty and house rules, online setup preference retained');
-  await ev(()=>{const s=window.__ms.settings();s.players=4;localStorage.setItem('ms.settings',JSON.stringify(s))});
+  for (const [width,height] of [[320,568],[390,844]]) {
+    await size(width,height);
+    await page.tap('#bRules');await visible('#lX');
+    for (const part of [0,.5,1]) {
+      const reachable=await ev(f=>{
+        const sheet=document.querySelector('#modal .sheet'), x=document.querySelector('#lX');
+        sheet.scrollTop=(sheet.scrollHeight-sheet.clientHeight)*f;
+        const b=x.getBoundingClientRect();
+        return b.width>=44 && b.height>=44 && document.elementFromPoint(b.x+22,b.y+22)===x;
+      },part);
+      assert.ok(reachable,'close pinned '+part);
+    }
+    await shot('rules-scrolled-'+width);
+    await page.tap('#lX');await page.waitForSelector('#modal.hidden');
+    console.log('PASS pinned rules Close at top, middle and bottom',width);
+  }
+  await page.tap('#bHome');await visible('#hQuick');
+  await page.tap('#hQuick');await visible('#qDeal');
+  await page.tap('#qCount [data-value="3"]');await page.tap('#qLevel [data-value="easy"]');
+  await page.tap('#qDeal');await visible('#bReady');
+  assert.equal(await page.$('#trules'),null);
+  assert.deepEqual(await ev(()=>window.__ms.game().players.slice(1).map(p=>p.rp)),[.4,.4,.4]);
+  await page.tap('#bReady');await page.waitForFunction(()=>window.__ms.game().phase==='play');await visible('#bHome');await page.tap('#bHome');await visible('#goHome');
+  await page.tap('#goHome');await visible('#hQuick');
+  console.log('PASS logo returns home from swap and active play, no repeated rules, three Easy opponents');
   await page.reload();await visible('#hQuick');
   assert.match(await page.$eval('#hQuick',e=>e.textContent),/3 computer players/);
-  await page.tap('#hQuick');await visible('#bReady');
+  await page.tap('#hQuick');await visible('#qDeal');await page.tap('#qDeal');await visible('#bReady');
   assert.equal(await ev(()=>window.__ms.game().players.length),4);
   console.log('PASS four-seat quick deal');
   await page.evaluateOnNewDocument(()=>{window.__MS_FAST=true;localStorage.clear()});

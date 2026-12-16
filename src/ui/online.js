@@ -38,6 +38,7 @@ function qrSvg(text) {
 }
 function inviteHTML(code) {
   return '<div class="invite"><a class="btn wa" id="olWa" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(inviteText(code)) + '">WhatsApp</a>' +
+    '<a class="btn" id="olSms" href="sms:&amp;body=' + encodeURIComponent(inviteText(code)) + '">Messages</a>' +
     (navigator.share ? '<button class="btn" id="olShare">Share</button>' : '') +
     '<button class="btn" id="olCopy">Copy link</button><button class="btn" id="olQr" aria-expanded="false">QR code</button></div>' +
     '<div id="olQrBox" class="qrbox hidden" aria-label="QR code for the invite link"></div>';
@@ -45,9 +46,26 @@ function inviteHTML(code) {
 function wireInvite(code) {
   const sh = $('#olShare');
   if (sh) sh.onclick = () => navigator.share({ title: 'Shiphead', text: 'Join my Shiphead table (code ' + code + ')', url: inviteLink(code) }).catch(() => {});
-  $('#olCopy').onclick = async () => {
-    try { await navigator.clipboard.writeText(inviteLink(code)); $('#olCopy').textContent = 'Copied'; } catch (e) { $('#olCopy').textContent = 'Copy failed'; }
-    setTimeout(() => { if ($('#olCopy')) $('#olCopy').textContent = 'Copy link'; }, 1500);
+  const copy = $('#olCopy');
+  copy.onclick = async () => {
+    const url = inviteLink(code);
+    try {
+      await navigator.clipboard.writeText(url);
+      copy.textContent = 'Copied';
+    } catch {
+      if (!copy.isConnected) return;
+      const field = $('#olUrl') || document.createElement('input');
+      field.id = 'olUrl';
+      field.readOnly = true;
+      field.setAttribute('aria-label', 'Select and copy invite link');
+      field.value = url;
+      copy.parentElement.after(field);
+      field.focus();
+      field.select();
+      copy.textContent = 'Select link';
+      return;
+    }
+    setTimeout(() => { copy.textContent = 'Copy link'; }, 1500);
   };
   $('#olQr').onclick = () => {
     const box = $('#olQrBox'), open = box.classList.toggle('hidden') === false;
@@ -158,12 +176,47 @@ function waitingFor() {
 function makeRemote(client, code) {
   const r = { client, code, busy: false, inflight: 0, chain: Promise.resolve(), timer: null, playResyncs: 0 };
   const g = () => store.game;
-  const fail = (e) => { setMsg(friendly(e)); r.inflight = Math.max(0, r.inflight - 1); r.busy = false; resync(); };
+  const fail = async e => {
+    r.inflight = Math.max(0, r.inflight - 1);
+    if (store.remote !== r) return;
+    r.busy = false;
+    store.ui.sel = [];
+    store.ui.drag = store.ui.pd = null;
+    setMsg(/table changed|Out of date|not your turn/.test(e.message) ? 'They played first' : friendly(e));
+    await resync();
+  };
 
   r.send = action => {
-    if (action.type === 'play' || action.type === 'pickup') g().pending = true;
+    const game = g();
+    if (action.type === 'swap' || action.type === 'ready') {
+      r.inflight++;
+      r.chain = r.chain.then(() => client.act(action)).then(() => { r.inflight--; pollSoon(); }, fail);
+      return;
+    }
+    // Dispatch immediately, even when adding a held match before the first reply.
+    // Each request targets exactly one revision. Never replay it after a conflict.
+    const version = game.version + (game.unconfirmed || 0);
+    if (game.unconfirmed) action.previous = game.sentCards;
+    game.sentCards = action.ids;
+    game.unconfirmed = (game.unconfirmed || 0) + 1;
+    game.pending = true;
     r.inflight++;
-    r.chain = r.chain.then(() => client.act(action)).then(() => { r.inflight--; pollSoon(); }, fail);
+    client.act(action, version).then(async ack => {
+      const res = ack.view ? ack : await client.t.view(code);
+      r.inflight--;
+      if (store.remote !== r) return;
+      if (game !== g()) return pollSoon();
+      if (version + 1 < game.version + game.unconfirmed) return;
+      game.unconfirmed = 0;
+      game.sentCards = null;
+      const out = Online.reconcile(game, res.view, res.version);
+      if (out.mode === 'resync') return resync(out.game, res.version);
+      if (out.mode === 'mine') {
+        out.rekeys.forEach(k => rekeyCard(k.from, k.to));
+        if (game.phase === 'over') advance(); else render();
+      }
+      pollSoon();
+    }).catch(fail);
   };
 
   r.ready = () => {
@@ -179,60 +232,38 @@ function makeRemote(client, code) {
     r.busy = true;
     g().pending = true;
     r.inflight++;
-    r.chain = r.chain.then(() => client.act({ type: 'blind', id })).then(async () => {
-      const res = await client.t.view(code);
+    const original = g();
+    client.act({ type: 'blind', id }, original.version).then(async ack => {
+      const res = ack.view ? ack : await client.t.view(code);
+      if (store.remote !== r || g() !== original) { r.inflight--; return; }
       const lev = res.view.lastEvent;
       // a face-down follow-up try comes back as a 'follow' event with the one card it turned
       const card = lev ? (lev.type === 'follow' ? lev.card : (lev.cards || [])[0]) : null;
+      if (res.version !== original.version + 1 || lev?.pi !== res.view.me || card?.id !== id) {
+        r.inflight--;
+        return resync(Online.fromView(res.view), res.version);
+      }
       const game = g();
       const rk = card && Online.revealMine(game, card);
       if (!rk) throw new Error('Out of step');
       rekeyCard(rk.from, rk.to);
       const finish = () => {
-        afterAction(Shed.playBlind(game, 0, id));
-        r.inflight--;
-        const out = Online.reconcile(game, res.view, res.version);
-        if (out.mode === 'resync') resync(out.game, res.version);
-      };
-      if (isFinalFlip(game, 0, id)) return finalFlip(id, Shed.canPlayCard(game.rules, game.players[0].down[0], game.pile), render, finish);
-      store.ui.reveal = id;
-      render();
-      later(() => {
+        if (store.remote !== r || g() !== game) return;
         store.ui.reveal = null;
         afterAction(Shed.playBlind(game, 0, id));
         r.inflight--;
         const out = Online.reconcile(game, res.view, res.version);
-        if (out.mode === 'resync') resync(out.game, res.version);
-      }, store.ui.beat === 0 ? 1700 : 950);
-    }, fail);
-  };
-
-  // racing another player's face-down try (Matt, 12 Dec). The server takes the first legal tap it receives.
-  r.race = id => {
-    const game = g();
-    game.pending = true;
-    r.busy = true;
-    r.inflight++;
-    r.chain = r.chain.then(() => client.act({ type: 'race', id })).then(async () => {
-      const res = await client.t.view(code);
-      const lev = res.view.lastEvent;
-      const won = !!lev && lev.type === 'race' && lev.pi === 0;
-      if (!won) {
-        // someone else was first, or the card was not legal by the time it arrived: catch up from the server
-        setMsg('Too late, they were first');
-        game.pending = false;
-        r.inflight--;
-        r.busy = false;
-        return poll();
-      }
-      const rk = Online.revealMine(game, lev.cards[0]);
-      if (!rk) throw new Error('Out of step');
-      rekeyCard(rk.from, rk.to);
-      afterAction(Shed.raceTap(game, 0, id));
-      r.inflight--;
-      const out = Online.reconcile(game, res.view, res.version);
-      if (out.mode === 'resync') resync(out.game, res.version);
-    }, fail);
+        if (out.mode === 'resync') return resync(out.game, res.version);
+        render();
+        pollSoon();
+      };
+      if (isFinalFlip(game, 0, id)) return finalFlip(id, Shed.canPlayCard(game.rules, game.players[0].down[0], game.pile), render, finish);
+      // Keep the animation off the critical path when a second flip is possible.
+      if (res.view.follow) return finish();
+      store.ui.reveal = id;
+      render();
+      later(finish, store.ui.beat === 0 ? 1700 : 950);
+    }).catch(fail);
   };
 
   // finishing a face-down follow-up go: nothing hidden, so it applies straight away
@@ -279,6 +310,8 @@ function makeRemote(client, code) {
     const out = Online.reconcile(game, res.view, res.version);
     if (out.mode === 'resync') return resync(out.game, res.version);
     if (out.mode === 'step') {
+      store.ui.sel = [];
+      store.ui.pd = null;
       out.rekeys.forEach(k => rekeyCard(k.from, k.to));
       afterAction(out.result);
     } else if (out.mode === 'mine') {
@@ -293,6 +326,7 @@ function makeRemote(client, code) {
       try { const res = await client.t.view(code); if (!res) return; fresh = Online.fromView(res.view); version = res.version; } catch (e) { return; }
     }
     const was = g() && g().phase;
+    if (store.remote !== r || version < (g()?.version || 0)) return;
     if (was === 'play' && !fresh.hiddenMiss) r.playResyncs++;
     fresh.version = version;
     fresh.players[0].name = 'You';
@@ -300,6 +334,7 @@ function makeRemote(client, code) {
     adoptElements(fresh);
     store.game = fresh;
     store.ui.sel = [];
+    store.ui.drag = store.ui.pd = null;
     store.ui.hold = null;
     store.ui.reveal = null;
     r.busy = false;
@@ -442,8 +477,8 @@ function wireHold() {
 }
 
 // ---------- the lobby ----------
-let lobbyTimer = null;
-const stopLobby = () => { clearInterval(lobbyTimer); lobbyTimer = null; };
+let lobbyTimer = null, clearLobbyEvents = null;
+const stopLobby = () => { clearInterval(lobbyTimer); lobbyTimer = null; if (clearLobbyEvents) clearLobbyEvents(); clearLobbyEvents = null; };
 const note = t => { const n = $('#olNote'); if (n) { n.textContent = t || ''; n.className = 'note' + (t ? ' err' : ''); } };
 
 // Who I will be at the table: one line with my avatar and name, and Change to edit them in place.
@@ -469,7 +504,25 @@ function wireIdent(onValid) {
     if (onValid) onValid(nc.ok);
     return nc;
   };
+  const persist = nc => {
+    if (nc.ok && p && (nc.name !== p.name || av !== p.av)) {
+      p.name = nc.name;
+      p.av = av;
+      save();
+      updateStats();
+    }
+  };
+  $('#olName').onchange = () => persist(check());
+  $('#olName').onkeydown = e => {
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('#olEdit').click(); }
+  };
   $('#olEdit').onclick = () => {
+    if (!$('#olEditBox').classList.contains('hidden')) {
+      const nc = check();
+      if (!nc.ok) { $('#olNameNote').textContent = nc.error; $('#olName').focus(); return; }
+      persist(nc);
+      $('#olName').value = nc.name;
+    }
     const box = $('#olEditBox'), open = box.classList.toggle('hidden') === false;
     $('#olEdit').setAttribute('aria-expanded', String(open));
     $('#olEdit').textContent = open ? 'Done' : 'Change';
@@ -493,7 +546,7 @@ function wireIdent(onValid) {
       $('#olName').focus();
       return null;
     }
-    if (p && (nc.name !== p.name || av !== p.av)) { p.name = nc.name; p.av = av; save(); updateStats(); }
+    persist(nc);
     const c = new Online.Client(getTransport());
     await c.profile(nc.name, av);
     return c;
@@ -595,23 +648,26 @@ function showWaiting(c) {
   // One job per screen: the status line says what happens next, Start stays in reach at the bottom,
   // and the rules and the vote form are folded away until someone wants them.
   showModal('<h2>Table ' + esc(code) + '</h2><p class="olstatus" id="olStatus" role="status">Getting the table…</p>' +
-    '<div id="olInv">' + inviteHTML(code) + '</div>' +
+    '<details open id="olInv" class="fold hidden"><summary>Invite friends</summary>' + inviteHTML(code) + '</details>' +
     '<h3>Players</h3><div id="olSeats"></div><div id="olVote"></div><div id="olLast" class="note"></div>' +
     '<details class="fold" id="olRulesBox"><summary id="olRulesSum">House rules</summary><div class="invrules" id="olBrief"></div><div id="olRules"></div><div class="btns"><button class="btn sm primary" id="olGotIt">Got it</button></div></details>' +
     '<details class="fold" id="olPropBox"><summary>Suggest a change</summary>' + proposeHTML() +
     '<p class="ex">Only if you want one. Everyone gets a quick yes or no, the majority wins, and the host settles a tie.</p></details><div id="olNote" class="note" role="status"></div>' +
     '<div class="btns stick"><button class="btn" id="olLeave">Leave</button><button class="btn primary" id="olStart" disabled>Start game</button></div>');
   wireInvite(code);
-  let cur = null, ticked = null;
+  let cur = null, ticked = null, request = 0, applied = 0, joined = false;
+  const seats = $('#olSeats');
   $('#olGotIt').onclick = () => { $('#olRulesBox').open = false; };
   const act = fn => async () => { note(''); try { await fn(); } catch (e) { note(friendly(e)); } tick(); };
   $('#tblChange').onchange = () => { if (cur) fillChange(cur.rules); };
   $('#tblPropose').onclick = act(async () => { const ch = cur && readChange(cur.rules); if (ch) await c.propose(ch); });
   const tick = async () => {
-    if (!$('#olSeats')) return stopLobby();
+    if (!seats.isConnected) { if (lobbyTimer === timer) stopLobby(); return; }
+    const seq = ++request;
     let lob;
-    try { lob = await c.t.lobby(code); } catch (e) { return note(friendly(e)); }
-    if (!$('#olSeats')) return;
+    try { lob = await c.t.lobby(code); } catch (e) { if (seats.isConnected && seq === request) note(friendly(e)); return; }
+    if (!seats.isConnected || seq < applied) return;
+    applied = seq;
     if (!lob) { stopLobby(); return showOnline(), note('That table has closed'); }
     const host = c.t.uid === lob.host;
     $('#olSeats').innerHTML = lob.seats.map((s, i) => '<div class="row"><span><b>' + esc(s.name) + '</b>' + (s.bot ? ' · computer' : s.id === lob.host ? ' · host' : '') + '</span><span class="ctl">' +
@@ -628,10 +684,25 @@ function showWaiting(c) {
     const mine = c.t.uid === lob.host;
     const hostName = (lob.seats.find(s => s.id === lob.host) || {}).name || 'the host';
     const others = lob.seats.filter(s => s.id !== c.t.uid).map(s => s.name);
-    $('#olStatus').textContent = lob.vote ? 'A rule change is being voted on' : mine ? (others.length ? others.join(' and ') + (others.length > 1 ? ' are' : ' is') + ' here. Start when you\'re ready' : 'Send the invite. Your friend taps it and sits straight down') : 'You\'re in. Waiting for ' + hostName + ' to start';
-    // the invite stays up until the table is full; a guest can still bring someone else
-    // 14 Dec (Matt): a guest is already seated, so only the host sees the invite (WhatsApp, Share, Copy, QR)
-    $('#olInv').classList.toggle('hidden', !mine || lob.seats.length >= (lob.max || 5));
+    const guests = lob.seats.filter(s => s.id !== lob.host && !s.bot);
+    const status = lob.vote ? 'A rule change is being voted on'
+      : !mine ? 'You\'re in. Waiting for ' + hostName + ' to start'
+      : guests.length ? guests.map(s => s.name).join(', ') + ' joined. Ready to start.'
+      : others.length ? 'Ready to start. You can still invite friends.'
+      : 'Waiting for a friend to join';
+    if ($('#olStatus').textContent !== status) $('#olStatus').textContent = status;
+    const invite = $('#olInv');
+    invite.classList.toggle('hidden', !mine || lob.seats.length >= (lob.max || 5));
+    if (mine && !!guests.length !== joined) {
+      joined = !!guests.length;
+      invite.open = !joined;
+      invite.querySelector('summary').textContent = joined ? 'Invite more friends' : 'Invite friends';
+      if (joined) {
+        $('#olQrBox').classList.add('hidden');
+        $('#olQr').setAttribute('aria-expanded', 'false');
+        $('#olStatus').closest('.sheet').scrollTop = 0;
+      }
+    }
     const room = { players: lob.seats.filter(s => !s.bot), hostId: lob.host, opts: lob.rules, vote: lob.vote }; // the computer doesn't vote
     $('#olVote').innerHTML = lob.vote ? voteCard(room, c.t.uid) : '';
     if (lob.vote) {
@@ -651,13 +722,20 @@ function showWaiting(c) {
     if (lob.status === 'playing' || lob.status === 'over') {
       stopLobby();
       const res = await c.t.view(code);
-      if (res) startGame(c, code, res);
+      if (res && seats.isConnected) startGame(c, code, res);
     }
   };
   $('#olLeave').onclick = async () => { stopLobby(); try { await c.leave(); } catch (e) {} showOnline(); };
   $('#olStart').onclick = async () => { note(''); try { await c.start(); tick(); } catch (e) { note(friendly(e)); } };
+  const timer = lobbyTimer = setInterval(tick, POLL);
+  const resume = () => { if (!document.hidden) tick(); };
+  document.addEventListener('visibilitychange', resume);
+  window.addEventListener('focus', resume);
+  clearLobbyEvents = () => {
+    document.removeEventListener('visibilitychange', resume);
+    window.removeEventListener('focus', resume);
+  };
   tick();
-  lobbyTimer = setInterval(tick, POLL * 1.2);
 }
 
 // The game-over sheet of an online game: Rematch is the big button. If someone else asked first, it says so and one tap sits you down.

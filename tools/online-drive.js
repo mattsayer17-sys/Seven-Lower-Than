@@ -33,9 +33,16 @@ function decide(g, seen) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   const db = new FakeDb();
+  let holdPlay, holdBlind, blindCalls=0;
   const view = (uid, code) => { const r = db.t.shed_views.find(x => x.code === code && x.user_id === uid); return r ? { version: r.version, view: JSON.parse(JSON.stringify(r.view)) } : null; };
   await page.exposeFunction('__bridge', async (op, arg) => {
-    if (op === 'call') return handle(db, 'ui', arg);
+    if (op === 'call') {
+      if (arg.op === 'act' && arg.action.type === 'blind') blindCalls++;
+      if (holdBlind && arg.op === 'act' && arg.action.type === 'blind') await holdBlind;
+      const result = await handle(db, 'ui', arg);
+      if (holdPlay && arg.op === 'act' && arg.action.type === 'play') await holdPlay;
+      return result;
+    }
     if (op === 'view') return view('ui', arg);
     if (op === 'lobby') return lobbyOf(db, arg);
     if (op === 'mine') return mineOf(db, 'ui');
@@ -138,6 +145,7 @@ function decide(g, seen) {
     const inv = await ev(() => ({ wa: document.querySelector('#olWa').getAttribute('href'), copy: !!document.querySelector('#olCopy') }));
     assert.match(decodeURIComponent(inv.wa), new RegExp('\\?join=' + code));
     assert.ok(inv.copy);
+    assert.ok(decodeURIComponent(await ev(()=>document.querySelector('#olSms').getAttribute('href'))).includes('?join='+code));
     await click('#olQr');
     assert.equal(await ev(() => !!document.querySelector('#olQrBox svg')), true);
     await click('#olQr');
@@ -145,11 +153,13 @@ function decide(g, seen) {
     await wait(1800); await page.screenshot({ path: shots + '/online-lobby-' + nBots + '.png' });
     const bots = await makeBots(nBots);
     for (const b of bots) await b.c.join(code);
-    await until(() => document.querySelectorAll('#olSeats .row').length === 1 + (window.__n || 0), 'seats', 0).catch(() => {});
     await until(n => document.querySelectorAll('#olSeats .row').length === n, 'seats listed', nBots + 1);
     assert.match(await text('#olSeats'), /Matt/); assert.match(await text('#olSeats'), /Bot1/);
     await until(() => !document.querySelector('#olStart').disabled, 'start unlocked');
-    ok(label + ': seats listed live, Start unlocked');
+    assert.equal(await ev(()=>document.querySelector('#olInv').open),false);
+    assert.match(await text('#olStatus'),/Bot1.*joined/);
+    if (process.argv.includes('--races')) await page.screenshot({path:shots+'/joined.png'});
+    ok(label + ': join confirmed by name, invite folded, Start unlocked');
     if (nBots === 1) {
       // a house rule vote in the waiting room: a bot proposes, the page sees it, votes, and the rules change
       assert.match(await text('#olRules'), /7: /);
@@ -167,6 +177,79 @@ function decide(g, seen) {
     await until(n => window.__ms.game().online === true && window.__ms.game().players.length === n && window.__ms.game().phase !== 'over', 'game online', nBots + 1);
     await until(() => !window.__ms.ui().intro && !window.__ms.ui().hideui, 'deal finished');
     assert.equal(await cardCount(), 52);
+    if (process.argv.includes('--races')) {
+      const {projectView}=require('../server/table.js');
+      const row=db.t.shed_games.find(r=>r.code===code);
+      const fixture=async (hands,downs,draw=[])=>{
+        const state=row.state;
+        let id=0;
+        const cards=specs=>specs.map(s=>({id:id++,rank:s.slice(0,-1),suit:s.slice(-1)}));
+        Object.assign(state,{phase:'play',turn:0,dir:1,pile:[],draw:cards(draw),lastEvent:null,follow:null,openingRank:null});
+        state.rules.blindFollow=true;
+        state.players.forEach((p,i)=>Object.assign(p,{hand:cards(hands[i]),down:cards(downs[i]),up:[],out:false}));
+        row.version++;
+        for(const v of db.t.shed_views.filter(x=>x.code===code)){
+          v.version=row.version;
+          v.view=projectView(state,state.seats.indexOf(v.user_id));
+        }
+        await ev(()=>window.__ms.remote().resync());
+        return state;
+      };
+      const tap=id=>click('#cards [data-id="'+id+'"]');
+      const settled=()=>until(()=>!window.__ms.remote().inflight&&!window.__ms.game().pending,'server reconciliation');
+      let release;
+      const burn=await fixture([['10H','5D','6S'],['JS']],[[],[]],['9H']);
+      holdPlay=new Promise(resolve=>release=resolve);
+      await tap(burn.players[0].hand[0].id);
+      await wait(200);
+      assert.equal(await ev(()=>[...document.querySelectorAll('#cards .card:not(.down)')].some(el=>!el.querySelector('.front .idx'))),false);
+      release(); holdPlay=null;
+      await settled();
+      assert.equal(await ev(()=>document.querySelector('#cards [data-id="0"] .idx b').textContent),'9');
+      ok('Delayed burn refill never exposes a blank face and receives rank 9');
+      await wait(150);
+      for(const held of [false,true]){
+        const g=await fixture([['9H',held?'9D':'5C','6S'],['JS']],[[],[]],[held?'4H':'9D']);
+        const first=g.players[0].hand[0].id;
+        if(held) holdPlay=new Promise(resolve=>release=resolve);
+        await tap(first);
+        if(held){await tap(first+1);await click('#bPlay');}else await settled();
+        if(held) await until(()=>window.__ms.game().pending,'first play sent');
+        await tap(held?first+1:0);
+        if(held){release();holdPlay=null;}
+        await settled();
+        assert.deepEqual(row.state.pile.map(c=>c.rank),['9','9']);
+        assert.equal(row.state.turn,1);
+        ok('Immediate second 9 from '+(held?'hand before first reply':'refill'));
+      }
+      const next=await fixture([[],[]],[['4H','JS'],['9H','9D']]);
+      next.turn=1;
+      await handle(db,bots[0].uid,{op:'act',code,version:row.version,action:{type:'blind',id:2}});
+      await until(()=>window.__ms.game().follow?.pi===1,'opponent blind continuation');
+      await tap(0);
+      await settled();
+      assert.equal(row.state.players[0].hand.length,2);
+      assert.equal(row.state.turn,1);
+      ok('Next seat taps during opponent continuation and a failed flip collects the pile');
+      blindCalls=0;
+      const g=await fixture([[],[]],[['9H','9D'],['4H','JS']]);
+      await tap(g.players[0].down[0].id);
+      await settled();
+      holdBlind=new Promise(resolve=>release=resolve);
+      await tap(1);
+      await until(()=>!!window.__ms.game().pending,'second blind tap sent');
+      const win=await handle(db,bots[0].uid,{op:'act',code,version:row.version,action:{type:'blind',id:2}});
+      assert.equal(win.status,200);
+      release();holdBlind=null;
+      await until(v=>window.__ms.game().version===v && !window.__ms.game().pending,'stale tap cancelled',win.body.version);
+      await wait(900);
+      assert.equal(blindCalls,2);
+      assert.equal(row.state.players[0].down.length,1);
+      assert.equal(row.state.players[1].hand.length,2);
+      assert.equal(await ev(()=>window.__ms.game().players[0].down.length),1);
+      ok('Other seat picked up, stale blind tap discarded without auto-playing on my next turn');
+      return;
+    }
     if (motion) {
       assert.equal(await ev(() => window.__dealt), 9*(1+nBots));
       assert.equal(await ev(() => document.querySelectorAll('.in-flight').length), 0);
@@ -299,6 +382,13 @@ function decide(g, seen) {
     }
   }
 
+  if (process.argv.includes('--races')) {
+    try {
+      await scenario('Two-seat race',1,{players:2,oneTap:true});
+      assert.deepEqual(errors,[]);
+    } finally { await browser.close(); }
+    return;
+  }
   if (motion) {
     try {
       await scenario('Real-time 4 players', 3, { players:4 }, 8);

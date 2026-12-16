@@ -378,11 +378,18 @@ async function handle(db, uid, b, ip, ctx) {
     // No last-card hold (Matt, 12 Dec): the server takes moves in the order they arrive. The last card commits at once,
     // and another player's legal tap can still reach the server during the slow-motion moment (slow motion is theatre).
     const me = T.seatOf(g, uid);
+    if (b.version != null && b.version !== gr.data.version) return reply({ error: 'The table changed. Choose again' }, 409);
+    const prior = b.action && b.action.previous;
+    if (prior && (g.lastEvent?.type !== 'play' || g.lastEvent.pi !== me ||
+      JSON.stringify(prior) !== JSON.stringify(g.lastEvent.cards.map(c => c.id)))) {
+      return reply({ error: 'The table changed. Choose again' }, 409);
+    }
     const r = T.applyAction(g, uid, b.action);
     if (!r.ok) return reply({ error: r.err || 'Not allowed' }, 400);
     if (g.hold) delete g.hold;
     if (!await saveGame(db, code, g, gr.data.version)) return reply({ error: 'Out of date, try again' }, 409);
-    return reply({ ok: true });
+    // Return only the caller's projection, including any cards drawn in this move.
+    return reply(b.version == null ? { ok: true } : { ok: true, version: gr.data.version + 1, view: T.projectView(g, me) });
   }
 
   // Someone at the table says "it's been a while": if the computer's seat is up, it moves (one move per nudge, so every

@@ -46,9 +46,10 @@ window.addEventListener('load', async () => {
     click('#dBack');
     await wait(() => visible('#hLearn'), 'return from daily');
     click('#hLearn');
-    await wait(() => visible('#capPause') && document.querySelector('#capT').textContent.includes('Your nine cards'), 'lesson');
-    click('#capPause');
-    await screen('lesson', ['#cap','#capPause','#capSkip']);
+    await wait(() => visible('#capNext') && !document.querySelector('#capNext').disabled, 'deal');
+    click('#capNext');
+    await wait(() => visible('#capNext') && document.querySelector('#capT').textContent.includes('Your nine cards'), 'lesson');
+    await screen('lesson', ['#cap','#capNext','#capSkip']);
     click('#capSkip');
     await wait(() => visible('#hPlay'), 'return from lesson');
     click('#hPlay');
