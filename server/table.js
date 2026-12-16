@@ -83,7 +83,7 @@ function projectView(g, pi) {
     })),
     drawCount: g.draw.length, pile: g.pile, burnedCount: g.burned.length,
     bots: g.bots || [], left: g.left || [],
-    winner: g.winner, loser: g.loser, finished: g.finished, stalemate: !!g.stalemate, repeatedFinish: !!g.repeatedFinish, lastEvent: g.lastEvent || null,
+    finishStats: g.finishStats, winner: g.winner, loser: g.loser, finished: g.finished, stalemate: !!g.stalemate, repeatedFinish: !!g.repeatedFinish, lastEvent: g.lastEvent || null,
     follow: g.follow ? { pi: g.follow.pi, rank: g.follow.rank, count: g.follow.count, last: g.follow.last } : null,
   };
   // a missed face-down try goes into the tapper's hand: nobody else is told which card it was (Matt, 12 Dec)

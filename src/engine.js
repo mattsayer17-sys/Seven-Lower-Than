@@ -246,7 +246,16 @@
     if (p.out || p.hand.length || p.up.length || p.down.length) return false;
     p.out = true;
     g.finished.push(pi);
-    if (g.winner == null) g.winner = pi;
+    if (g.winner == null) {
+      g.winner = pi;
+      // Freeze public card counts when first place is decided. Other seats may play on.
+      const rivals = g.players.filter(q => q !== p);
+      g.finishStats = {
+        blind: ['blind', 'follow'].includes(g.lastEvent.type),
+        close: rivals.some(q => q.hand.length + q.up.length + q.down.length === 1),
+        sweep: rivals.every(q => q.up.length === 3 && q.down.length === 3)
+      };
+    }
     const left = g.players.filter(q => !q.out);
     if (left.length <= 1) {
       g.loser = left.length ? left[0].id : g.finished[g.finished.length - 1];

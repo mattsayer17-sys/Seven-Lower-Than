@@ -790,7 +790,7 @@ test('backup versions protect the first save and stop a stale phone replacing wi
 test('five-seat rival records survive the database row limit and never return a partial page', async () => {
   const db = new FakeDb();
   const ids=['me','a','b','c','d'];
-  for(let i=0;i<501;i++) ids.forEach((user_id,k)=>db.t.shed_results.push({code:String(i),user_id,players:5,place:k+1,finished_at:i}));
+  for(let i=0;i<1201;i++) ids.forEach((user_id,k)=>db.t.shed_results.push({code:String(i),user_id,players:5,place:k+1,finished_at:i}));
   const from=db.from.bind(db);
   let calls=0, fail=false;
   db.from=name=>{
@@ -808,7 +808,39 @@ test('five-seat rival records survive the database row limit and never return a 
   };
   const request=()=>handle(db,'me',{op:'h2h',with:ids.slice(1)});
   const scores=(await request()).body.h2h;
-  for(const id of ids.slice(1)) assert.equal(scores[id].w,501);
+  for(const id of ids.slice(1)) assert.equal(scores[id].w,1201);
   fail=true;
   assert.equal((await request()).status,503);
+});
+
+test('three games and a fourth a week later survive a rename for both accounts', async () => {
+  const db = new FakeDb();
+  for (const uid of ['matt', 'tali']) await handle(db, uid, {op:'profile',name:uid});
+  for (let i=0; i<4; i++) {
+    if (i===3) await handle(db,'tali',{op:'profile',name:'NewName'});
+    for (const [k,user_id] of ['matt','tali'].entries()) {
+      db.t.shed_results.push({code:'ROOM'+i,user_id,players:2,place:i===3?2-k:k+1,finished_at:i===3?604800:0});
+    }
+  }
+  assert.equal(db.t.shed_profiles.find(x=>x.id==='tali').name,'NewName');
+  const score=async (uid,id)=>(await handle(db,uid,{op:'h2h',with:[id]})).body.h2h[id];
+  assert.deepEqual(await score('matt','tali'),{n:4,w:3,l:1,meRb:1,theyRb:3});
+  assert.deepEqual(await score('tali','matt'),{n:4,w:1,l:3,meRb:3,theyRb:1});
+});
+
+test('first-place highlights use the actual cards at the winning move', () => {
+  for(const kind of ['close','sweep','ordinary']) {
+    const g=Shed.newGame({players:3,seed:5});
+    g.phase='play';g.draw=[];g.turn=0;
+    const [me,rival]=g.players;
+    me.hand=[];me.up=[];me.down.length=1;
+    if(kind!=='sweep') rival.up.pop();
+    if(kind==='close') {rival.hand=[];rival.up=[];rival.down.length=1;}
+    if(kind==='ordinary') {me.hand=me.down;me.down=[];}
+    const result=kind==='ordinary'?Shed.play(g,0,[me.hand[0].id]):Shed.playBlind(g,0,me.down[0].id);
+    assert.ok(result.ok);
+    assert.equal(g.winner,0);
+    rival.down=[];rival.up=[];
+    assert.deepEqual(g.finishStats,{blind:kind!=='ordinary',close:kind==='close',sweep:kind==='sweep'});
+  }
 });

@@ -14,7 +14,7 @@ const newCode = () => Array.from({ length: 5 }, () => CODE_CHARS[Math.floor(Math
 const cleanName = n => String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 20);
 const reply = (body, status = 200) => ({ status, body });
 const SAVE_MAX = 200000; // bytes of saved progress per account (a heavy player's profiles are about 20 KB)
-const H2H_GAMES = 1000; // most recent games counted for head to head
+const H2H_PAGE = 200; // up to four opponents each, below the 1,000 row response limit
 
 // Abuse and cost limits. Fixed windows counted in the database (shed_hit), so they hold across edge function instances.
 const LIMITS = {
@@ -159,28 +159,29 @@ async function handle(db, uid, b, ip, ctx) {
     const others = [...new Set((Array.isArray(b.with) ? b.with : []).map(String))].filter(x => x && x !== uid && /^[\w-]{1,64}$/.test(x)).slice(0, 20);
     const out = {};
     if (!others.length) return reply({ ok: true, h2h: out });
-    const mineQuery = await db.from('shed_results').select('code,place,players').eq('user_id', uid).order('finished_at', { ascending: false }).limit(H2H_GAMES);
-    if (mineQuery.error) return reply({ error: 'Could not read results' }, 503);
-    const mine = mineQuery.data || [];
-    if (!mine.length) return reply({ ok: true, h2h: out });
-    const me = Object.fromEntries(mine.map(r => [r.code, r]));
-    // Each table has up to four opponents. Stay below the database row cap
-    // and fail closed instead of replacing a complete record with a partial one.
-    const theirs = [];
-    for (let i = 0; i < mine.length; i += 200) {
-      const codes = mine.slice(i, i + 200).map(r => r.code);
-      const page = await db.from('shed_results').select('code,user_id,place').in('user_id', others).in('code', codes);
+    // Keyset pagination on the unique table code keeps all seasons of a rivalry.
+    // Never publish a partial score when either half of a page fails.
+    let after;
+    for (;;) {
+      let query = db.from('shed_results').select('code,place,players').eq('user_id', uid).order('code').limit(H2H_PAGE);
+      if (after != null) query = query.gt('code', after);
+      const mine = await query;
+      if (mine.error) return reply({ error: 'Could not read results' }, 503);
+      if (!mine.data.length) break;
+      const me = new Map(mine.data.map(r => [r.code, r]));
+      const page = await db.from('shed_results').select('code,user_id,place').in('user_id', others).in('code', [...me.keys()]);
       if (page.error) return reply({ error: 'Could not read results' }, 503);
-      theirs.push(...page.data);
-    }
-    for (const r of theirs) {
-      const m = me[r.code];
-      if (!m) continue;
-      const h = out[r.user_id] = out[r.user_id] || { n: 0, w: 0, l: 0, meRb: 0, theyRb: 0 };
-      h.n++;
-      if (m.place < r.place) h.w++; else h.l++;
-      if (m.place === m.players) h.meRb++;
-      if (r.place === m.players) h.theyRb++;
+      for (const r of page.data) {
+        const m = me.get(r.code);
+        if (!m) continue;
+        const h = out[r.user_id] = out[r.user_id] || { n: 0, w: 0, l: 0, meRb: 0, theyRb: 0 };
+        h.n++;
+        if (m.place < r.place) h.w++; else h.l++;
+        if (m.place === m.players) h.meRb++;
+        if (r.place === m.players) h.theyRb++;
+      }
+      if (mine.data.length < H2H_PAGE) break;
+      after = mine.data[mine.data.length - 1].code;
     }
     return reply({ ok: true, h2h: out });
   }

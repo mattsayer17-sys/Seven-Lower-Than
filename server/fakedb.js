@@ -5,6 +5,7 @@ const clone = v => JSON.parse(JSON.stringify(v));
 class Q {
   constructor(db, name) { this.db = db; this.name = name; this.f = []; this.op = 'select'; this.ret = false; this.one = false; this.ord = null; this.desc = false; this.lim = null; }
   select() { if (this.op === 'update') this.ret = true; return this; }
+  gt(c, v) { this.f.push(r => r[c] > v); return this; }
   eq(c, v) { this.f.push(r => r[c] === v); return this; }
   is(c, v) { this.f.push(r => (r[c] === undefined ? null : r[c]) === v); return this; }
   in(c, a) { this.f.push(r => a.includes(r[c])); return this; }
@@ -23,7 +24,7 @@ class Q {
     const same = (a, b) => pk.every(k => a[k] === b[k]);
     if (this.op === 'select') {
       let out = rows.filter(match).map(clone);
-      if (this.ord) out.sort((a, b) => (a[this.ord] - b[this.ord]) * (this.desc ? -1 : 1));
+      if (this.ord) out.sort((a, b) => (a[this.ord] === b[this.ord] ? 0 : a[this.ord] > b[this.ord] ? 1 : -1) * (this.desc ? -1 : 1));
       if (this.lim != null) out = out.slice(0, this.lim);
       return { data: this.one ? out[0] || null : out, error: null };
     }
