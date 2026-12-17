@@ -1024,3 +1024,5 @@ body:has(#modal:not(.hidden)) #toast{visibility:hidden}
 .card.big:not(.ok):not(.no) .rsym{visibility:hidden}
 
 #trules:not(.quick){max-height:calc(100% - 16px);overflow-y:auto;touch-action:pan-y}
+
+@media (max-height:600px) and (orientation:portrait){.homeDeck .formation{--cw:min(15vw,6.6dvh);margin:4px 0 7px}}

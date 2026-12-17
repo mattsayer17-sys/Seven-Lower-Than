@@ -202,7 +202,7 @@ export function wireReplay(host, moment) {
   if (!moment) return;
   const box=document.createElement('div');
   box.className='clip';
-  box.innerHTML='<button class="btn">Watch &amp; share last card</button>';
+  box.innerHTML='<button class="btn">Watch &amp; share replay</button>';
   host.before(box);
   const button=box.querySelector('button');
   let cached;
@@ -212,15 +212,15 @@ export function wireReplay(host, moment) {
     // (which would replace our share controls and needs another user gesture).
     const dialog=document.createElement('dialog');
     dialog.className='replayPlayer';
-    dialog.setAttribute('aria-label','Last card replay');
+    dialog.setAttribute('aria-label','Winning sequence replay');
     dialog.innerHTML='<canvas aria-label="Final card replay"></canvas>'+
       '<button class="replayClose" aria-label="Close replay">×</button>'+
-      '<div class="replayActions"><p role="status">Loading replay…</p>'+
+      '<div class="replayActions"><p class="replayNotice">Replay includes player names</p><p role="status">Loading replay…</p>'+
       '<button class="btn again" hidden>Watch again</button>'+
       '<button class="btn primary send" disabled>Preparing…</button></div>';
     document.body.append(dialog);
     dialog.showModal();
-    const canvas=dialog.querySelector('canvas'), status=dialog.querySelector('p');
+    const canvas=dialog.querySelector('canvas'), status=dialog.querySelector('[role=status]');
     const send=dialog.querySelector('.send'), again=dialog.querySelector('.again');
     canvas.width=WIDTH;
     canvas.height=HEIGHT;

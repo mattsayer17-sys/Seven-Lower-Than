@@ -12,6 +12,12 @@ function end(players=2){
 }
 test('fixed formats and Joker matrix, two through five seats',()=>{
   assert.deepEqual(S.actionRanks(S.makeRuleset({format:'classic',jokers:true,skipOn:false})),['2','7','8','10']);
+  for(const format of [undefined,'classic','house','unknown']){
+    const rules=S.makeRuleset({format,jokers:true});
+    assert.equal(rules.ranks.Joker,undefined);
+    assert.equal(S.newGame({players:2,rules}).draw.length,34);
+    assert.ok(!T.cleanRules({format,jokers:true}).jokers);
+  }
   for(const n of [2,3,4,5]){
     const rules=end(n).rules;
     assert.deepEqual(S.actionRanks(rules),['2','3','4','7','8','10','Joker']);

@@ -59,7 +59,7 @@ const file = require('path').resolve(process.argv[2] || 'dist/index.html');
     await next();
     if(format){
       const ranks=await page.evaluate(()=>Shed.actionRanks(__ms.game().rules));
-      assert.equal(ranks.length,format==='extreme'?7:4);
+      assert.equal(ranks.length,format==='extreme'?7:3);
       for(const title of [...ranks,'Blind cards','The final flip']) await advance(title);
       await caption('You');
       await page.waitForFunction(()=>__ms.game().phase==='over');

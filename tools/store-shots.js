@@ -24,7 +24,7 @@ const SHOTS = [
   { k: 'burn', head: 'Burn the pile', sub: 'A 10 clears the table and gives you another turn.', scene: 3, tap: '10', play: true, wait: 500 },
   { k: 'rules', head: 'Your house rules', sub: 'Choose which cards skip, sting or turn invisible. Share your rules with a code.', prep: async p => {
     await p.click('#hPlay');
-    await p.click('#tabRules');
+    await p.click('#pickRules');
   } },
   { k: 'flip', head: 'One last flip', sub: 'Will your final card beat the pile or bring it all back?', scene: 5, tapDown: true },
   { k: 'friends', head: 'Play with friends', sub: 'Invite friends with a link or table code. Play with up to five people.', prep: async p => {
@@ -43,6 +43,7 @@ async function capture(browser, shot) {
   await page.setRequestInterception(true);
   page.on('request', r => !r.url().startsWith('http') || new URL(r.url()).origin === new URL(url).origin ? r.continue() : r.abort());
   await page.goto(url + (shot.scene != null ? '?show' : ''));
+  await page.evaluate(()=>document.querySelector('#boot')?.click());
   await page.waitForSelector('#boot', {hidden:true});
   await page.waitForSelector(shot.scene != null ? '#showbar button' : '#hPlay', {visible:true});
   await page.addStyleTag({content:'#toast{display:none!important}'});
@@ -60,7 +61,7 @@ async function capture(browser, shot) {
   if (shot.prep) await shot.prep(page);
   if (shot.tapDown) {
     await page.waitForSelector('.card.big.ok', {visible:true,timeout:8000});
-    await sleep(440);
+    await sleep(100);
   } else await sleep(shot.wait || 550);
   // the status line keeps its tip text out of the picture
   await page.evaluate(() => { const s = document.querySelector('#showbar'); if (s) s.remove(); });
@@ -75,7 +76,7 @@ async function capture(browser, shot) {
 // Frame: brand felt, headline in Bodoni-style display type, the screen in a rounded device outline.
 async function frame(browser, raw, shot, n) {
   const page = await browser.newPage();
-  await page.setViewport({ width: 1320, height: 2868, deviceScaleFactor: 1 });
+  await page.setViewport({ width: W*DPR, height: H*DPR, deviceScaleFactor: 1 });
   const img = 'data:image/png;base64,' + fs.readFileSync(raw).toString('base64');
   await page.setContent(`<!doctype html><html><head><style>
     html,body{margin:0;width:1320px;height:2868px;overflow:hidden}
@@ -84,12 +85,13 @@ async function frame(browser, raw, shot, n) {
     p{margin:34px 110px 0;font:500 50px/1.3 "Inter","Helvetica Neue",Arial,sans-serif;color:#f3ecdc;opacity:.86;text-align:center}
     .dev{position:absolute;top:480px;width:1060px;height:2304px;border-radius:68px;border:14px solid #0b0b0c;box-shadow:0 0 0 4px #c9a56a,0 40px 120px rgba(0,0,0,.55);overflow:hidden;background:#000}
     .dev img{width:100%;height:100%;object-fit:cover;object-position:top}
+    ${pad ? 'html,body{width:2064px;height:2752px}h1{margin-top:70px;font-size:115px}p{margin:24px 175px 0;font-size:52px}.dev{top:405px;width:1670px;height:2227px;border-radius:54px}.dev img{object-fit:fill}' : ''}
   </style></head><body><h1>${shot.head}</h1><p>${shot.sub}</p><div class="dev"><img src="${img}"></div></body></html>`);
   await page.evaluate(async () => {
     await document.images[0].decode();
     if (document.querySelector('p').getBoundingClientRect().bottom > 450) throw Error('Headline overflow');
   });
-  const out = path.join(OUT, '6.9', String(n).padStart(2, '0') + '-' + shot.k + '.png');
+  const out = path.join(OUT, pad?'13':'6.9', String(n).padStart(2, '0') + '-' + shot.k + '.png');
   await page.screenshot({ path: out });
   await page.close();
   return out;
@@ -103,11 +105,7 @@ async function frame(browser, raw, shot, n) {
   for (const s of SHOTS) {
     if (process.env.ONLY && !process.env.ONLY.split(',').includes(s.k)) { n++; continue; }
     const raw = await capture(browser, s);
-    if (pad) {
-      const dest = path.join(OUT,'13', String(n++).padStart(2,'0') + '-' + s.k + '.png');
-      fs.copyFileSync(raw,dest);
-      console.log('wrote',dest);
-    } else console.log('wrote', path.relative(ROOT, await frame(browser, raw, s, n++)));
+    console.log('wrote', path.relative(ROOT, await frame(browser, raw, s, n++)));
   }
   await browser.close();
 })().catch(e => { console.error(e); process.exit(1); });

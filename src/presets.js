@@ -15,7 +15,7 @@ const PRESETS = [
 ];
 
 const BASE = { sevensLower: true, lowerRank: '7', transparentOn: false, transparentRank: '4', skipOn: false, skipRank: '8', fourBurns: false, blindFollow: false, custom: [] };
-const KEYS = ['sevensLower', 'lowerRank', 'transparentOn', 'transparentRank', 'skipOn', 'skipRank', 'fourBurns', 'blindFollow', 'jokers', 'custom'];
+const KEYS = ['sevensLower', 'lowerRank', 'transparentOn', 'transparentRank', 'skipOn', 'skipRank', 'fourBurns', 'blindFollow', 'custom'];
 const clone = o => JSON.parse(JSON.stringify(o));
 
 // Fill in every house-rule field, so two settings that mean the same thing look the same.
@@ -37,7 +37,7 @@ function normalise(opts) {
     lowerRank: '7',
     transparentOn, transparentRank, skipOn, skipRank,
     fourBurns: o.fourBurns !== false,
-    blindFollow: !!o.blindFollow, jokers:!!o.jokers,
+    blindFollow: !!o.blindFollow,
     custom: v.map(r => { const c = { rank: r.rank, on: r.on !== false }; if (r.effect !== undefined) c.effect = r.effect; if (r.power !== undefined) c.power = r.power; return c; }),
   };
 }
@@ -45,7 +45,7 @@ function normalise(opts) {
 // Same rules? Ignores a card choice for a rule that is off, and the order of own rules.
 function same(a, b) {
   const x = normalise(a), y = normalise(b);
-  const side = o => JSON.stringify([o.transparentOn && o.transparentRank, o.skipOn && o.skipRank, o.fourBurns, o.blindFollow, !!o.jokers,
+  const side = o => JSON.stringify([o.transparentOn && o.transparentRank, o.skipOn && o.skipRank, o.fourBurns, o.blindFollow,
     o.custom.slice().sort((p, q) => (p.rank < q.rank ? -1 : 1)).map(r => [r.rank, r.on, r.effect === undefined ? null : r.effect, r.power === undefined ? null : r.power])]);
   return side(x) === side(y);
 }
@@ -61,7 +61,7 @@ const cleanName = n => String(n == null ? '' : n).replace(/[^\w '&!-]/g, '').tri
 
 function encode(opts, name) {
   const o = normalise(opts);
-  const body = { ...(o.jokers?{j:1}:{}), n: cleanName(name), s: 1, t: o.transparentOn ? o.transparentRank : 0, k: o.skipOn ? o.skipRank : 0, f: o.fourBurns ? 1 : 0, b: o.blindFollow ? 1 : 0,
+  const body = { n: cleanName(name), s: 1, t: o.transparentOn ? o.transparentRank : 0, k: o.skipOn ? o.skipRank : 0, f: o.fourBurns ? 1 : 0, b: o.blindFollow ? 1 : 0,
     c: o.custom.map(r => [r.rank, r.effect === undefined ? '' : r.effect, r.power === undefined ? '' : r.power, r.on ? 1 : 0]) };
   const payload = b64.enc(JSON.stringify(body));
   return 'H1-' + payload + '-' + check(payload);
@@ -99,7 +99,7 @@ function decode(code) {
   if (b.k) { if (!step({ type: 'flag', key: 'skipOn', value: true, rank: String(b.k) })) return bad(r.error); }
   if (b.f === 1) o.fourBurns = true;
   if (b.b === 1) o.blindFollow = true;
-  o.jokers = b.j === 1;
+  // Ignore legacy House Rules Joker flags. Only Extreme deals Jokers.
   const seen = {};
   for (const c of b.c.slice(0, 20)) {
     if (!Array.isArray(c)) return bad('The code is damaged');

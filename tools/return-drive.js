@@ -60,7 +60,7 @@ const url = require('node:url').pathToFileURL(path.resolve(process.argv[2] || 'd
    p.h2h['cpu-hard']={w:5,l:4};
    for(let i=0;i<3;i++) p.daily[new Date(Date.now()-i*86400000).toISOString().slice(0,10)]={res:'win',turns:78,picked:3};
    localStorage.setItem('ms.profiles',JSON.stringify({cur:p.id,list:[p]}));
-   localStorage.setItem('ms.settings',JSON.stringify({...window.__ms.settings(),mode:'online',cpu:['hard','normal','normal','normal'],transparentOn:true,transparentRank:'4'}));
+   localStorage.setItem('ms.settings',JSON.stringify({...window.__ms.settings(),mode:'online',format:'house',cpu:['hard','normal','normal','normal'],transparentOn:true,transparentRank:'4'}));
   });
   await page.reload();
   await visible('#hQuick.primary');

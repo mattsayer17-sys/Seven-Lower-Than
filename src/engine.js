@@ -87,7 +87,7 @@
       if (r.effect !== undefined) ranks[r.rank].effect = r.effect === 'none' ? null : r.effect;
       if (r.power !== undefined) ranks[r.rank].power = r.power;
     }
-    if (opts.jokers === true) ranks.Joker = { power:15, effect:'joker', extras:2 };
+    if (opts.format === 'extreme') ranks.Joker = { power:15, effect:'joker', extras:2 };
     return {
       ranks,
       ...(opts.format ? {format:opts.format} : {}),

@@ -16,7 +16,7 @@ export const store = {
     fast: false,
     motion: 'normal',
     mode: 'cpu',
-    format: 'classic', jokers:false,
+    format: 'classic',
     saved: [],
     sevensLower: true,
     // the standard rules out of the box (Matt, 6 Dec): 2 resets, 7 lower (a 7 can go on a 7), 8 skips a go, 10 burns
@@ -166,6 +166,7 @@ try {
 if (!FELTS[store.settings.felt]) store.settings.felt = 'green';
 if (!Array.isArray(store.settings.cpu) || store.settings.cpu.length < 4) store.settings.cpu = ['normal', 'normal', 'normal', 'normal'];
 store.settings.cpu = store.settings.cpu.map(k => k in SKILL ? k : 'normal');
+delete store.settings.jokers;
 Object.assign(store.settings, Presets.normalise(store.settings));
 if (!Shed.PICKABLE.includes(store.settings.stingerRank)) store.settings.stingerRank = '3';
 if (!['normal', 'fast', 'off'].includes(store.settings.motion)) store.settings.motion = 'normal';
