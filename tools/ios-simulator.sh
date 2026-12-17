@@ -57,7 +57,7 @@ data=$(xcrun simctl get_app_container "$id" "$bundle" data)
 file="$data/Documents/layout-check.txt"
 SIMCTL_CHILD_SHIPHEAD_LAYOUT_CHECK="$(cat tools/ios-layout-check.js)" xcrun simctl launch "$id" "$bundle"
 last=""
-for ((i=0;i<150;i++)); do
+for ((i=0;i<240;i++)); do
   sleep 1
   [[ -s "$file" ]] || continue
   result=$(cat "$file")
@@ -67,7 +67,7 @@ for ((i=0;i<150;i++)); do
   case "$result" in
     PASS) exit 0 ;;
     FAIL*) break ;;
-    home\ *|login\ *|password\ *|history\ *|account\ *|signin\ *|guide\ *|daily\ *|lesson\ *|setup\ *|swap\ *|play\ *) capture_screen "$out/${result%% *}.png" ;;
+    offer\ *|home\ *|login\ *|password\ *|history\ *|account\ *|signin\ *|guide\ *|daily\ *|lesson\ *|setup\ *|swap\ *|play\ *) capture_screen "$out/${result%% *}.png" ;;
   esac
 done
 capture_screen "$out/failed.png" || true

@@ -31,7 +31,16 @@ window.addEventListener('load', async () => {
     await sleep(3000);
   };
   try {
-    await wait(() => visible('#hLearn') && !document.querySelector('#boot'), 'home');
+    // WebKit can relaunch during simulator startup. The second launch
+    // legitimately offers backup before the title animation finishes.
+    await wait(() => !document.querySelector('#boot') &&
+      (visible('#hLearn') || (visible('#svBack') && visible('#svSwitch') && visible('#svMail'))), 'startup');
+    if (!visible('#hLearn')) {
+      if (document.querySelector('#svBack').textContent.trim() !== 'Not now') throw Error('Unexpected login prompt');
+      await screen('offer', ['#svMail','#svApple','#svGoogle','#svBack']);
+      click('#svBack');
+    }
+    await wait(() => visible('#hLearn'), 'home');
     if (window.Capacitor?.isNativePlatform() && !window.Capacitor.isPluginAvailable('ShipNative')) {
       throw Error('Missing ShipNative heartbeat plugin');
     }

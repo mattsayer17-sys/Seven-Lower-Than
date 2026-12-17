@@ -27,6 +27,8 @@ const url = require('node:url').pathToFileURL(require('node:path').resolve(proce
     assert.equal(await page.evaluate(()=>localStorage.getItem('ms.backupLaunch')),'first');
     await page.reload();
     await page.waitForSelector('#svBack',{visible:true,timeout:12000});
+    await page.waitForSelector('#boot',{hidden:true});
+    assert.equal(await page.$eval('#svBack',b=>b.textContent.trim()),'Not now');
     await page.tap('#svBack');
     await page.waitForSelector('#hLearn');
     await page.reload();
