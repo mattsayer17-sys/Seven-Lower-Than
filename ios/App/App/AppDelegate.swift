@@ -70,7 +70,9 @@ public class ShipNativePlugin: CAPPlugin, CAPBridgedPlugin {
     ]
 
     private var engine: CHHapticEngine?
-    private var players: [AVAudioPlayer] = []
+    // Keep audio session setup and decoding off the main thread, including the opening deal.
+    private let audioQueue = DispatchQueue(label: "com.playshiphead.effects", qos: .userInitiated)
+    private var players: [String: [AVAudioPlayer]] = [:]
     private let effects: Set<String> = ["play","deal","burn","stung","pick","boom","heart","win","lose","rise"]
 
     @objc func playEffect(_ call: CAPPluginCall) {
@@ -78,23 +80,33 @@ public class ShipNativePlugin: CAPPlugin, CAPBridgedPlugin {
               let url = Bundle.main.url(forResource: name, withExtension: "mp3", subdirectory: "public/sfx")
         else { call.reject("Missing sound"); return }
         let volume = Float(min(1, max(0, call.getDouble("volume") ?? 0.8)))
+        let requested = ProcessInfo.processInfo.systemUptime
         DispatchQueue.main.async { [weak self] in
             guard let self = self, UIApplication.shared.applicationState == .active else { call.resolve(); return }
-            do {
-                self.players.removeAll { !$0.isPlaying }
-                if self.players.count >= 8 { self.players.removeFirst().stop() }
-                let player = try AVAudioPlayer(contentsOf: url)
-                player.volume = volume
-                guard player.play() else { call.reject("Could not start sound"); return }
-                self.players.append(player)
-                call.resolve()
-            } catch { call.reject(error.localizedDescription) }
+            self.audioQueue.async {
+                // Discard stale cues rather than playing a backlog when audio wakes.
+                guard ProcessInfo.processInfo.systemUptime - requested < 0.5 else { call.resolve(); return }
+                do {
+                    let player: AVAudioPlayer
+                    if let idle = self.players[name]?.first(where: { !$0.isPlaying }) {
+                        player = idle
+                        player.currentTime = 0
+                    } else {
+                        guard (self.players[name]?.count ?? 0) < 4 else { call.resolve(); return }
+                        player = try AVAudioPlayer(contentsOf: url)
+                        self.players[name, default: []].append(player)
+                    }
+                    player.volume = volume
+                    guard player.play() else { call.reject("Could not start sound"); return }
+                    call.resolve()
+                } catch { call.reject(error.localizedDescription) }
+            }
         }
     }
 
     @objc func stopEffects(_ call: CAPPluginCall) {
-        DispatchQueue.main.async { [weak self] in
-            self?.players.forEach { $0.stop() }
+        audioQueue.async { [weak self] in
+            self?.players.values.forEach { pool in pool.forEach { $0.stop() } }
             self?.players.removeAll()
             call.resolve()
         }
@@ -133,13 +145,15 @@ public class ShipNativePlugin: CAPPlugin, CAPBridgedPlugin {
 
     // Playback category: the card sounds play even with the ring/silent switch on, and music elsewhere keeps playing.
     @objc func setAudioSession(_ call: CAPPluginCall) {
-        do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
-            try session.setActive(true)
-            call.resolve()
-        } catch {
-            call.reject("audio session: \(error.localizedDescription)")
+        audioQueue.async {
+            do {
+                let session = AVAudioSession.sharedInstance()
+                try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+                try session.setActive(true)
+                call.resolve()
+            } catch {
+                call.reject("audio session: \(error.localizedDescription)")
+            }
         }
     }
 

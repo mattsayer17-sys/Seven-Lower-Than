@@ -36,7 +36,12 @@ workflows:
       - name: Signing profiles
         script: xcode-project use-profiles
       - name: Build number
-        script: cd ios/App && agvtool new-version -all $BUILD_NUMBER  # Codemagic's own counter, rises every build
+        script: |
+          # The first 26 run timed out in Simulator before signing or uploading.
+          number="$BUILD_NUMBER"
+          if [ "$CM_TAG" = "ios-1.0-b26-retry1" ] || [ "$BUILD_NUMBER" = 27 ]; then number=26; fi
+          echo "TestFlight build $number"
+          cd ios/App && agvtool new-version -all "$number"
       - name: Build the app
         script: xcode-project build-ipa --project ios/App/App.xcodeproj --scheme App
     artifacts:

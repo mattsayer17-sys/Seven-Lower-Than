@@ -2,6 +2,7 @@
 window.__MS_NO_STATS = true;
 window.addEventListener('load', async () => {
   const report = text => window.webkit.messageHandlers.layoutCheck.postMessage(text);
+  window.addEventListener('error', e => report('FAIL ' + e.message + ' line ' + e.lineno));
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   const wait = async (check, label) => {
     for (let i = 0; i < 200; i++) {
@@ -51,7 +52,9 @@ window.addEventListener('load', async () => {
     await screen('daily', ['#dDeal','#dBack','#dX']);
     click('#dBack');
     await wait(() => visible('#hLearn'), 'return from daily');
+    report('starting lesson');
     click('#hLearn');
+    report('waiting for lesson deal');
     await wait(() => visible('#capNext') && !document.querySelector('#capNext').disabled, 'deal');
     click('#capNext');
     await wait(() => visible('#capNext') && document.querySelector('#capT').textContent.includes('Your nine cards'), 'lesson');
