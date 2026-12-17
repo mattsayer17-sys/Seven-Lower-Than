@@ -103,7 +103,7 @@
         const r = await fetch(base + '/auth/v1/user', { headers: await auth() });
         if (!r.ok) return null;
         const u = await r.json();
-        return { email: u.email || null, pending: u.new_email || null, anon: !!u.is_anonymous };
+        return { providers: (u.identities || []).map(i => ({ google: 'Google', apple: 'Apple', email: 'Email code' })[i.provider]).filter(Boolean), email: u.email || null, pending: u.new_email || null, anon: !!u.is_anonymous };
       },
       async addEmail(email) {
         const r = await fetch(base + '/auth/v1/user', { method: 'PUT', headers: await auth(), body: JSON.stringify({ email }) });
@@ -120,6 +120,42 @@
         if (!r.ok || !j.access_token) return { ok: false, error: authError(j, 'That code did not work. Check it, or send a new one') };
         keep(j);
         return { ok: true, uid: j.user.id };
+      },
+      async signOutHere(owner) {
+        if (!owner || owner !== session?.uid) return false;
+        const headers = await auth();
+        if (session?.uid !== owner) return false;
+        const r = await fetch(base + '/auth/v1/logout?scope=local', { method:'POST', headers });
+        if (!r.ok || session?.uid !== owner) return false;
+        save(null);
+        return true;
+      },
+      async passwordSignIn(email, password) {
+        const body = { email, password };
+        if (cfg.captcha) body.gotrue_meta_security = { captcha_token: await cfg.captcha() };
+        const r = await fetch(base + '/auth/v1/token?grant_type=password', {
+          method: 'POST', headers: plain, body: JSON.stringify(body)
+        });
+        const j = await r.json();
+        if (!r.ok || !j.user?.id || !j.access_token || !j.refresh_token || j.user.is_anonymous)
+          return { ok:false, error:r.status === 429 ? 'Wait a minute and try again.' :
+            'Could not sign in. Check your email and password or request a reset code.' };
+        keep(j);
+        return { ok:true, uid:j.user.id };
+      },
+      // Only after a fresh verified email challenge. Never create a new
+      // anonymous session to update a password if that challenge expires.
+      async setPassword(password, owner) {
+        if (!owner || session?.uid !== owner || !session.linked || Date.now() >= session.exp)
+          return { ok:false, error:'Please verify your email again.' };
+        const r = await fetch(base + '/auth/v1/user', {
+          method:'PUT', headers:{ ...plain, Authorization:'Bearer ' + session.access },
+          body:JSON.stringify({ password })
+        });
+        const user = await r.json();
+        if (r.ok && user.id === owner && session?.uid === owner) return { ok:true };
+        return { ok:false, error:user.code === 'same_password' || user.error_code === 'same_password' ?
+          'Choose a different password.' : 'Could not save this password. Try a longer, unique password or request a new code.' };
       },
       async sendSignIn(email) {
         const body = { email, create_user: false };
@@ -140,6 +176,7 @@
         const r = await fetch(base + '/auth/v1/user/identities/authorize?' + q + '&skip_http_redirect=true', { headers: await auth() });
         let j = {};
         try { j = await r.json(); } catch (e) {}
+        if (j.error_code === 'manual_linking_disabled') throw Error(j.error_code);
         return r.ok && j.url ? j.url : null;
       },
       // The callback is tied to the device that started this request.
@@ -169,6 +206,15 @@
         return rows[0] || null;
       },
       // The tables I am sitting at that are not finished, with whether it is my go.
+      // Only the authenticated player's finishes. RLS enforces ownership too.
+      async finishes(offset = 0) {
+        const owner = session?.uid;
+        if (!owner) return [];
+        const rows = await rest('shed_results?user_id=eq.' + encodeURIComponent(owner) +
+          '&select=code,place,players,finished_at&order=finished_at.desc,code.desc&limit=100&offset=' + offset);
+        if (owner !== session?.uid) throw Error('Account changed');
+        return rows;
+      },
       async mine() {
         await token();
         const seats = await rest('shed_seats?user_id=eq.' + session.uid + '&select=code');

@@ -1,3 +1,4 @@
+import { store } from './state.js';
 import SaveFields from '../savefields.js';
 import { $, esc } from './dom.js';
 import { showModal } from './sheets.js';
@@ -5,6 +6,7 @@ import { getTransport } from './online.js';
 import CFG from '../online-config.js';
 import { plugin, isNative } from './native.js';
 
+const canSignOut = () => !store.remote && (store.game?.meta?.lobby || store.game?.phase === 'over');
 const get = key => { try { return localStorage.getItem(key); } catch { return null; } };
 const set = (key, value) => {
   try {
@@ -93,14 +95,15 @@ export function wireSaveNudge(back) {
 export function saveCardHTML() {
   if (!CFG.saveProgress) return '';
   const saved = isSaved(), pending = get(DIRTY) || (saved && !get(OWNER));
-  const title = pending ? 'Check your backup' : saved ? 'Record backed up' : 'Keep your record';
-  const detail = pending ? 'Your latest results are on this phone.' : saved ? 'Wins against friends and the computer' : 'Sign in to back up your wins and streaks.';
+  const title = pending ? 'Check your backup' : saved ? 'Record backed up' : 'Guest player';
+  const detail = pending ? 'Your latest results are on this phone.' : saved ? 'Wins against friends and the computer' : 'Back up your games or restore a previous record.';
   return '<div class="savecard" id="saveCard"><span><b>' + title + '</b><small id="saveWho">' + detail +
     '</small></span>' + (pending ? '<button class="btn" id="saveRetry">Check</button>' :
-    saved ? '' : '<button class="btn" id="saveGo2">Sign in</button>') + '</div>';
+    saved ? '' : '<div class="accountActions"><button class="btn primary" id="saveGo2">Sign up</button><button class="btn" id="svExisting">Sign in</button></div>') + '</div>';
 }
 export function wireSaveCard(back) {
   const go = $('#saveGo2'), retry = $('#saveRetry');
+  if ($('#svExisting')) $('#svExisting').onclick = () => showSaveFlow('signin', back);
   if (go) go.onclick = () => showSaveFlow('save', back);
   if (retry) retry.onclick = async () => {
     retry.disabled = true;
@@ -111,10 +114,37 @@ export function wireSaveCard(back) {
     if (!a || a.anon || (isSaved() && get(OWNER) && t.uid !== get(OWNER))) return showSaveFlow('signin', back);
     await afterSignIn(back);
   };
-  if (isSaved() && !retry) {
+  if (isSaved() || retry) {
     const who = $('#saveWho');
     getTransport().account().then(a => {
-      if (who?.isConnected && a?.email && !a.anon) who.textContent = a.email;
+      if (!who?.isConnected) return;
+      if (a && !a.anon) {
+        if (!retry && canSignOut()) {
+          const out = document.createElement('button');
+          out.className = 'linkbtn';
+          out.id = 'signOutHere';
+          out.textContent = 'Sign out';
+          out.onclick = () => signOutHere(back);
+          who.closest('.savecard').after(out);
+        }
+        if (a.email && !retry) {
+          const change = document.createElement('button');
+          change.className = 'linkbtn';
+          change.textContent = 'Set or reset password';
+          change.onclick = () => emailStep(true, back, '', 'reset', a.email);
+          who.closest('.savecard').after(change);
+        }
+        who.textContent = [a.email, a.providers?.join(' · ')].filter(Boolean).join(' · ');
+      } else {
+        who.textContent = 'Sign in again to check your account.';
+        if (!retry) {
+          const button = document.createElement('button');
+          button.className = 'btn';
+          button.textContent = 'Sign in';
+          button.onclick = () => showSaveFlow('signin', back);
+          who.closest('.savecard').append(button);
+        }
+      }
     }).catch(() => {});
   }
 }
@@ -123,36 +153,109 @@ function message(title, text, done) {
   $('#svDone').onclick = done;
 }
 
-function showSaveFlow(mode, back) {
+async function signOutHere(back) {
+  const t = getTransport(), owner = get(OWNER);
+  showModal('<h2>Sign out on this device?</h2><p>We’ll back up your profiles first, then remove the local copy from this device. Your account stays active. Sign in again to restore your games.</p><p class="note err" role="status" id="outNote"></p><div class="btns"><button class="btn" id="outBack">Cancel</button><button class="btn primary" id="outConfirm">Sign out</button></div>');
+  $('#outBack').onclick = back;
+  $('#outConfirm').onclick = async () => {
+    const note = $('#outNote');
+    $('#outConfirm').disabled = $('#outBack').disabled = true;
+    note.textContent = 'Checking backup…';
+    try {
+      if (!canSignOut() || !owner || owner !== t.uid || !await backupSoon() || get(DIRTY) ||
+          !note.isConnected || !await t.signOutHere(owner)) throw Error();
+      for (const key of [...SaveFields.keys, OWNER, REV, SAVED, AUTH, DIRTY, 'ms.online.session']) set(key, null);
+      location.reload();
+    } catch {
+      if (!note.isConnected) return;
+      note.textContent = 'Could not confirm backup and sign-out. Your local record is still here.';
+      $('#outBack').disabled = false;
+    }
+  };
+}
+
+export function showSaveFlow(mode, back) {
   const signin = mode === 'signin';
-  showModal('<h2>' + (signin ? 'Restore a record' : 'Keep your record') + '</h2><p>' +
-    (signin ? 'Use the account you saved with. You can review the record before restoring it.' :
-      'Back up all player profiles on this phone, including wins, streaks and your record against each opponent.') + '</p>' +
+  showModal('<h2>' + (signin ? 'Sign in' : 'Sign up') + '</h2><p>' +
+    (signin ? 'Use your existing account. Review your saved games before restoring them.' :
+      'Create an account to back up every player profile on this phone, including games, wins and streaks.') + '</p>' +
     '<div class="saveChoices">' + (CFG.socialSignIn ?
       '<button class="btn" id="svApple">Continue with Apple</button><button class="btn" id="svGoogle">Continue with Google</button>' : '') +
-    '<button class="btn" id="svMail">Continue with email</button></div>' +
+    '<button class="btn" id="svPassword">Email and password</button>' +
+    '<button class="btn" id="svMail">One-time email code</button></div>' +
     '<div class="saveLinks">' + (isSaved() ? '' : '<button class="linkbtn" id="svSwitch">' +
-    (signin ? 'Back up this phone instead' : 'Already saved? Restore your record') + '</button>') +
+    (signin ? 'New here? Sign up' : 'Already have an account? Sign in') + '</button>') +
     '<button class="lnk" id="svBack">Not now</button></div><p class="legal"><a href="https://playshiphead.com/privacy" target="_blank" rel="noopener">Privacy policy</a></p>');
   $('#svBack').onclick = back;
   if ($('#svSwitch')) $('#svSwitch').onclick = () => showSaveFlow(signin ? 'save' : 'signin', back);
-  $('#svMail').onclick = () => emailStep(signin, back);
+  const options = () => showSaveFlow(mode, back);
+  $('#svMail').onclick = () => emailStep(signin, options, '', '', '', back);
+  $('#svPassword').onclick = () => signin ? passwordForm(options, back) : emailStep(false, options, '', 'create', '', back);
   for (const name of ['Apple', 'Google']) {
     const b = $('#sv' + name);
     if (b) b.onclick = () => social(name.toLowerCase(), !signin, back);
   }
 }
 
-function emailStep(signin, back, email = '') {
+function passwordForm(back, done, owner = null, current = false) {
+  const create = !!owner;
+  showModal('<h2>' + (create ? 'Set a password' : 'Sign in with email') + '</h2>' +
+    (create ? '<p>Your email is verified. Use at least 10 characters.</p>' : '') +
+    '<form id="passForm">' + (create ? '' :
+      '<label class="flab" for="passEmail">Email</label><div class="inp"><input type="email" autocomplete="username" id="passEmail" required></div>') +
+    '<label class="flab" for="passEntry">' + (create ? 'New password' : 'Password') +
+    '</label><div class="inp"><input type="password" required id="passEntry" autocomplete="' +
+    (create ? 'new-password" minlength="10' : 'current-password') + '"></div>' +
+    (create ? '<label class="flab" for="passConfirm">Confirm password</label><div class="inp"><input id="passConfirm" autocomplete="new-password" required type="password"></div>' :
+      '<button type="button" class="linkbtn" id="passForgot">Forgot password?</button>') +
+    '<div class="note err" role="status" id="passNote"></div><div class="btns"><button class="btn" type="button" id="passBack">' +
+    (create ? 'Use codes instead' : 'Back') + '</button><button class="btn primary" id="passSubmit">' +
+    (create ? 'Save password' : 'Sign in') + '</button></div></form>');
+  const form = $('#passForm'), note = $('#passNote'), t = getTransport();
+  const finish = current ? done : () => afterSignIn(done);
+  $('#passBack').onclick = create ? finish : back;
+  if (!create) $('#passForgot').onclick = () => emailStep(true, () => passwordForm(back, done), '', 'reset', $('#passEmail').value.trim(), done);
+  form.onsubmit = async e => {
+    e.preventDefault();
+    if ($('#passSubmit').disabled) return;
+    const password = $('#passEntry').value;
+    if (create && password !== $('#passConfirm').value) {
+      note.textContent = 'Passwords do not match.';
+      return;
+    }
+    for (const el of form.elements) el.disabled = true;
+    note.textContent = create ? 'Saving password…' : 'Signing in…';
+    let r;
+    try {
+      r = create ? await t.setPassword(password, owner) :
+        await t.passwordSignIn($('#passEmail').value.trim().toLowerCase(), password);
+    } catch { r = { error:'Check your connection and try again.' }; }
+    if (!form.isConnected) return;
+    if (!r.ok) {
+      note.textContent = r.error;
+      for (const el of form.elements) el.disabled = false;
+      return;
+    }
+    form.reset();
+    if (create) return message('Password saved', 'Use your email and new password to sign in.', finish);
+    await afterSignIn(done);
+  };
+}
+
+function emailStep(signin, back, email = '', purpose = '', initial = '', done = back) {
   const verify = !!email;
-  showModal('<h2>' + (verify ? 'Check your email' : 'Continue with email') + '</h2><p>' +
+  showModal('<h2>' + (verify ? 'Check your email' : purpose === 'reset' ? 'Reset password' : 'Continue with email') + '</h2><p>' +
     (verify ? 'Enter the code sent to <b>' + esc(email) + '</b>.' :
-      'We’ll email you a one-time code. No password needed.') + '</p><form id="svForm"><div class="inp">' +
+      purpose ? 'Verify your email with a one-time code before choosing your password.' : 'We’ll email you a one-time code. No password needed.') + '</p><form id="svForm"><div class="inp">' +
     (verify ? '<input id="svCode" required inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{6,8}" placeholder="Enter code" aria-label="Code">' :
       '<input id="svEmail" required type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" aria-label="Email">') +
     '</div><div class="note err" id="svNote" role="status"></div><div class="btns"><button class="btn" type="button" id="svBack">Back</button><button type="submit" class="btn primary" id="svSend">' +
     (verify ? 'Confirm' : 'Send code') + '</button></div></form>');
-  $('#svBack').onclick = () => verify ? emailStep(signin, back) : showSaveFlow(signin ? 'signin' : 'save', back);
+  if (!verify) {
+    $('#svEmail').value = initial;
+    if (purpose === 'reset' && isSaved() && initial) $('#svEmail').readOnly = true;
+  }
+  $('#svBack').onclick = () => verify ? emailStep(signin, back, '', purpose, email, done) : back();
   const form = $('#svForm');
   form.onsubmit = async e => {
     e.preventDefault();
@@ -174,8 +277,14 @@ function emailStep(signin, back, email = '') {
       $('#svBack').disabled = false;
       return;
     }
-    if (!verify) return emailStep(signin, back, addr);
-    await afterSignIn(back);
+    if (!verify) return emailStep(signin, back, addr, purpose, initial, done);
+    if (purpose) {
+      if (isSaved() && t.uid === get(OWNER)) return passwordForm(back, done, t.uid, true);
+      set(SAVED, null);
+      set(DIRTY, 'check');
+      return passwordForm(back, done, t.uid);
+    }
+    await afterSignIn(done);
   };
 }
 
@@ -198,7 +307,7 @@ async function afterSignIn(done) {
     const ok = await backupSoon();
     message(ok ? 'Record backed up' : 'Backup pending', ok ?
       'Your results are saved. Future games will back up automatically.' :
-      'Your results are on this phone. Open My record to check the backup.', done);
+      'Your results are on this phone. Open My account to check the backup.', done);
   };
   if (r.body.save === null) return upload();
   const summary = data => {
@@ -225,17 +334,27 @@ async function afterSignIn(done) {
 
 async function social(provider, linking, done) {
   const t = getTransport(), native = isNative();
+  const group = $('.saveChoices');
+  if (!group || group.inert) return;
+  group.inert = true;
   const redirect = native ? 'com.playshiphead.app://callback' : location.origin + location.pathname;
   try {
     const verifier = Array.from(crypto.getRandomValues(new Uint8Array(32)), v => v.toString(16).padStart(2, '0')).join('');
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
     const challenge = btoa(String.fromCharCode(...new Uint8Array(digest))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/, '');
     const url = await t.oauthUrl(provider, redirect, linking, challenge);
+    if (!group.isConnected) return;
     if (!url || !set(AUTH, JSON.stringify({ verifier, at: Date.now() }))) throw Error();
     if (native) await plugin('Browser').open({ url, presentationStyle: 'popover' });
     else location.href = url;
-  } catch {
-    message('Sign-in unavailable', 'Check your connection or try email instead.', done);
+  } catch (error) {
+    if (!group.isConnected) return;
+    set(AUTH, null);
+    message('Could not start sign-in', error?.message === 'manual_linking_disabled' ?
+      'This guest record cannot be linked right now. Try email or sign in to an existing account.' :
+      'Your record is still on this phone. Try again or use an email code.', done);
+  } finally {
+    group.inert = false;
   }
 }
 
@@ -248,6 +367,6 @@ export async function finishSocialReturn(url, done) {
   const t = getTransport();
   const r = code && Date.now() - request.at < 900000 &&
     await t.finishOAuth(code, request.verifier).catch(() => null);
-  if (!r?.ok) return message('Could not sign in', 'Try again or choose Restore if you already saved a record.', done);
+  if (!r?.ok) return message('Could not sign in', 'Try again or choose Sign in if you already have an account.', done);
   await afterSignIn(done);
 }

@@ -125,3 +125,25 @@ test('saved records never fall back to a new anonymous account after a 401', asy
   assert.equal(t.uid,'saved');
   assert.equal(calls.some(c=>c.url.includes('signup')),false);
 });
+
+test('password login, account-bound change, private paginated results and local logout', async () => {
+  const {f,calls} = fakeFetch(url => {
+    if (url.includes('grant_type=password')) return {...login(), body:{...login().body,user:{id:'u1',is_anonymous:false}}};
+    if (url.includes('shed_results')) return {status:200,body:[]};
+    return {status:200,body:{id:'u1'}};
+  });
+  global.fetch=f;
+  const t=Net.supabaseTransport({...cfg,captcha:async()=>'challenge'});
+  assert.equal((await t.passwordSignIn('a@example.com','sample')).ok,true);
+  assert.equal(JSON.parse(calls[0].opt.body).gotrue_meta_security.captcha_token,'challenge');
+  assert.equal((await t.setPassword('sample','wrong')).ok,false);
+  assert.equal(calls.length,1);
+  assert.equal((await t.setPassword('sample','u1')).ok,true);
+  assert.equal(calls[1].opt.headers.Authorization,'Bearer tok1');
+  assert.deepEqual(await t.finishes(100),[]);
+  assert.match(calls[2].url,/user_id=eq.u1.*offset=100/);
+  assert.equal(await t.signOutHere('u1'),true);
+  assert.match(calls[3].url,/logout[?]scope=local/);
+  assert.equal(t.uid,null);
+  assert.deepEqual(await t.finishes(),[]);
+});

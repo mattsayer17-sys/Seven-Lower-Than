@@ -965,7 +965,7 @@ body:has(#modal:not(.hidden)) #toast{visibility:hidden}
 
 .club .homeHelp{justify-content:space-evenly;gap:0}
 .club .homeHelp:before{display:none}
-.club .homeHelp #hProfile{order:3}
+.club .homeHelp #hRecord{order:3}
 .club .homeHelp .lnk,.club .homeHelp #hHow{padding:0 3px;font-size:clamp(12px,3.45vw,14px);min-width:44px}
 .sheet .saveChoices{display:grid;gap:10px;margin:18px 0 8px}
 .saveChoices .btn{width:100%;min-height:48px}
@@ -1003,7 +1003,7 @@ body:has(#modal:not(.hidden)) #toast{visibility:hidden}
  .homeDeck .spread{--cw:min(10vw,16dvh,129px)}
 }
 
-.homeDeck .formation{--cw:min(18vw,10dvh,89px);height:calc(3.36 * var(--cw));margin:12px 0 16px}
+.homeDeck .formation{--cw:min(15vw,7.8dvh,89px);height:calc(3.36 * var(--cw));margin:12px 0 16px}
 .club .formation i{left:calc(50% + (var(--col) * 1.08 - .5) * var(--cw));top:0;animation:none!important;transform-origin:50% 100%}
 .club .formation i:nth-child(n+4){top:calc(var(--cw)*.38)}
 .club .formation i:nth-child(n+7){top:calc(var(--cw)*1.92);left:calc(50% + (var(--col) * .61 - .5) * var(--cw))}
@@ -1026,3 +1026,22 @@ body:has(#modal:not(.hidden)) #toast{visibility:hidden}
 #trules:not(.quick){max-height:calc(100% - 16px);overflow-y:auto;touch-action:pan-y}
 
 @media (max-height:600px) and (orientation:portrait){.homeDeck .formation{--cw:min(15vw,6.6dvh);margin:4px 0 7px}}
+
+#passForgot,#signOutHere,.sheet .savecard~.linkbtn{min-height:44px;padding:6px 9px}
+#passForm .inp input{width:100%;min-width:0;font-size:16px}
+.accountBar,.accountActions{display:flex;align-items:center;justify-content:center;gap:6px}
+.accountBar{margin:5px 0 0;max-width:100%}
+.accountBar button{min-height:44px;padding:0 10px;font:700 clamp(13px,3.6vw,16px) system-ui;color:#ffeaca;background:#102743;border:1px solid #efd09b70;border-radius:14px;white-space:nowrap}
+.accountBar #hSignUp{background:#efd09b;color:#102743}
+#saveCard{flex-wrap:wrap}
+.accountActions{width:100%}
+.accountActions button{flex:1}
+.gamesOpen,#gamesMore{width:100%;margin:10px 0}
+#gamesMore[hidden]{display:none}
+.gameRow{display:flex;justify-content:space-between;gap:8px;padding:12px 0;border-bottom:1px solid #ffffff24;font-size:15px}
+.gameRow div:last-child{text-align:right;color:#f5d599}
+.gameRow small{display:block;color:#c2cdd7;font-size:12px;margin-top:4px}
+#gamesSync{color:#d0dae6;text-align:center;font-size:14px}
+@media(max-width:360px),(max-height:480px){.accountBar button{padding:0 6px;font-size:12px}.accountBar{gap:4px}}
+@media(max-height:700px) and (orientation:portrait){.homeDeck .formation{--cw:min(14vw,6.4dvh)}}
+@media(max-height:600px) and (orientation:portrait){.homeDeck .formation{--cw:min(13vw,5dvh)}}

@@ -305,6 +305,11 @@ function recordGame(g, meIdx, youMouse) {
     if (recent.includes(code)) return;
     p.onlineResults = [code, ...recent];
   }
+  // Keep the same eligibility and deduplication rules as the profile totals.
+  // Daily results already have a permanent per-day entry.
+  if (!g.meta.daily) {
+    (p.finishes ||= []).push([Date.now(), meIdx + 1, g.players.length, code || '', g.turns || 0]);
+  }
   p.g++;
   if (meIdx === 0) p.w++;
   const finish = meIdx === 0 && !g.left?.length && g.finishStats;
@@ -334,6 +339,7 @@ function recordGame(g, meIdx, youMouse) {
   });
   const lo = g.players[g.loser];
   if (g.meta.daily && g.meta.counted && !p.daily[g.meta.daily]) p.daily[g.meta.daily] = {
+    place: meIdx + 1, players: g.players.length, at: Date.now(),
     res: meIdx === 0 ? 'win' : youMouse ? 'mouse' : 'safe',
     turns: g.turns,
     picked: g.meta.picked || 0,
@@ -443,6 +449,57 @@ function confirmDelete() {
   };
 }
 
+export function showGames(back = showProfile) {
+  const p = prof(), t = getTransport();
+  const local = (p.finishes || []).map(([at, place, players, code, turns]) =>
+    ({ at, place, players, code, turns, mode: code ? 'Online' : 'Computer' }));
+  for (const [day, d] of Object.entries(p.daily)) {
+    local.push({ at: d.at || Date.parse(day), day, mode: 'Daily Deal', place: d.place,
+      players: d.players, turns: d.turns, result: d.res });
+  }
+  const rows = new Map(local.map((g, i) => [g.code || i, g]));
+  showModal('<div class="phead"><h2>Game history</h2><button class="btn" id="gamesBack">Back</button></div>' +
+    '<p class="note">Counted games for ' + esc(p.name) + ' and online finishes for this account. Older solo games may only appear in totals.</p>' +
+    '<div id="gamesSync" role="status"></div><div id="gamesList"></div><button class="btn" id="gamesMore">Show more</button>');
+  $('#gamesBack').onclick = back;
+  const list = $('#gamesList'), more = $('#gamesMore'), status = $('#gamesSync');
+  let limit = 20;
+  function draw() {
+    const sorted = [...rows.values()].sort((a,b) => b.at - a.at);
+    list.innerHTML = sorted.slice(0, limit).map(g => {
+      const win = g.place === 1 || g.result === 'win';
+      const loss = g.place === g.players && !!g.players || g.result === 'mouse';
+      const when = g.day || new Date(g.at).toLocaleString(undefined, { dateStyle:'medium', timeStyle:'short' });
+      const detail = [g.players && g.place ? g.place + ' of ' + g.players : '', g.turns ? g.turns + ' turns' : '', g.code].filter(Boolean).join(' · ');
+      return '<div class="gameRow"><div><b>' + g.mode + '</b><small>' + esc(when) + '</small></div><div><b>' +
+        (win ? 'Won' : loss ? 'Lost' : 'Safe') + '</b><small>' + esc(detail) + '</small></div></div>';
+    }).join('') || '<p>No results yet</p>';
+    more.hidden = sorted.length <= limit;
+  }
+  more.onclick = () => { limit += 20; draw(); };
+  draw();
+  if (!t.uid || !t.finishes) return;
+  async function sync() {
+    const owner = t.uid;
+    status.textContent = 'Checking online results…';
+    try {
+      for (let offset = 0; ; offset += 100) {
+        const page = await t.finishes(offset);
+        if (!list.isConnected || prof() !== p || owner !== t.uid) return;
+        for (const r of page) rows.set(r.code, { ...rows.get(r.code), code:r.code, mode:'Online',
+          at:Date.parse(r.finished_at), place:r.place, players:r.players });
+        draw();
+        if (page.length < 100) break;
+      }
+      status.textContent = '';
+    } catch {
+      status.innerHTML = 'Online results incomplete. <button class="linkbtn">Retry</button>';
+      status.querySelector('button').onclick = sync;
+    }
+  }
+  void sync();
+}
+
 function showProfile() {
   const p = prof(),
     ks = Object.keys(p.h2h);
@@ -467,11 +524,12 @@ function showProfile() {
   const profs = store.P.list.map(q => '<button class="chip pb' + (q.id === p.id ? ' on' : '') + '" data-id="' + q.id + '"><span class="chav">' + avHTML(q.av) + '</span>' + esc(q.name) + '</button>').join('');
   const names = ['Spade','Heart','Club','Diamond','Crown','Anchor'];
   const avs = AVATARS.map((a, i) => '<button class="av' + (a === p.av ? ' on' : '') + '" data-a="' + a + '" aria-label="' + names[i] + ' avatar" aria-pressed="' + (a === p.av) + '">' + avHTML(a) + '</button>').join('');
-  showModal('<div class="phead"><h2>Profile</h2><button class="x phx" id="pClose" aria-label="Close">×</button></div>' + '<h3>Record</h3><div class="stat3"><div><b>' + p.g + '</b><small>Played</small></div><div><b>' + p.w + '</b><small>Won</small></div><div><b>' + p.m + '</b><small>Shiphead</small></div></div>' + run + saveCardHTML() + history + (human ? '<h3>Lifetime rivalries</h3><p class="note">Head-to-head wins · Your score comes first. In group games, whoever finishes ahead gets the point.</p>' + rows : '') + highlights + '<h3>Players</h3><div class="chips">' + profs + '</div>' + '<label class="flab" for="pName">Your name</label><div class="inp"><input id="pName" maxlength="16" value="' + esc(p.name) + '"><button class="btn" id="pSave">Save name</button></div><div class="note err" id="pNote" role="status"></div>' + '<h3>Avatar</h3><div class="avs">' + avs + '</div>' + (human ? '' : '<h3>Head to head</h3>' + rows + '<p class="note" style="margin-top:8px">Play friends online and your record against each of them builds here, the same on their phone as on yours.</p>') + '<h3>Achievements ' + Object.keys(p.ach).length + '/' + ACH.length + '</h3>' + ach + '<label class="flab" for="pNew">Add a player</label><div class="inp"><input id="pNew" maxlength="16" placeholder="Player name"><button class="btn" id="pAdd">Add player</button></div>' + adsProfileHTML() + fbButtonHTML() + LEGAL);
+  showModal('<div class="phead"><h2>My account</h2><button class="x phx" id="pClose" aria-label="Close">×</button></div>' + saveCardHTML() + '<label class="flab" for="pName">Display name</label><div class="inp"><input id="pName" maxlength="16" value="' + esc(p.name) + '"><button class="btn" id="pSave">Save name</button></div><div class="note err" id="pNote" role="status"></div>' + '<h3>' + esc(p.name) + ' · My record</h3><div class="stat3"><div><b>' + p.g + '</b><small>Played</small></div><div><b>' + p.w + '</b><small>Won</small></div><div><b>' + p.m + '</b><small>Lost (last)</small></div></div><button class="btn gamesOpen" id="gamesOpen">Game history</button>' + run + history + (human ? '<h3>Lifetime rivalries</h3><p class="note">Head-to-head wins · Your score comes first. In group games, whoever finishes ahead gets the point.</p>' + rows : '') + highlights + '<h3>Players</h3><div class="chips">' + profs + '</div>' + '<h3>Avatar</h3><div class="avs">' + avs + '</div>' + (human ? '' : '<h3>Head to head</h3>' + rows + '<p class="note" style="margin-top:8px">Play friends online and your record against each of them builds here, the same on their phone as on yours.</p>') + '<h3>Achievements ' + Object.keys(p.ach).length + '/' + ACH.length + '</h3>' + ach + '<label class="flab" for="pNew">Add a player</label><div class="inp"><input id="pNew" maxlength="16" placeholder="Player name"><button class="btn" id="pAdd">Add player</button></div>' + adsProfileHTML() + fbButtonHTML() + LEGAL);
   wireAdsProfile(showProfile);
   wireFbButton(showModal, showProfile);
   wireLegal();
   wireSaveCard(showProfile);
+  $('#gamesOpen').onclick = () => showGames();
   document.querySelectorAll('.pb').forEach(b => b.onclick = () => {
     store.P.cur = b.dataset.id;
     save();

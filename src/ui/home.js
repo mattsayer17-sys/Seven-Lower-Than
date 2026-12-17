@@ -5,8 +5,9 @@ import { openDaily } from './dailyshow.js';
 import { showPrimer } from './welcome.js';
 import { startLearn } from './tour.js';
 
+import { isSaved, showSaveFlow } from './saveprogress.js';
 import { displayCard } from './cards.js';
-import { keyName, prof, showProfile } from './profile.js';
+import { keyName, prof, showProfile, showGames } from './profile.js';
 import { dailyStreak, dailyTried, dayKey } from './daily.js';
 import { newGame } from './flow.js';
 import { save, store } from './state.js';
@@ -33,7 +34,11 @@ export function showHome() {
   showModal(`<div class="club">
     <div class="homeDeck">
     <h2 aria-label="Shiphead">${$('.brand .word').outerHTML}</h2>
-    <p>Be first to play all your cards</p>
+    <div class="accountBar">
+      <button id="hProfile">My account</button>
+      ${isSaved() ? '<button id="hHistory">Game history</button>' :
+        '<button id="hSignIn">Sign in</button><button id="hSignUp">Sign up</button>'}
+    </div>
     <div class="spread formation" aria-hidden="true">${fan}</div>
     </div>
     <div class="homeBtns">
@@ -42,7 +47,7 @@ export function showHome() {
       ${choice('hDaily','Daily Deal',dailyDetail(p))}
       ${ready ? choice('hPlay','Game setup','Players, difficulty and house rules') : choice('hPlay','Play a game','Computer opponents and house rules')}
     </div>
-    <div class="homeHelp">${ready ? '<button class="lnk" id="hLearn">Guided hand</button>' : ''}<button class="lnk" id="hHow">How to play</button><button class="lnk" id="hProfile">My record</button></div>
+    <div class="homeHelp">${ready ? '<button class="lnk" id="hLearn">Guided hand</button>' : ''}<button class="lnk" id="hHow">How to play</button><button class="lnk" id="hRecord">My record</button></div>
   </div>`);
   $('.club').dataset.day = dayKey();
   $('.club').style.setProperty('--backimg', getComputedStyle($('#table')).getPropertyValue('--backimg'));
@@ -52,6 +57,10 @@ export function showHome() {
   $('#hDaily').onclick = () => openDaily(showHome);
   $('#hPlay').onclick = () => showSetup('game',showHome);
   $('#hProfile').onclick = showProfile;
+  $('#hRecord').onclick = showProfile;
+  if ($('#hHistory')) $('#hHistory').onclick = () => showGames(showHome);
+  if ($('#hSignIn')) $('#hSignIn').onclick = () => showSaveFlow('signin', showHome);
+  if ($('#hSignUp')) $('#hSignUp').onclick = () => showSaveFlow('save', showHome);
   $('#hHow').onclick = () => showPrimer(showHome);
 }
 

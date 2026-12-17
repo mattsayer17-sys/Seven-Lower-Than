@@ -1,6 +1,8 @@
 // Injected at document start by the debug simulator bridge only.
 window.__MS_NO_STATS = true;
 window.addEventListener('load', async () => {
+  if (window.top !== window || !document.querySelector('#app') || window.__shipLayoutRunning) return;
+  window.__shipLayoutRunning = true;
   const report = text => window.webkit.messageHandlers.layoutCheck.postMessage(text);
   window.addEventListener('error', e => report('FAIL ' + e.message + ' line ' + e.lineno));
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -9,7 +11,8 @@ window.addEventListener('load', async () => {
       if (check()) return;
       await sleep(100);
     }
-    throw Error('Timed out waiting for ' + label);
+    throw Error('Timed out waiting for ' + label + ' on ' + location.pathname +
+      ' visible controls ' + [...document.querySelectorAll('button[id]')].filter(b => b.offsetWidth).map(b => b.id).join(','));
   };
   const visible = selector => document.querySelector(selector)?.offsetWidth;
   const click = selector => document.querySelector(selector).click();
@@ -32,10 +35,20 @@ window.addEventListener('load', async () => {
     if (window.Capacitor?.isNativePlatform() && !window.Capacitor.isPluginAvailable('ShipNative')) {
       throw Error('Missing ShipNative heartbeat plugin');
     }
-    await screen('home', ['#hLearn','#hPlay','#hHow','#hProfile']);
+    await screen('home', ['#hLearn','#hPlay','#hHow','#hProfile','#hSignUp','#hSignIn']);
     if (visible('#trules') || visible('#trules-gone')) throw Error('Rules visible behind home');
+    click('#hSignIn');
+    await screen('login', ['#svMail','#svPassword','#svGoogle','#svApple']);
+    click('#svPassword');
+    await screen('password', ['#passEmail','#passEntry','#passForgot','#passBack']);
+    click('#passBack');
+    click('#svBack');
     click('#hProfile');
     await wait(() => visible('#saveGo2'), 'profile');
+    await screen('account', ['#pClose','#pName','#gamesOpen','#saveGo2','#svExisting']);
+    click('#gamesOpen');
+    await screen('history', ['#gamesBack']);
+    click('#gamesBack');
     click('#saveGo2');
     await screen('signin', ['#svApple','#svGoogle','#svMail','#svBack']);
     click('#svBack');

@@ -41,9 +41,9 @@ async function check(browser,[width,height,top,bottom,deviceScaleFactor]) {
   await shot('home');
   if(process.env.IPAD) {
     await tap('#hProfile');
-    await fit('#pClose,#saveGo2,#dailyStats');
+    await fit('#pClose,#saveGo2,#gamesOpen,#svExisting');
     await tap('#saveGo2');
-    await fit('#svApple,#svGoogle,#svMail,#svBack');
+    await fit('#svApple,#svGoogle,#svMail,#svPassword,#svBack');
     await shot('signin');
     await tap('#svBack');
     await tap('#pClose');
