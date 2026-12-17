@@ -33,6 +33,7 @@ function decide(g, seen) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   const db = new FakeDb();
+  db.revealMs=0; // test clock
   let holdPlay, holdBlind, blindCalls=0;
   const view = (uid, code) => { const r = db.t.shed_views.find(x => x.code === code && x.user_id === uid); return r ? { version: r.version, view: JSON.parse(JSON.stringify(r.view)) } : null; };
   await page.exposeFunction('__bridge', async (op, arg) => {
@@ -122,7 +123,7 @@ function decide(g, seen) {
 
   async function scenario(label, nBots, settings, reloadAt) {
     await until(() => window.__ms && window.__ms.game() && !window.__ms.ui().busy, 'game ready');
-    await ev(s => { window.__boardVisits = new Map(); window.__ms.setSettings(s); }, settings);
+    await ev(s => { window.__boardVisits = new Map(); window.__ms.setSettings({format:'house',...s}); }, settings);
     if (motion) {
       await until(() => !!document.querySelector('#hOnline') && !document.querySelector('#boot'), 'home online action');
       await click('#hOnline');

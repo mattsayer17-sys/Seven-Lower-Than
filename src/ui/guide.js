@@ -26,7 +26,7 @@ function example(rules) {
 export function guideHTML(rules) {
   const face = (rank, suit) => '<span class="guideFace" role="img" aria-label="' + rank + '">' + displayCard(rank, suit) + '</span>';
   const moves = example(rules).map(([rank,suit,label]) => '<div>' + face(rank,suit) + label + '</div>').join('');
-  const actions = Shed.RANK_LIST.filter(k => rules.ranks[k].effect).map((rank, i) => {
+  const actions = Shed.actionRanks(rules).map((rank, i) => {
     const effect = rules.ranks[rank].effect;
     return '<li>' + face(rank, i % 2 ? 'D' : 'S') + '<span aria-hidden="true" class="rl-sym ' + effect + '">' +
       (RSYM[effect] || '') + '</span><span>' + esc(Meta.effectText(rules, rank)) + '</span></li>';
@@ -42,15 +42,15 @@ export function guideHTML(rules) {
       <li><strong>Swap first.</strong> Trade cards between your hand and your three face-up cards. Lock in when you’re ready.</li>
       <li><strong>Play from your hand.</strong> Draw back to three while the deck lasts.</li>
       <li><strong>Play face up.</strong> Wait until the draw pile and your hand are empty. One exception applies when the deck runs out. If all your remaining hand cards match, you can play them all with any matching face-up cards.</li>
-      <li><strong>Flip blind.</strong> Once your hand and face-up cards are gone, turn over a hidden card. If it can’t play, take the pile.</li>
+      <li><strong>Flip blind.</strong> After your hand and face-up cards, check a hidden card privately. Play it if legal. Otherwise keep it and pick up the pile. Everyone sees your final flip in slow motion.</li>
     </ol>
-    <h3>${Meta.isStandard(rules) ? 'Standard rules' : 'House rules'} · Action cards</h3>
+    <h3>${rules.format==='extreme' ? 'Extreme' : rules.format==='house' ? 'House Rules' : Meta.isStandard(rules) ? 'Classic' : 'House Rules'} · Action cards</h3>
     <p><strong>On a 7, you can play a 2 but never a 10.</strong> Even under invisible cards, the 7 still counts.</p>
     <ul>${actions}</ul>
     <details><summary>Starting and special plays</summary>
       <p>The lowest ordinary card starts.${Shed.RANK_LIST.every(k => rules.ranks[k].power <= rules.ranks.A.power) ? ' Ace is high.' : ''}</p>
       ${rules.fourOfAKindBurns ? '<p>Four in a row of the same rank burn the pile. Play again.</p>' : ''}
-      ${rules.blindFollow ? '<p>After your last face-up card or a successful flip, you can try a blind match. A match plays immediately. Keep a miss in your hand.</p>' : ''}
+      ${rules.blindFollow ? '<p>After your last face-up card or a successful flip, try a blind match before the next player plays. A match plays immediately. Keep a miss privately. Your final flip is public and a miss takes the pile.</p>' : ''}
     </details>
     <button class="btn primary" id="pmWatch">Play tutorial</button>
   </div>`;

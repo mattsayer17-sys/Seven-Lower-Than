@@ -11,8 +11,8 @@ import { watchTable } from './last-card.js';
 // ---------- layout ----------
 function computeLayout(model = store, replay = false) {
   const g = model.game,
-    W = replay ? 360 : table.clientWidth,
-    H = replay ? 568 : table.clientHeight - (parseFloat(getComputedStyle(table).paddingBottom) || 0),
+    W = replay ? 390 : table.clientWidth,
+    H = replay ? 800 : table.clientHeight - (parseFloat(getComputedStyle(table).paddingBottom) || 0),
     pos = {};
   const me = g.players[0],
     cpus = g.players.slice(1),
@@ -267,7 +267,9 @@ function computeLayout(model = store, replay = false) {
   cpus.forEach((p, k) => { const S = L.seats[k]; fan(p.hand, S.cx, S.handCy, S.hs, true, false, S.w); });
   fan(me.hand.filter(c => !c.hidden), W / 2, L.meHandCy, 1, false, true, W - 6);
   // the final face-down card, lifted to the middle of the felt for everyone to watch it turn
-  if (model.ui.big) pos[model.ui.big.id] = { cx: W / 2, cy: (L.centerCy + L.meTableCy) / 2, rot: 0, s: 1.9, z: 3000, down: !model.ui.big.face };
+  if (model.ui.big) pos[model.ui.big.id] = model.ui.big.stage==='land'
+    ? {cx:L.pileX,cy:L.centerCy,rot:0,s:1,z:3000,down:false}
+    : { cx: W / 2, cy: (L.centerCy + L.meTableCy) / 2, rot: 0, s: 1.9, z: 3000, down: !model.ui.big.face };
   if (model.ui.drag && model.ui.drag.active && pos[model.ui.drag.id]) pos[model.ui.drag.id] = {
     cx: model.ui.drag.x,
     cy: model.ui.drag.y - model.ch * .2,
@@ -287,12 +289,12 @@ function humanLegal(c) {
   if (Shed.canAdd(g, 0, c)) return true;
   if (!Shed.canAct(g, 0) || store.ui.busy || g.pending) return false;
   if (Shed.zone(g, g.players[0]) === 'down') return g.players[0].down.includes(c);
-  return (!g.openingRank || g.openingRank === c.rank) && Shed.playPool(g, g.players[0]).includes(c) && Shed.canPlayCard(g.rules, c, g.pile);
+  return Shed.legalGroups(g,0).some(group=>group.includes(c));
 }
 
 function render() {
   if (!store.game) return;
-  watchTable(store.game, computeLayout);
+  watchTable(store.game, computeLayout, statusText);
   const {
     pos,
     L
@@ -342,8 +344,8 @@ function render() {
     if (bg) el.style.setProperty('--flip-time', spd(bg.turnMs) + 'ms');
     el.classList.toggle('big', !!bg);
     el.classList.toggle('tease', !!bg && bg.stage === 'tease');
-    el.classList.toggle('ok', !!bg && bg.stage === 'verdict' && bg.ok);
-    el.classList.toggle('no', !!bg && bg.stage === 'verdict' && !bg.ok);
+    el.classList.toggle('ok', !!bg && (bg.stage === 'verdict' || bg.stage === 'land') && bg.ok);
+    el.classList.toggle('no', !!bg && (bg.stage === 'verdict' || bg.stage === 'land') && !bg.ok);
     const c = findCard(+id);
     let tap = false,
       dim = false;
@@ -354,7 +356,7 @@ function render() {
         dim = !humanLegal(c);
       }
     }
-    if (c && !store.tour && !store.ui.intro && Shed.canAdd(g, 0, c)) tap = true;
+    if (c && !store.ui.big && !store.tour && !store.ui.intro && Shed.canAdd(g, 0, c)) tap = true;
     if (tap) tapIds.add(+id);
     if (myTurn && c && me.up.includes(c) && !tap) dim = true;
     if (dim) dimIds.add(+id);
@@ -476,8 +478,8 @@ function render() {
   $('#bAll').classList.add('hidden');
   const mustPick = myTurn && z !== 'down' && !Shed.canAnyPlay(g, 0);
   $('#bPick').classList.toggle('hidden', !mustPick);
-  // no Done button (Matt, 12 Dec): the go runs until a try misses
-  $('#bDone').classList.add('hidden');
+  // Only offer Done if a skip or forced effect prevents another seat taking the turn.
+  $('#bDone').classList.toggle('hidden', !(g.follow?.pi===0 && !g.players.some((_,i)=>i && Shed.canAct(g,i))));
   // the race is open (Matt, 12 Dec): my face-down cards get a quiet outline while another player's try is running
   $('#table').classList.toggle('race-open', !!(myTurn && g.follow && g.follow.pi !== 0 && z === 'down'));
   $('#bSkip').classList.toggle('hidden', !(g.phase === 'play' && me.out) || !!g.online);
@@ -526,6 +528,7 @@ function statusText() {
   if (store.ui.busy) return '';
   const me = g.players[0],
     z = Shed.zone(g, me);
+  if (Shed.effectiveTop(g.rules,g.pile)?.rank==='Joker') return 'Red card required';
   if (g.follow && g.follow.pi === 0) return 'Another ' + g.follow.rank + '? Try a face-down card';
   if (g.openingRank) return 'Your turn. Open with ' + g.openingRank;
   if (z === 'down') return 'Pick a hidden card';
@@ -559,4 +562,3 @@ function refreshStatus() {
 }
 
 export { hint, humanLegal, refreshStatus, render, setMsg };
-

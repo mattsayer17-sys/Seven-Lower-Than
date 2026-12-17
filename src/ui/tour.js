@@ -1,3 +1,4 @@
+import Meta from '../rules-meta.js';
 import Shed from '../engine.js';
 import { $ } from './dom.js';
 import { FAST, applyCB, applyFelt, applySkill, save, store } from './state.js';
@@ -77,7 +78,7 @@ async function setupHand(g) {
   await explain('Take turns', 'Play the same rank or higher. Can’t play? Take the pile. Draw back to three while the deck lasts.');
   for (const [code, target, title, text] of [
     ['10D', '3S', 'Save your best cards', 'Before play, swap any of your three face-up cards with your hand. Save the 10 for later.'],
-    ['AS', '4H', 'Keep the King', 'Ace is high and 3 is low. Keep the King and swap the Ace for the 4.']
+    ['AS', '4H', 'Keep the King', 'Keep the King and swap the Ace for the 4.']
   ]) {
     const id = idIn(me.hand, code);
     const dest = idIn(me.up, target);
@@ -188,9 +189,9 @@ async function finishExample(g) {
   store.ui.sel = [];
   capShow('Four of a kind', 'Four Queens clear the pile. Four of any rank in a row do this. You go again.');
   await playCards(0, queens);
-  capShow('Three face down', 'After your last face-up card, try a blind match. Here the pile burned, so any card can start.');
+  capShow('Three face down', 'Check privately. Only playable cards go face up. Keep a failed flip and take the pile.');
   await flip();
-  capShow('Try for another 6', 'Flip again for a match. Another 6 joins the play. A miss goes into your hand.');
+  capShow('Try for another 6', 'Try before they play. Another 6 joins the play. Keep a miss privately.');
   await flip();
   capShow('The 5 stays with you', 'You missed, so keep just the 5. Your opponent plays a 7.');
   await playCards(1, [cpu.hand[0]]);
@@ -198,9 +199,43 @@ async function finishExample(g) {
   await playCards(0, me.hand);
   capShow('One card left', 'They play a 9. Your last blind card must match or beat it, or you take the pile.');
   await playCards(1, [cpu.hand[0]]);
-  capShow('The final flip', 'Can you beat the 9?');
+  capShow('The final flip', 'Everyone sees your last card turn. Beat the 9 or take the pile.');
   await flip();
   await explain('Ace beats 9', 'Your Ace plays. No cards left in your hand, face up or face down.');
+}
+
+// A fixed Classic script cannot assume a 3 or a 4 is ordinary at a custom table.
+// Demonstrate each selected action on an empty pile with the shared engine.
+async function formatLesson(g) {
+  const [me,cpu]=g.players;
+  const deck=allCards(g);
+  store.tour.ending=true;
+  store.tour.swaps=null;
+  store.ui.busy=true;
+  function example(rank,final=false) {
+    const rest=deck.slice();
+    const take=r=>rest.splice(rest.findIndex(c=>c.rank===r),1)[0];
+    const card=take(rank);
+    Object.assign(me,{down:final?[card]:[take('5')],hand:final?[]:[card],up:[],out:false});
+    Object.assign(cpu,{down:[take('6')],hand:[take('Q')],up:[],out:false});
+    Object.assign(g,{pile:[],draw:[],turn:0,phase:'play',openingRank:null,follow:null,dir:1,lastEvent:null,lastBurn:null,burned:rest,finished:[],winner:null,loser:null});
+    store.ui.hold=null;
+    render();
+    return card;
+  }
+  for (const rank of Shed.actionRanks(g.rules)) {
+    const c=example(rank);
+    await explain(rank,Meta.effectText(g.rules,rank));
+    const r=Shed.play(g,0,[c.id]);
+    if (!r.ok) throw Error(r.err);
+    afterAction(r);
+    await sleep(750);
+  }
+  await explain('Blind cards','Check privately. Play a legal card or keep it and take the pile.'+(g.rules.blindFollow?' Race a match before they play. Keep a miss privately.':''));
+  const c=example('2',true);
+  await explain('The final flip','Everyone watches the last card turn. A miss takes the pile.');
+  revealBlind(c);
+  await until(()=>g.phase==='over');
 }
 
 // The opening deal. Hands, face-up and face-down rows, the pile, and the draw order are all fixed.
@@ -270,6 +305,9 @@ async function startLearn() {
 
     const g0 = store.game;
     await setupHand(g0);
+    if (!Meta.isStandard(g0.rules)) {
+      await formatLesson(g0);
+    } else {
     const cid = code => allCards(g0).find(c => c.rank + c.suit === code).id;
     store.tour.cpu = ['7C','8D','QD','3C'].map(code => ({id:cid(code)})).concat({pickup:true}, {id:cid('9D')});
     const play = (code, title, text, demo) => guide(title, text, idIn(mine(), code), demo);
@@ -292,6 +330,7 @@ async function startLearn() {
     await play('10H', '5 of 5 · Burn the pile', 'Play your 10 to move the pile to the discard pile. You go again.');
     await guide('Your turn again', store.settings.oneTap ? 'Tap any card to start again.' : 'Tap a card to select it. Tap it again or press Play.', null);
     await finishExample(g0);
+    }
     capShow('You’re out!', 'You played every card. The last player holding cards is the Shiphead.');
     $('#capNext').textContent = 'Finish';
     await proceed();

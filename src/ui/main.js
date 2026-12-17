@@ -39,6 +39,7 @@ initChat();
 initHeader();
 window.Shed = Shed; // handy in the console, and used by the test driver
 window.__ms = {
+  displayCard,
   demo: () => startDemo(),
   pickFx: (i, n) => pickFx(i, n),
   fx: fxTest,
@@ -162,7 +163,7 @@ const dailyTimer = setInterval(() => { if (maybeDailyPrompt() || ++dailyTries > 
       };
       boot.addEventListener('pointerdown', hide, {once:true});
       // The final 240 ms of the Shiphead slot fade to the ready menu.
-      setTimeout(hide, 3760);
+      setTimeout(hide, 6760);
     }
   }
 }

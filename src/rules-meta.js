@@ -120,6 +120,8 @@ function describeChange(change, opts) {
 function effectText(r, rank) {
   const e = r.ranks[rank].effect;
   if (e === 'burn') return 'Burns the pile. Discard it and go again';
+  if (e === 'joker') return 'Play on anything except a Stinger, a 7 or a two-player skip. Next card must be red, any heart or diamond.';
+  if (e === 'transparent' && r.ranks.Joker) return 'Invisible. The card underneath still counts. Must be red after a Joker.';
   if (e !== 'stinger') return Shed.EFFECT_INFO[e];
   const invisible = Shed.RANK_LIST.filter(k => r.ranks[k].effect === 'transparent');
   const exception = invisible.length ? ' or an invisible ' + invisible.join(' or ') : '';
@@ -130,9 +132,9 @@ function effectText(r, rank) {
 function summarise(opts) {
   const r = opts && opts.ranks ? opts : Shed.makeRuleset(opts);
   const out = [];
-  for (const k of Shed.RANK_LIST) if (r.ranks[k].effect) out.push(k + ': ' + effectText(r, k));
+  for (const k of Shed.actionRanks(r)) out.push(k + ': ' + effectText(r, k));
   if (r.fourOfAKindBurns) out.push('Four of a kind in a row burns the pile');
-  if (r.blindFollow) out.push('Face-down follow-up: after a face-down card goes on, try another; a match goes on, a miss goes in your hand');
+  if (r.blindFollow) out.push('Race a matching blind card before the next player plays. Keep a miss privately. A final miss takes the pile.');
   return out;
 }
 
@@ -156,6 +158,7 @@ function houseLines(opts) {
   for (const k of Shed.RANK_LIST) { const h = nonStandardHint(r, k); if (h) out.push(h); }
   for (const k of Object.keys(STD_EFFECT)) if (!r.ranks[k].effect) out.push(k + ' is a plain card here');
   if (!r.fourOfAKindBurns) out.push('Four of a kind does not burn');
+  if (r.ranks.Joker) out.push(effectText(r,'Joker'));
   if (!r.blindFollow) out.push('No face-down follow-up');
   return out;
 }
@@ -172,6 +175,7 @@ function nonStandardHint(ruleset, rank) {
 // The caption under a special card the first time it lands in a game: every special card, standard ones too (Matt, 12 Dec).
 function effectHint(ruleset, rank) {
   const e = ruleset && ruleset.ranks && ruleset.ranks[rank] && ruleset.ranks[rank].effect;
+  if (e === 'joker') return 'Red card required';
   if (!e || !SHORT[e]) return null;
   if (e === 'stinger') {
     const invisible = Shed.RANK_LIST.filter(k => ruleset.ranks[k].effect === 'transparent');

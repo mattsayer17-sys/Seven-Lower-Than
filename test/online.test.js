@@ -15,6 +15,7 @@ const local = (db, uid) => ({
 
 async function setup(n, opts) {
   const db = new FakeDb(), cs = [];
+  db.revealMs = 0; // virtual clients complete the reveal synchronously
   for (let i = 0; i < n; i++) { const c = new Online.Client(local(db, 'u' + i)); await c.profile('P' + i); cs.push(c); }
   const code = await cs[0].create(opts || {}, 5);
   for (let i = 1; i < n; i++) await cs[i].join(code);
@@ -83,7 +84,7 @@ test('errors from the server surface as messages', async () => {
 });
 
 test('full games played through the clients, 2 to 4 players, every preset', async () => {
-  for (const n of [2, 3, 4, 5]) for (const p of Presets.PRESETS) {
+  for (const n of [2, 3, 4, 5]) for (const p of [...Presets.PRESETS,{opts:{format:'classic'}},{opts:{format:'extreme'}},{opts:{format:'house',jokers:true,skipOn:true,blindFollow:true}}]) {
     const { db, cs, code } = await setup(n, p.opts);
     const vary = Shed.mulberry32(52);
     for (let step = 0; step < 4000; step++) {
@@ -157,7 +158,7 @@ async function shadowGame(n, opts, stats) {
 
 test('shadows follow every move without a resync, 2 to 4 players, every preset', async () => {
   const stats = { resyncs: 0, steps: 0, mine: 0, log: [] };
-  for (const n of [2, 3, 4, 5]) for (const p of Presets.PRESETS) {
+  for (const n of [2, 3, 4, 5]) for (const p of [...Presets.PRESETS,{opts:{format:'classic'}},{opts:{format:'extreme'}},{opts:{format:'house',jokers:true,skipOn:true,blindFollow:true}}]) {
     const { G } = await shadowGame(n, p.opts, stats);
     for (const g of G) assert.equal(g.phase, 'over');
   }
@@ -191,4 +192,47 @@ test('face-down follow-up: shadows stay in step through tries, misses and Done',
   }
   assert.equal(stats.resyncs, 0, stats.log.slice(0, 5).join('; '));
   assert.ok(stats.follows > 0, 'no follow-up happened in ' + JSON.stringify(stats));
+});
+
+test('competing versioned taps commit once, failed last card holds the next action',async()=>{
+  const {db,cs,code}=await setup(2,{format:'classic'});
+  const row=db.t.shed_games[0], g=row.state;
+  const c=(rank,id)=>({rank,id,suit:'S'});
+  Object.assign(g,{phase:'play',turn:0,draw:[],openingRank:null});
+  Object.assign(g.players[0],{hand:[],up:[],down:[c('5',3),c('6',4)]});
+  g.players[1].hand=[c('9',7)];
+  const actor=i=>cs[Number(g.seats[i].slice(1))];
+  await actor(0).act({type:'blind',id:3},1);
+  db.revealMs=3000;
+  const settled=await Promise.allSettled([actor(0).act({type:'blind',id:4},2),actor(1).act({type:'play',ids:[7]},2)]);
+  assert.equal(settled.filter(x=>x.status==='fulfilled').length,1);
+  const saved=db.t.shed_games[0];
+  assert.equal(saved.version,3);
+  if(saved.state.lastEvent.pi===0){
+    assert.equal(saved.state.players[0].hand.length,2);
+    await assert.rejects(actor(1).act({type:'play',ids:[7]},3),/Final card/);
+    saved.state.revealUntil=0;
+    await actor(1).act({type:'play',ids:[7]},3);
+  }else assert.equal(saved.state.players[0].down.length,1);
+  assert.ok(code);
+});
+
+test('poll gap replays the complete public run before the winning blind card',async()=>{
+  const {db,cs,code}=await setup(2,{format:'classic'});
+  const g=db.t.shed_games[0].state;
+  const c=(rank,id)=>({rank,id,suit:'S'});
+  Object.assign(g,{phase:'play',turn:0,draw:[],openingRank:null});
+  Object.assign(g.players[0],{hand:[c('10',8),c('8',6)],up:[],down:[c('A',12)]});
+  const actor=i=>cs[Number(g.seats[i].slice(1))];
+  const shadow=Online.fromView(require('../server/table.js').projectView(g,1));
+  shadow.version=1;
+  await actor(0).act({type:'play',ids:[8]},1);
+  await actor(0).act({type:'play',ids:[6]},2);
+  await actor(0).act({type:'blind',id:12},3);
+  const {view,version}=await actor(1).t.view(code);
+  const seen=[];
+  Online.catchUp(shadow,view,version,(_,r)=>seen.push(r.event.cards[0].rank));
+  assert.deepEqual(seen,['10','8']);
+  assert.equal(Online.reconcile(shadow,view,version).mode,'step');
+  assert.equal(shadow.phase,'over');
 });

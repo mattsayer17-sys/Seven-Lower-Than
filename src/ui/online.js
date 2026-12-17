@@ -1,3 +1,4 @@
+import { carryReplay, rememberPlay } from './last-card.js';
 import { backupSoon } from './saveprogress.js';
 // Online play: the lobby (make or join a table by code), then the game itself.
 // The server owns the game. This file keeps a shadow of it on screen (see src/online.js) and sends my moves.
@@ -5,6 +6,7 @@ import Shed from '../engine.js';
 import Online from '../online.js';
 import Net from '../net.js';
 import Table from '../table.js';
+import { formatInfo, formats } from './formats.js';
 import Meta from '../rules-meta.js';
 import CFG from '../online-config.js';
 import Reactions from '../reactions.js';
@@ -184,7 +186,35 @@ function makeRemote(client, code) {
     store.ui.sel = [];
     store.ui.drag = store.ui.pd = null;
     setMsg(/table changed|Out of date|not your turn/.test(e.message) ? 'They played first' : friendly(e));
+    if (g()?.pending && !g().unconfirmed && !r.inflight && /table changed|Out of date|Final card turning/i.test(e.message)) {
+      // The table has not been changed locally. Play the winning tap through
+      // normal polling so a competing final flip still gets its public turn.
+      g().pending=false;
+      const version=g().version;
+      await poll();
+      if (r.flipping || g().version!==version) return;
+    }
     await resync();
+  };
+
+  // While another seat can still add a blind match, dispatch immediately but
+  // wait for the authoritative revision before showing a play or pickup.
+  r.contest = (action,apply) => {
+    const game=g();
+    if (game.pending) return;
+    game.pending=true;
+    r.busy=true;
+    r.inflight++;
+    client.act(action,game.version).then(async ack=>{
+      const res=ack.view ? ack : await client.t.view(code);
+      if (store.remote!==r || g()!==game) { r.inflight--; return; }
+      const result=apply();
+      const out=Online.reconcile(game,res.view,res.version);
+      r.inflight--;
+      if (!result.ok || out.mode!=='mine') return resync(Online.fromView(res.view),res.version);
+      out.rekeys.forEach(k=>rekeyCard(k.from,k.to));
+      afterAction(result);
+    }).catch(fail);
   };
 
   r.send = action => {
@@ -258,12 +288,12 @@ function makeRemote(client, code) {
         render();
         pollSoon();
       };
-      if (isFinalFlip(game, 0, id)) return finalFlip(id, Shed.canPlayCard(game.rules, game.players[0].down[0], game.pile), render, finish);
+      if (isFinalFlip(game, 0, id)) return finalFlip(id, !!(lev.success || lev.matched), render, finish);
       // Keep the animation off the critical path when a second flip is possible.
-      if (res.view.follow) return finish();
+      if (res.view.follow && lev.success) return finish();
       store.ui.reveal = id;
       render();
-      later(finish, store.ui.beat === 0 ? 1700 : 950);
+      later(finish, 180);
     }).catch(fail);
   };
 
@@ -294,20 +324,33 @@ function makeRemote(client, code) {
     r.raw = res;
     const game = g();
     if (res.version <= (game.version || 0)) return;
+    Online.catchUp(game,res.view,res.version,(keys,result)=>{
+      keys.forEach(k=>rekeyCard(k.from,k.to));
+      rememberPlay(game,result.event);
+      store.ui.sel=[];
+      render();
+    });
+    function applySnapshot() {
+      if (store.remote!==r || game!==g()) return;
+      applyRemote(game,res);
+    }
     // someone else turned over their last face-down card: show everyone the card turning before anything moves
     const lev = res.view.lastEvent, me = res.view.me, n = res.view.players.length;
-    if (lev && lev.type === 'blind' && res.version === (game.version || 0) + 1 && !r.flipping) {
+    if (lev && !lev.hidden && (lev.type === 'blind' || (lev.type==='follow' && lev.matched)) && res.version === (game.version || 0) + 1 && !r.flipping) {
       const pi = (lev.pi - me + n) % n, p = game.players[pi], slot = p && p.down.length === 1 ? p.down[0] : null;
       if (pi !== 0 && slot && slot.hidden && isFinalFlip(game, pi, slot.id)) {
-        const card = lev.cards[0];
+        const card = lev.card || lev.cards[0];
         const from = Object.assign({}, slot);
         Object.assign(slot, { id: card.id, rank: card.rank, suit: card.suit, hidden: false });
         rekeyCard(from, slot);
         r.flipping = true;
         r.busy = true;
-        return finalFlip(card.id, Shed.canPlayCard(game.rules, slot, game.pile), render, () => { r.flipping = false; r.busy = false; poll(); });
+        return finalFlip(card.id, !!(lev.success || lev.matched), render, () => { r.flipping = false; r.busy = false; applySnapshot(); });
       }
     }
+    applySnapshot();
+  }
+  function applyRemote(game,res) {
     const out = Online.reconcile(game, res.view, res.version);
     if (out.mode === 'resync') return resync(out.game, res.version);
     if (out.mode === 'step') {
@@ -331,8 +374,10 @@ function makeRemote(client, code) {
     if (was === 'play' && !fresh.hiddenMiss) r.playResyncs++;
     fresh.version = version;
     fresh.matchCode = code;
+    fresh.replayName = fresh.players[0].name;
     fresh.players[0].name = 'You';
     fresh.meta = { tour: false, daily: null, keys: [], online: true };
+    carryReplay(g(),fresh);
     adoptElements(fresh);
     store.game = fresh;
     store.ui.sel = [];
@@ -369,7 +414,16 @@ function makeRemote(client, code) {
   // When the seat that must move is the computer's (or someone who left), or a person has been idle for 90s, ask the
   // server to make that move. One move per nudge, so each one animates like anyone else's.
   r.changedAt = Date.now();
-  const actorOf = v => (v.phase === 'swap' ? v.players.findIndex(p => !p.ready) : v.phase === 'play' ? (v.follow ? v.follow.pi : v.turn) : -1);
+  const actorOf = v => {
+    if (v.phase==='swap') return v.players.findIndex(p=>!p.ready);
+    if (v.phase!=='play') return -1;
+    if (v.follow && !v.bots?.includes(v.turn)) {
+      const shadow=Online.fromView(v);
+      const bot=[...(v.bots||[]),...(v.left||[])].find(i=>Shed.canAct(shadow,(i-v.me+v.players.length)%v.players.length));
+      if (bot!=null) return bot;
+    }
+    return v.turn;
+  };
   r.botTurn = () => { const v = r.raw && r.raw.view; if (!v) return false; const a = actorOf(v); return a >= 0 && a !== v.me && ((v.bots || []).includes(a) || (v.left || []).includes(a)); };
   async function maybeNudge() {
     const res = r.raw;
@@ -420,6 +474,7 @@ function startGame(client, code, res) {
   const game = Online.fromView(res.view);
   game.version = res.version;
   game.matchCode = code;
+  game.replayName = game.players[0].name;
   game.players[0].name = 'You';
   const r = makeRemote(client, code);
   store.remote = r;
@@ -567,7 +622,7 @@ function showOnline(opts) {
   stopLobby();
   const p = prof();
   showModal('<h2>Play with friends</h2>' + identHTML(defaultName(p), (p && p.av) || '🦊') +
-    '<h3>Rules for your table</h3><div class="seg" id="olRuleSeg" role="radiogroup" aria-label="Rules for your table"><button type="button" data-r="mine" role="radio">My rules</button><button type="button" data-r="standard" role="radio">Standard</button></div><div class="invrules" id="olRuleSum"></div>' +
+    '<h3>Rules for your table</h3><div class="seg" id="olRuleSeg" role="radiogroup" aria-label="Rules for your table"><button type="button" data-r="classic" role="radio">Classic</button><button type="button" data-r="extreme" role="radio">Extreme</button><button type="button" data-r="house" role="radio">House Rules</button></div><div class="invrules" id="olRuleSum"></div>' +
     '<div class="btns col"><button class="btn primary big" id="olMake">Make a table<small>Friends see the rules as they sit down. Send them a link</small></button></div>' +
     '<div class="joinrow"><span>Got a code?</span><div class="inp"><input id="olCode" maxlength="5" placeholder="ABCDE" aria-label="Table code" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase"><button class="btn" id="olJoin">Join</button></div></div>' +
     '<div id="olMine"></div><div id="olNote" class="note" role="status"></div><div class="btns"><button class="btn" id="olClose">Close</button></div>');
@@ -583,13 +638,13 @@ function showOnline(opts) {
   $('#olClose').onclick = back || hideModal;
   if (back) $('#olClose').textContent = opts?.back ? 'Back' : 'Home';
   // host picks the rules up front (Matt, 6 Dec): their own, or the standard game. Remembered for next time.
-  const ruleOpts = () => (store.settings.hostRules === 'standard' ? JSON.parse(JSON.stringify(Meta.STANDARD)) : Table.optsFromSettings(store.settings));
+  const ruleOpts = () => Shed.formatOptions({...Table.optsFromSettings(store.settings),format:store.settings.format});
   const drawRuleSeg = () => {
-    const pick = store.settings.hostRules === 'standard' ? 'standard' : 'mine';
+    const pick = store.settings.format;
     document.querySelectorAll('#olRuleSeg button').forEach(b => { b.classList.toggle('on', b.dataset.r === pick); b.setAttribute('aria-checked', b.dataset.r === pick ? 'true' : 'false'); });
-    $('#olRuleSum').innerHTML = rulesBrief(ruleOpts());
+    $('#olRuleSum').innerHTML = formatInfo(ruleOpts()) + rulesBrief(ruleOpts());
   };
-  document.querySelectorAll('#olRuleSeg button').forEach(b => { b.onclick = () => { store.settings.hostRules = b.dataset.r; save(); drawRuleSeg(); }; });
+  document.querySelectorAll('#olRuleSeg button').forEach(b => { b.onclick = () => { store.settings.format = b.dataset.r; save(); drawRuleSeg(); }; });
   drawRuleSeg();
   // 5 seats: anyone with the link can sit until the host starts (a 3rd friend was turned away at 2 seats, 6 Dec)
   $('#olMake').onclick = guard(async () => { const c = await ident(); if (!c) return; await c.create(ruleOpts(), 5); unlock('host'); showWaiting(c); });
@@ -607,6 +662,7 @@ function showOnline(opts) {
 
 // The table's rules as a player new to it needs them: "Standard rules", or "Standard rules, plus:" and only the differences, in gold.
 function rulesBrief(opts) {
+  if (opts.format && formats[opts.format]) return '<small>'+formats[opts.format][0]+'</small>'+Meta.summarise(opts).map(line=>'<div class="hl">'+esc(line)+'</div>').join('');
   const lines = Meta.houseLines(opts);
   return lines.length ? '<small>House rules: changes from standard</small>' + lines.map(l => '<div class="hl">' + esc(l) + '</div>').join('') : '<small>Standard rules</small><div>2 resets · 7 lowers · 8 skips · 10 burns</div>';
 }
@@ -720,7 +776,10 @@ function showWaiting(c) {
       if (Date.now() > lob.vote.deadline + 200 && ticked !== lob.vote.id) { ticked = lob.vote.id; c.tick().catch(() => {}); }
     }
     $('#olLast').textContent = lob.note || '';
-    $('#tblPropose').disabled = !!lob.vote;
+    const fixed = ['classic','extreme'].includes(lob.rules?.format);
+    $('#tblPropose').closest('details')?.classList.toggle('hidden',fixed);
+    $('#tblPropose').disabled = fixed || !!lob.vote;
+    if(fixed) $('#olRulesSum').textContent = formats[lob.rules.format][0]+' · Fixed rules';
     $('#tblPropose').textContent = lob.vote ? 'Vote open' : 'Propose';
     fillChange(lob.rules);
     $('#olStart').style.display = mine ? '' : 'none';

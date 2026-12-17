@@ -16,6 +16,7 @@ export const store = {
     fast: false,
     motion: 'normal',
     mode: 'cpu',
+    format: 'classic', jokers:false,
     saved: [],
     sevensLower: true,
     // the standard rules out of the box (Matt, 6 Dec): 2 resets, 7 lower (a 7 can go on a 7), 8 skips a go, 10 burns
@@ -125,7 +126,7 @@ const who = i => store.game.players[i].name;
 
 const ordinal = n => ['1st', '2nd', '3rd', '4th', '5th'][n - 1];
 
-const label = c => c.rank + SYM[c.suit];
+const label = c => c.rank === 'Joker' ? 'Joker' : c.rank + SYM[c.suit];
 
 function applyCB() {
   applyBack();
@@ -146,6 +147,9 @@ try {
   const s = JSON.parse(localStorage.getItem('ms.settings') || 'null');
   if (s) {
     loadedSettings = true;
+    if (!['classic','extreme','house'].includes(s.format)) {
+      s.format = s.custom?.length || s.transparentOn || s.skipOn===false || s.skipRank && s.skipRank!=='8' || s.fourBurns===false || s.blindFollow===false ? 'house' : 'classic';
+    }
     store.settings = Object.assign(store.settings, s);
     // 21 Nov 2026: the house card back replaces the old red default once (a back someone picked stays)
     if (!s.backV) { if (!s.back || s.back === 'red') store.settings.back = 'shiphead'; store.settings.backV = 1; }

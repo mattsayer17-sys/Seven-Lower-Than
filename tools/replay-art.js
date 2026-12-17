@@ -6,10 +6,13 @@ const url = require('node:url').pathToFileURL(require('node:path').resolve('dist
   const browser = await puppeteer.launch({executablePath:process.env.CHROME_PATH});
   try {
     const page = await browser.newPage();
-    await page.setViewport({width:390,height:844});
+    await page.setViewport({width:390,height:844,deviceScaleFactor:2});
     await page.evaluateOnNewDocument(()=>{ window.__MS_FAST = window.__MS_NO_STATS = true; });
     await page.goto(url);
     await page.waitForFunction(()=>window.__ms && !__ms.ui().busy && !__ms.ui().intro);
+    await page.evaluate(()=>document.querySelector('#modal').classList.add('hidden'));
+    await (await page.$('header')).screenshot({path:'public/replay-header.webp',quality:98});
+    if (process.argv.includes('--header')) return;
     await page.evaluate(()=>{
       const table = document.querySelector('#table'), g = __ms.game();
       const deck = [...g.draw,...g.players.flatMap(p=>[...p.hand,...p.up,...p.down])];
@@ -27,6 +30,13 @@ const url = require('node:url').pathToFileURL(require('node:path').resolve('dist
       document.body.append(div);
       table.replaceChildren();
       table.style.cssText='position:fixed;inset:0;z-index:99998;margin:0;transition:none';
+    });
+    await page.evaluate(()=>{
+      const tile=document.createElement('div');
+      tile.innerHTML=__ms.displayCard('Joker','X');
+      const face=tile.firstElementChild;
+      face.style.cssText='position:relative;transform:none;box-shadow:none;width:240px;height:336px;visibility:visible';
+      document.querySelector('#atlas').append(face);
     });
     await page.setViewport({width:1920,height:2352});
     await page.screenshot({path:'public/deck.webp',quality:94});

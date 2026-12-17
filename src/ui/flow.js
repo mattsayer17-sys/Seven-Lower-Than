@@ -38,13 +38,7 @@ function newGame(o) {
     rules = o.remote.game.rules;
     n = o.remote.game.players.length;
   } else if (o.tour) {
-    rules = Shed.makeRuleset({
-      sevensLower: true,
-      skipOn: true,
-      skipRank: '8',
-      fourBurns: true,
-      blindFollow: true
-    });
+    rules = Shed.makeRuleset(store.settings);
     n = 2;
   } else if (o.daily) {
     // the standard set (6 Dec ruling): 2 resets, 7 lower, 8 skip a go, 10 burns, four of a kind burns, face-down follow-up
@@ -198,6 +192,7 @@ const stingerNote = k => (k ? ' (' + (k > 1 ? k + ' stingers' : 'the stinger') +
 
 function describe(ev) {
   const n = who(ev.pi);
+  if (ev.hidden && ev.pi!==0) return n + (ev.type==='blind'?' picked up the pile':' kept a card');
   let t;
   if (ev.type === 'pickup') return n + (ev.count ? ' picked up ' + ev.count + ' card' + (ev.count > 1 ? 's' : '') : ' picked up nothing') + stingerNote(ev.stingers);
   if (ev.type === 'follow') {
@@ -262,7 +257,7 @@ function afterAction(r) {
     mine = ev.pi === 0;
   rememberPlay(g, ev);
   // the last card of the last two players: this play runs in slow motion, then a breath before anything else
-  const slow = store.ui.beat === ev.pi && fxOn();
+  const slow = g.phase==='over' && store.ui.beat === ev.pi && fxOn();
   // slow motion is theatre only: it must not hold the online game, so updates and other players' moves keep coming in (Matt, 12 Dec)
   if (store.remote && !slow) store.remote.busy = true;
   if (store.remote && g.phase === 'play' && (g.follow || ev.type === 'play' && !ev.burned && !ev.forced)) {
@@ -311,7 +306,7 @@ function afterAction(r) {
     // the fireball lands, the pile chars, then it crumbles to ash on its way to the burn pile before play moves on
     delay = 2200;
     later(() => {
-      store.ui.hold = null;
+      if (store.ui.hold === bl) store.ui.hold = null;
       bl.forEach(c => {
         const el = store.els[c.id];
         if (el) {
@@ -324,12 +319,13 @@ function afterAction(r) {
       later(() => bl.forEach(c => store.els[c.id] && store.els[c.id].classList.remove('ashing')), 700);
     }, 1200);
   } else if (ev.forced) {
-    store.ui.hold = ev.forced.cards.slice();
+    const held = ev.forced.cards.slice();
+    store.ui.hold = held;
     render();
     ev.forced.cards.forEach(c => shake(c.id));
     delay = pickPause(ev.forced.count, 1900);
     later(() => {
-      store.ui.hold = null;
+      if (store.ui.hold === held) store.ui.hold = null;
       render();
     }, 1100);
   } else {
@@ -340,7 +336,7 @@ function afterAction(r) {
     // an invisible card shows itself, then the card beneath, then itself again before the next move
     else if (lastIs(ev, 'transparent') && fxOn()) delay = 2400;
   }
-  if (store.remote && g.phase === 'play' && !store.remote.busy && !slow) return advance();
+  if (!store.tour && g.phase==='play') return advance();
   // The narrated finish controls the next move and never records a match result.
   if (store.tour?.ending) return;
   if (slow) delay += 1100;
@@ -436,14 +432,16 @@ function advance() {
     render();
     return;
   }
-  if (!g.players[g.turn].human) {
-    store.ui.busy = true;
+  // The next CPU is already eligible while a human can still race a blind match.
+  const racing = g.follow && g.players[g.turn].human ? g.players.findIndex((p,i)=>!p.human && Shed.canAct(g,i)) : -1;
+  if (!g.players[g.turn].human || racing>=0) {
+    store.ui.busy = !Shed.canAct(g,0);
     render();
     // three or more players means more CPUs to wait for, so each one thinks a little quicker
     const busy = g.players.length > 2;
     // its last card on the line: let the heartbeat run a little before it plays
     const onLine = store.ui.beat === g.turn && fxOn();
-    schedule(cpuStep, (g.players[0].out ? 350 : busy ? 450 : 750) + Math.random() * (busy ? 250 : 350) + (onLine ? 1200 : 0), false, onLine);
+    schedule(cpuStep, (g.players[0].out ? 350 : busy ? 450 : 750) + Math.random() * (busy ? 250 : 350), false, onLine);
   } else {
     store.ui.busy = false;
     render();
@@ -453,22 +451,16 @@ function advance() {
 
 function cpuStep() {
   const g = store.game,
-    pi = g.turn;
-  if (g.phase !== 'play' || g.players[pi].human) return;
+    pi = g.follow && g.players[g.turn].human ? g.players.findIndex((p,i)=>!p.human && Shed.canAct(g,i)) : g.turn;
+  if (pi<0 || g.phase !== 'play' || g.players[pi].human || store.ui.big || store.ui.reveal!=null) return;
   if (store.tour && store.tour.cpu.length) {
     const m = store.tour.cpu.shift();
     return afterAction(m.pickup ? Shed.pickUp(g, pi) : Shed.play(g, pi, [m.id]));
   }
   const d = Shed.cpuChoose(g, pi);
   if (d.kind === 'blind') {
-    if (isFinalFlip(g, pi, d.id)) return finalFlip(d.id, Shed.canPlayCard(g.rules, g.players[pi].down[0], g.pile), render, () => afterAction(Shed.playBlind(g, pi, d.id)));
-    store.ui.reveal = d.id;
-    render();
-    later(() => {
-      store.ui.reveal = null;
-      afterAction(Shed.playBlind(g, pi, d.id));
-    }, g.players[0].out ? 500 : store.ui.beat === pi && fxOn() ? 1700 : 950);
-    return;
+    if (isFinalFlip(g, pi, d.id)) return finalFlip(d.id, (!g.follow || g.follow.pi!==pi || g.follow.rank===g.players[pi].down[0].rank) && Shed.canPlayCard(g.rules, g.players[pi].down[0], g.pile), render, () => afterAction(Shed.playBlind(g, pi, d.id)));
+    return afterAction(Shed.playBlind(g,pi,d.id));
   }
   afterAction(d.kind === 'pickup' ? Shed.pickUp(g, pi) : d.kind === 'done' ? Shed.followDone(g, pi) : Shed.play(g, pi, d.ids));
 }

@@ -7,6 +7,7 @@ const Presets = require('../src/presets.js');
 // Rules arrive from a player's phone, so they are rebuilt from nothing through the same checks a vote uses.
 // Throws if they clash. Returns the full, normalised house-rule options.
 function cleanRules(o) {
+  if (['classic','extreme'].includes(o?.format)) return Shed.formatOptions(o);
   if (o && ((o.skipOn && Shed.FIXED.includes(String(o.skipRank))) ||
       (o.transparentOn && Shed.FIXED.includes(String(o.transparentRank))) ||
       (Array.isArray(o.custom) && o.custom.some(c => c && Shed.FIXED.includes(String(c.rank)))))) {
@@ -14,6 +15,7 @@ function cleanRules(o) {
   }
   const r = Presets.decode(Presets.encode(o || {}));
   if (!r.ok) throw new Error(r.error);
+  if (o?.format==='house') r.opts.format='house';
   return r.opts;
 }
 
@@ -34,7 +36,11 @@ function createTable({ rules, seed, players }) {
 function actor(g) {
   if (g.phase === 'swap') { const i = g.players.findIndex(p => !p.ready); return i < 0 ? null : i; }
   if (g.phase !== 'play') return null;
-  return g.follow ? g.follow.pi : g.turn;
+  if (g.follow && !isBot(g,g.turn)) {
+    const bot=g.players.findIndex((_,i)=>isBot(g,i)&&Shed.canAct(g,i));
+    if(bot>=0)return bot;
+  }
+  return g.turn;
 }
 const isBot = (g, i) => (g.bots || []).includes(i) || (g.left || []).includes(i);
 
@@ -70,7 +76,7 @@ function projectView(g, pi) {
   const result = g.phase === 'over' ? Shed.finalResult(g) : g;
   const view = {
     openingRank: pi === g.turn ? g.openingRank : undefined,
-    phase: g.phase, turn: g.turn, me: pi, rules: g.rules, seats: g.seats, dir: g.dir,
+    phase: g.phase, turn: g.turn, me: pi, trail:g.trail, rules: g.rules, seats: g.seats, dir: g.dir,
     players: g.players.map((p, i) => ({
       id: p.id, name: p.name, out: p.out, ready: p.ready,
       hand: i === pi ? p.hand : hid(p.hand.length),
@@ -86,7 +92,7 @@ function projectView(g, pi) {
   };
   // a missed face-down try goes into the tapper's hand: nobody else is told which card it was (Matt, 12 Dec)
   if (view.lastEvent && view.lastEvent.hidden && view.lastEvent.pi !== pi) {
-    const { card, ...rest } = view.lastEvent;
+    const { card, cards, ...rest } = view.lastEvent;
     view.lastEvent = rest;
   }
   return view;
@@ -99,7 +105,7 @@ const isId = v => Number.isInteger(v) && v >= 0 && v < 1000;
 // being turned. Mirrors isFinalFlip in src/ui/reveal.js. The server holds other players' moves for a few seconds after it.
 function finalFlipOn(g, pi, id) {
   if (!g || g.phase !== 'play' || (g.draw || []).length) return false;
-  if (g.players.filter(p => !p.out).length !== 2) return false;
+  if (g.players.filter(p => !p.out).length < 2) return false;
   const p = g.players[pi];
   return !!p && !p.hand.length && !p.up.length && p.down.length === 1 && p.down[0].id === id;
 }

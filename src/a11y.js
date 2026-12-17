@@ -5,7 +5,7 @@ const Shed = require('./engine.js');
 
 const RANK_WORD = { J: 'Jack', Q: 'Queen', K: 'King', A: 'Ace' };
 const SUIT_WORD = { S: 'spades', H: 'hearts', D: 'diamonds', C: 'clubs' };
-const cardName = c => (RANK_WORD[c.rank] || c.rank) + ' of ' + SUIT_WORD[c.suit];
+const cardName = c => c.rank==='Joker' ? 'Joker' : (RANK_WORD[c.rank] || c.rank) + ' of ' + SUIT_WORD[c.suit];
 const count = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's');
 const ORD = ['1st', '2nd', '3rd', '4th', '5th'];
 const nameOf = (g, i) => (i === 0 ? 'You' : g.players[i].name);

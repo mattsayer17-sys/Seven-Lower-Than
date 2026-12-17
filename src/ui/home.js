@@ -27,14 +27,14 @@ export function showHome() {
   const score = p.h2h[key];
   const solo = opponents > 1 ? 'You against ' + opponents + ' computer players' :
     score ? 'You ' + Number(score.w) + ' – ' + Number(score.l) + ' ' + esc(keyName(key)) : 'You against the computer · ' + esc(keyName(key).slice(4));
-  const fan = [[], ['A','S'], ['Q','H'], ['K','S'], []].map((card,i) =>
-    `<i style="--tilt:${(i-2)*14}deg">${displayCard(...card)}</i>`).join('');
+  const fan = [[],[],[],['Q','H'],['10','D'],['2','S'],['J','S'],['K','H'],['A','D']].map((card,i) =>
+    `<i style="--col:${i%3-1};--tilt:${i<6?0:(i-7)*13}deg">${displayCard(...card)}</i>`).join('');
   const choice = (id,title,detail) => `<button class="btn big${id === (ready ? 'hQuick' : 'hLearn') ? ' primary' : ''}" id="${id}">${title}<small>${detail}</small></button>`;
   showModal(`<div class="club">
     <div class="homeDeck">
     <h2 aria-label="Shiphead">${$('.brand .word').outerHTML}</h2>
     <p>Be first to play all your cards</p>
-    <div class="spread" aria-hidden="true">${fan}</div>
+    <div class="spread formation" aria-hidden="true">${fan}</div>
     </div>
     <div class="homeBtns">
       ${ready ? choice('hQuick','Quick play',solo) : choice('hLearn','Learn by playing','Swap cards and play a guided hand')}

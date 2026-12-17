@@ -76,16 +76,16 @@ fs.mkdirSync(out,{recursive:true});
       assert.equal(data.count,1);
       if(fail) assert.deepEqual(data.outcome,{success:false,hand:2});
       else assert.equal(data.phase,'over');
-      assert.deepEqual([...new Set(data.samples.map(x=>x[0]))],['rise','tease','turn','verdict']);
+      assert.deepEqual([...new Set(data.samples.map(x=>x[0]))],['rise','tease','turn','verdict','land']);
       const turn=data.samples.filter(x=>x[0]==='turn'||x[0]==='verdict');
       assert.ok(turn.every(([,live,alpha,x,y,w,edge])=>live&&alpha===1&&w>0&&edge==='2px'&&
         Math.abs(x-turn[0][3])<1&&Math.abs(y-turn[0][4])<1&&Math.abs(w-turn[0][5])<1));
       for(const [stage,,,,,,,progress,back,faces,inner] of data.samples){
         const show=progress>=.5;
         assert.equal(back,!show,stage+' back '+progress);
-        assert.ok(faces.every(v=>v===show),stage+' face '+progress+' '+JSON.stringify(faces));
+        assert.ok(faces.every((v,i)=>v===(i===3 ? ['verdict','land'].includes(stage) : show)),stage+' face '+progress+' '+JSON.stringify(faces));
         assert.ok(inner>0,'never collapses');
-        if(stage==='verdict') assert.ok(show);
+        if(stage==='verdict'||stage==='land') assert.ok(show);
       }
       assert.ok(turn.some(x=>x[7]>0&&x[7]<.5)&&turn.some(x=>x[7]>.5));
       console.log('PASS',fail?'10 on 7 rejected':'10 burns',width,seat?'CPU':'human double tap',turn.length,'stable turn/verdict frames, one resolution');

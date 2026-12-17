@@ -17,6 +17,8 @@ const file = require('path').resolve(process.argv[2] || 'dist/index.html');
     if (process.env.QUICK) await page.addStyleTag({content:'.card,.inner{transition:none!important}'});
     await page.waitForSelector('#hLearn', {visible:true});
     await page.waitForSelector('#boot',{hidden:true});
+    const format=process.env.LESSON;
+    if(format)await page.evaluate(format=>__ms.setSettings({format,jokers:true,skipOn:false,transparentOn:false,custom:[]}),format);
     await page.tap('#hLearn');
     const caption = async text => {
       await page.waitForFunction(t => document.querySelector('#capT').innerText.includes(t), {}, text);
@@ -55,6 +57,18 @@ const file = require('path').resolve(process.argv[2] || 'dist/index.html');
     assert.equal(await page.$$eval('.swap-locked', cards => cards.length), 3);
     assert.equal(await page.$eval('#swapCue', el => el.hidden), true);
     await next();
+    if(format){
+      const ranks=await page.evaluate(()=>Shed.actionRanks(__ms.game().rules));
+      assert.equal(ranks.length,format==='extreme'?7:4);
+      for(const title of [...ranks,'Blind cards','The final flip']) await advance(title);
+      await caption('You');
+      await page.waitForFunction(()=>__ms.game().phase==='over');
+      await next();
+      await page.waitForSelector('#hLearn',{visible:true});
+      assert.deepEqual(errors,[]);
+      console.log('PASS',format,'guided hand');
+      return;
+    }
     const step = async (prompt, code) => {
       console.log(prompt, code);
       await page.waitForFunction(t => document.querySelector('#capT').innerText.includes(t), {}, prompt);

@@ -52,7 +52,7 @@ test('engine source has no hard-coded rank or power comparisons outside the rule
   // cut the schema builder and the rank list out, those are where rank names are allowed to live
   const body = src
     .replace(/\r\n/g, '\n')
-    .replace(/function makeRuleset[\s\S]*?\n  }\n/, '')
+    .replace(/function (?:formatOptions|makeRuleset)[\s\S]*?\n  }\n/g, '')
     .replace(/const (?:RANK_LIST|FIXED)[^\n]*\n/g, '');
   const offenders = [];
   const patterns = [

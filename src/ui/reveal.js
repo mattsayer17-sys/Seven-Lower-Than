@@ -11,12 +11,12 @@ import { fxOn } from './fx.js';
 import { setTempo } from './beat.js';
 
 // Quicker than before (Matt, 9 Dec: it stayed face down too long): it starts to turn as soon as it lands
-const T = { hold: 600, turn: 1000, verdict: 2200, release: 3000 };
+export const T = { hold: 600, turn: 1000, verdict: 2200, release: 3000 };
 
-// Is this face-down card the last card of one of the last two players?
+// Is this face-down card the last card of this player?
 export function isFinalFlip(g, pi, id) {
   if (!g || g.phase !== 'play' || !fxOn() || FAST) return false;
-  if (g.players.filter(p => !p.out).length !== 2 || g.draw.length) return false;
+  if (g.draw.length) return false;
   const p = g.players[pi];
   return !!p && !p.hand.length && !p.up.length && p.down.length === 1 && p.down[0].id === id;
 }
@@ -24,6 +24,9 @@ export function isFinalFlip(g, pi, id) {
 // ok: whether the card can go on the pile (decides the verdict glow). render is passed in to avoid an import cycle.
 export function finalFlip(id, ok, render, done) {
   if (store.ui.big) return;
+  store.ui.busy = true;
+  store.ui.sel = [];
+  store.ui.drag = store.ui.pd = null;
   const flip = { id, ok, turnMs: T.verdict - T.turn };
   store.ui.big = flip;
   const set = (stage, face) => { Object.assign(flip, { stage, face }); render(); };
@@ -48,9 +51,13 @@ export function finalFlip(id, ok, render, done) {
       SFX.verdict(ok);
       buzz(ok ? 'flipok' : 'flipno');
       during(() => {
-        store.ui.big = null;
-        done();
-      }, T.release - T.verdict);
+        set('land',true);
+        // Anchor release to the actual landing render, even on a busy phone.
+        requestAnimationFrame(() => during(() => {
+          store.ui.big = null;
+          done();
+        }, 380));
+      }, T.release - T.verdict - 380);
     };
     if (turn) turn.finished.then(verdict, verdict);
     else during(verdict, flip.turnMs);

@@ -12,13 +12,13 @@ import { finalFlip, isFinalFlip } from './reveal.js';
 export function revealBlind(c) {
   const g = store.game, id = c.id;
   store.ui.busy = true;
-  if (isFinalFlip(g, 0, id)) return finalFlip(id, Shed.canPlayCard(g.rules, c, g.pile), render, () => afterAction(Shed.playBlind(g, 0, id)));
+  if (isFinalFlip(g, 0, id)) return finalFlip(id, (!g.follow || g.follow.pi!==0 || g.follow.rank===c.rank) && Shed.canPlayCard(g.rules, c, g.pile), render, () => afterAction(Shed.playBlind(g, 0, id)));
   store.ui.reveal = id;
   render();
   return later(() => {
     store.ui.reveal = null;
     afterAction(Shed.playBlind(g, 0, id));
-  }, store.ui.beat === 0 ? 1700 : 950);
+  }, store.tour ? 950 : 180);
 }
 
 // ---------- input: tap and drag ----------
@@ -91,7 +91,7 @@ function humanTap(id) {
   buzz('tick');
   // Pairs (Matt, 11 Dec): the first tap lifts every card of that rank. Tap a lifted card to keep it back, or tap a kept
   // card to add it again. Play sends whatever is lifted, so you can play 1, 2, 3 or all of a rank.
-  const pool = Shed.playPool(g, me);
+  const pool = Shed.playPool(g, me).filter(card=>Shed.canPlayCard(g.rules,card,g.pile));
   const sel = store.ui.sel;
   if (sel.length && sel.includes(id)) {
     if (sel.length === 1) return humanPlay(null, 'repeat');
@@ -151,6 +151,13 @@ function humanPlay(ids, method) {
   }
   store.ui.sel = [];
   store.ui.busy = true;
+  if (store.remote && store.game.follow && store.game.follow.pi!==0) {
+    return store.remote.contest({type:'play',ids},()=>{
+      const result=Shed.play(store.game,0,ids);
+      if(result.ok) recordPlay(method);
+      return result;
+    });
+  }
   const r = Shed.play(store.game, 0, ids);
   if (r.ok) recordPlay(method);
   if (r.ok && store.remote) store.remote.send({ type: 'play', ids });
@@ -288,6 +295,8 @@ $('#ring').onclick = () => {
 $('#bPick').onclick = () => {
   if (store.ui.busy || store.game.pending) return;
   store.ui.busy = true;
+  if (store.remote && store.game.follow && store.game.follow.pi!==0)
+    return store.remote.contest({type:'pickup'},()=>Shed.pickUp(store.game,0));
   const r = Shed.pickUp(store.game, 0);
   if (r.ok && store.remote) store.remote.send({ type: 'pickup' });
   afterAction(r);

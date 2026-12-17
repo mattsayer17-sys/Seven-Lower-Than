@@ -7,7 +7,7 @@
   // Every placeholder gets an id nobody else has had, so a card element can follow it around the table.
   let nextHidden = 0;
   // version of the online protocol and rules this client plays; the server refuses older ones with an update message
-  const PROTO = 1;
+  const PROTO = 2;
   const hiddenCard = () => ({ id: --nextHidden, rank: '?', suit: '?', hidden: true });
 
   // a face-down card of mine that I have turned over for myself
@@ -100,6 +100,7 @@
       return Shed.play(g, pi, ev.cards.map(c => c.id));
     }
     if (ev.type === 'blind') {
+      if(ev.hidden) return null;
       if (!bindInto(p.down, ev.cards[0], rekeys)) return null;
       return Shed.playBlind(g, pi, ev.cards[0].id);
     }
@@ -119,6 +120,20 @@
     return null;
   }
 
+  function catchUp(g, view, version, onStep) {
+    if (g.pending || g.phase!=='play' || !g.version || version<=g.version+1) return;
+    for (const item of view.trail || []) {
+      if (item.version<=g.version) continue;
+      if (item.version!==g.version+1 || item.version>=version) break;
+      const keys=[];
+      const ev=remapEvent(item.event,view.me,view.players.length);
+      const result=replay(g,ev,keys);
+      if (!result?.ok) break;
+      g.version=item.version;
+      onStep(keys,result);
+    }
+  }
+
   // Decide how the shadow g catches up to the server's snapshot (view, version).
   // Returns { mode: 'same' } | { mode: 'step', result, rekeys } | { mode: 'mine', rekeys } | { mode: 'resync', game }
   function reconcile(g, view, version) {
@@ -136,7 +151,7 @@
       if (g.pending) return resync('their move while mine pending');
       try { result = replay(g, ev, rekeys); } catch (e) { return resync('replay threw', e.message); }
       // a hidden missed try is caught up from the snapshot by design: not a sync problem (Matt, 12 Dec)
-      if (!result || !result.ok) { if (ev.type === 'follow' && ev.hidden) snap.hiddenMiss = true; return resync('replay refused', JSON.stringify([ev, result && result.err])); }
+      if (!result || !result.ok) { if (ev.hidden) snap.hiddenMiss = true; return resync('replay refused', JSON.stringify([ev, result && result.err])); }
       mode = 'step';
     }
     // face-down cards I have turned over for myself: their faces, and which ones they are
@@ -193,6 +208,6 @@
     get myTurn() { return !!this.view && this.view.phase === 'play' && this.view.turn === this.view.me; }
   }
 
-  const api = { PROTO, fromView, rotate, hiddenCard, Client, reconcile, revealMine, digest };
+  const api = { PROTO, catchUp, fromView, rotate, hiddenCard, Client, reconcile, revealMine, digest };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Online = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -72,7 +72,7 @@ function initDialogs() {
   m.addEventListener('change', after);
   // Tab and Shift+Tab wrap round inside an open sheet, so focus never drops out to the page behind
   document.addEventListener('keydown', e => {
-    if (e.key !== 'Tab' || !seen() || walking()) return;
+    if (document.querySelector('.replayPlayer') || e.key !== 'Tab' || !seen() || walking()) return;
     const f = [...m.querySelectorAll('button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])')].filter(x => !x.disabled && x.offsetParent !== null && x.tabIndex >= 0);
     if (!f.length) return;
     const first = f[0],
@@ -81,7 +81,7 @@ function initDialogs() {
     if (e.shiftKey && (a === first || !m.contains(a))) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && (a === last || !m.contains(a))) { e.preventDefault(); first.focus(); }
   });
   document.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || !seen() || walking()) return;
+    if (document.querySelector('.replayPlayer') || e.key !== 'Escape' || !seen() || walking()) return;
     const b = ['#svBack', '#svDone', '#qBack', '#stayGame', '#dX', '#dClose', '#pmDone', '#tblLeave', '#rClose', '#lClose', '#lgClose', '#pClose', '#olClose', '#lvStay'].map(s => m.querySelector(s)).find(Boolean);
     e.preventDefault();
     if (b) b.click(); else if (!m.querySelector('.club')) hideModal();
@@ -139,7 +139,7 @@ function showOver() {
       (g.online ? '' : '<button class="btn" id="endHome">Home</button>') +
       '<button class="btn" id="setup">' + (g.online ? 'Back to online' : 'Setup') + '</button></div>';
     showModal(body + extra + actions);
-    wireReplay($('.resultActions'), lastCard(g));
+    wireReplay($('.resultActions'), lastCard(g, prof()?.name));
     // an ad break, when one is due, comes here: after the tap on Play again and before the deal, so it never meets a card tap
     $('#again').onclick = g.online ? showOnline : async ev => {
       const b = ev.currentTarget;
@@ -168,22 +168,22 @@ function showOver() {
 function showLegend() {
   const r = store.game.rules;
   const order = Shed.RANK_LIST.filter(k => !r.ranks[k].effect).sort((a, b) => r.ranks[a].power - r.ranks[b].power || Shed.RANK_LIST.indexOf(a) - Shed.RANK_LIST.indexOf(b));
-  const sp = Shed.RANK_LIST.filter(k => r.ranks[k].effect);
+  const sp = Shed.actionRanks(r);
   // action cards as small card tiles: the rank, its symbol, and one short line; house rules are tagged
   const tiles = sp.map(k => {
-    const e = r.ranks[k].effect, h = !!Meta.nonStandardHint(r, k);
+    const e = r.ranks[k].effect, h = r.format!=='extreme' && !!Meta.nonStandardHint(r, k);
     return '<div class="rl-tile' + (h ? ' house' : '') + '"><div class="rl-card' + (Shed.RANK_LIST.indexOf(k) > 9 ? ' court' : '') + '"><b>' + k + '</b>' + (RSYM[e] ? '<span class="rl-sym ' + e + '">' + RSYM[e] + '</span>' : '') + '</div><div class="rl-txt">' + esc(Meta.effectText(r, k)) + (h ? '<span class="htag">HOUSE</span>' : '') + '</div></div>';
   }).join('') || '<p class="legend-std">No action cards on this table.</p>';
   const std = Meta.isStandard(r);
   const off = Meta.houseLines(r).filter(l => / is a plain card here$| does not burn$/.test(l));
   const steps = '<div class="rl-steps"><div><span>1</span>Lowest ordinary card starts</div><div><span>2</span>Play equal or higher</div><div><span>3</span>' + (r.fourOfAKindBurns ? 'Four in a row burns the pile' : 'Burn cards clear the pile') + '</div></div>';
   const ranks = '<div class="rl-order">' + order.map(k => '<span class="' + (r.ranks[k].effect ? 'sp' : '') + '">' + k + '</span>').join('') + '</div>';
-  showModal('<div class="phead legendHead"><h2>This table</h2><button id="lX" class="x phx" aria-label="Close table rules">×</button></div><p class="legend-std">' + (std ? 'Standard rules.' : 'Standard rules, with the house rules marked.') + (off.length ? ' ' + esc(off.join('. ')) + '.' : '') + '</p>'
+  showModal('<div class="phead legendHead"><h2>This table</h2><button id="lX" class="x phx" aria-label="Close table rules">×</button></div><p class="legend-std">' + (r.format==='extreme' ? 'Extreme rules.' : r.format==='house' || !std ? 'House Rules.' : 'Classic rules.') + (off.length ? ' ' + esc(off.join('. ')) + '.' : '') + '</p>'
     + steps
     + '<h3>Action cards</h3><div class="rl-grid">' + tiles + '</div>'
     + '<h3>Ordinary cards, low to high</h3>' + ranks
     + '<h3>Pairs</h3><p class="rl-p">Tap a card to lift all its matches. Tap any you want to keep, then tap Play. If you have or draw another match, tap it before the next player plays.</p>'
-    + (r.blindFollow ? '<h3>Face-down tries</h3><p class="rl-p">Try another face-down card for a match. A miss goes into your hand. The next player can take their turn immediately. If they flip and miss, they pick up the pile.</p>' : '')
+    + (r.blindFollow ? '<h3>Face-down tries</h3><p class="rl-p">Try a blind match before the next player plays. A miss stays private in your hand. The final flip is public and a miss takes the pile. The next player can take their turn immediately. If they flip and miss, they pick up the pile.</p>' : '')
     + '<label class="row"><span>Move hints<small>What you can play each turn. Your turn always shows</small></span><input type="checkbox" id="lTips"' + (store.settings.tips ? ' checked' : '') + '></label>' + '<label class="row"><span>Card reminders<small>The first time an action card lands, say what it does</small></span><input type="checkbox" id="lHints"' + (store.settings.ruleHints !== false ? ' checked' : '') + '></label>' + '<label class="row"><span>Sound<small>Card sounds and effects</small></span><input type="checkbox" id="lSnd"' + (store.settings.sound ? ' checked' : '') + '></label>' + '<div class="btns"><button class="btn" id="lClose">Close</button><button class="btn primary" id="lSetup">Change rules</button></div>');
   $('#lX').onclick = $('#lClose').onclick = hideModal;
   // turn the move hints off or on mid-game, without leaving the table (Matt, 6 Dec)

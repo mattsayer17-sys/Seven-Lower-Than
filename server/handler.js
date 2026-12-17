@@ -94,6 +94,17 @@ async function bots(db) {
 
 // Write a moved-on game: version check, results (leavers last) before views, views, status.
 async function saveGame(db, code, g, prev) {
+  // Preserve public moves between polls, starting at the last opposing play.
+  // Never include private misses, hands, or unplayed cards in this stream.
+  const e=g.lastEvent;
+  if (e && (e.forced || e.type==='pickup' || e.type==='blind' && !e.success)) delete g.trail;
+  else if (!g.draw.length && e && !e.hidden && ['play','blind','follow'].includes(e.type)) {
+    const trail=g.trail || [];
+    const last=trail.findLastIndex(x=>x.played);
+    const played=e.type==='play' || !!e.success || !!e.matched;
+    g.trail=played && last>=0 && trail[last].event.pi!==e.pi ? trail.slice(last) : trail;
+    g.trail.push({version:prev+1,played,event:e});
+  }
   if (g.phase === 'over') {
     Object.assign(g, T.finalResult(g));
     // A failed result or projection rolls the entire final move back.
@@ -283,6 +294,7 @@ async function handle(db, uid, b, ip, ctx) {
   const table = tb.data;
   const seats = seatsQ.data || [];
 
+  if (b.op === 'join' && table.rules?.jokers && !(b.v>=2)) return reply({error:'Update Shiphead to join a Joker table.',update:true},426);
   if (b.op === 'join') {
     if (seats.some(s => s.user_id === uid)) return reply({ ok: true, code });
     if (table.status !== 'lobby') return reply({ error: 'That game has already started' }, 409);
@@ -301,6 +313,7 @@ async function handle(db, uid, b, ip, ctx) {
     if (!seats.some(x => x.user_id === uid)) return reply({ error: 'You are not at this table' }, 403);
     let action = null;
     if (b.op === 'propose') {
+      if (['classic','extreme'].includes(table.rules.format)) return reply({error:'Choose House Rules to change the rules.'},400);
       if (!b.change || typeof b.change !== 'object' || Array.isArray(b.change)) return reply({ error: 'Not a change' }, 400);
       action = { type: 'propose', change: b.change };
     } else if (b.op === 'vote') {
@@ -403,8 +416,7 @@ async function handle(db, uid, b, ip, ctx) {
     let gr = gamePre;
     if (!gr || !gr.data) return reply({ error: 'No game' }, 404);
     let g = gr.data.state;
-    // No last-card hold (Matt, 12 Dec): the server takes moves in the order they arrive. The last card commits at once,
-    // and another player's legal tap can still reach the server during the slow-motion moment (slow motion is theatre).
+    if (g.revealUntil > Date.now()) return reply({error:'Final card turning'},409);
     const me = T.seatOf(g, uid);
     if (b.version != null && b.version !== gr.data.version) return reply({ error: 'The table changed. Choose again' }, 409);
     const prior = b.action && b.action.previous;
@@ -412,8 +424,10 @@ async function handle(db, uid, b, ip, ctx) {
       JSON.stringify(prior) !== JSON.stringify(g.lastEvent.cards.map(c => c.id)))) {
       return reply({ error: 'The table changed. Choose again' }, 409);
     }
+    const finalFlip = ['blind','race'].includes(b.action?.type) && T.finalFlipOn(g,me,b.action.id);
     const r = T.applyAction(g, uid, b.action);
     if (!r.ok) return reply({ error: r.err || 'Not allowed' }, 400);
+    if (finalFlip && g.phase==='play' && b.v>=2) g.revealUntil=Date.now()+(db.revealMs ?? 3000);
     if (g.hold) delete g.hold;
     if (!await saveGame(db, code, g, gr.data.version)) return reply({ error: 'Out of date, try again' }, 409);
     // Return only the caller's projection, including any cards drawn in this move.
@@ -430,6 +444,7 @@ async function handle(db, uid, b, ip, ctx) {
     if (!gr.data) return reply({ error: 'No game' }, 404);
     if (b.version != null && b.version !== gr.data.version) return reply({ ok: true, moved: false });
     const g = gr.data.state, a = T.actor(g);
+    if (g.revealUntil>Date.now()) return reply({ok:true,moved:false});
     if (a == null) return reply({ ok: true, moved: false });
     const idle = Date.now() - Date.parse(gr.data.updated_at || 0);
     if (T.isBot(g, a)) {
@@ -441,7 +456,9 @@ async function handle(db, uid, b, ip, ctx) {
       g.timeouts[a] = (g.timeouts[a] || 0) + 1;
       if (g.timeouts[a] >= IDLE_STRIKES && !(g.left || []).includes(a)) (g.left = g.left || []).push(a);
     }
+    const finalFlip = T.finalFlipOn(g,a,g.players[a].down[0]?.id);
     T.cpuMove(g, a);
+    if(finalFlip && g.phase==='play') g.revealUntil=Date.now()+(db.revealMs ?? 3000);
     if (!await saveGame(db, code, g, gr.data.version)) return reply({ ok: true, moved: false });
     return reply({ ok: true, moved: true });
   }

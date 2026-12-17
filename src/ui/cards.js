@@ -19,6 +19,7 @@ const sv = (s, cls) => '<svg' + (cls ? ' class="' + cls + '"' : '') + ' viewBox=
 
 // Symbols on the card face, one per rule (Matt, 11 Dec). Shown only when the table's rules give that rank the effect.
 const RSYM = {
+  joker: '<svg viewBox="0 0 100 100"><path fill="currentColor" d="M28 82 6 56C-7 32 17 21 28 40 40 21 62 32 50 56Z M72 10 96 45 72 80 48 45Z"/></svg>',
   burn: '<svg viewBox="0 0 32 32" fill="none"><path fill="#ff663e" d="M14 1Q27 9 22 17Q26 16 26 11C37 34 2 37 4 19Q5 14 10 10Q9 16 12 16Q17 10 14 1"/><path fill="#ffda70" d="M17 13C16 20 8 21 12 27Q17 32 21 26Q24 21 17 13"/></svg>',
   // four of a kind: four cards in a stack, so it never shares the flame of a 10 (Matt, 13 Dec)
   quad: '<svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round"><rect x="8" y="32" width="28" height="42" rx="4"/><rect x="26" y="24" width="28" height="42" rx="4"/><rect x="44" y="16" width="28" height="42" rx="4"/><rect x="62" y="8" width="28" height="42" rx="4"/></svg>',
@@ -73,6 +74,7 @@ export function displayCard(rank, suit) {
 
 function faceHTML(c, effects = true) {
   if (c.hidden) return '<div class="front"></div>';
+  if (c.rank==='Joker') return '<div class="front jokerFace"><svg viewBox="0 0 100 140" aria-label="Joker"><rect x="4" y="4" width="92" height="132" rx="7" fill="#fffaf0" stroke="#c69442"/><g fill="#132344" font-family="Georgia,serif" font-size="12" font-weight="bold" text-anchor="middle"><text x="50" y="19" letter-spacing="2">JOKER</text><text transform="rotate(180 50 70)" x="50" y="19" letter-spacing="2">JOKER</text></g><g stroke="#132344" stroke-width="2"><path fill="#c5253c" d="M24 68Q23 45 12 43Q30 34 40 51Q39 40 50 29Q61 40 60 51Q70 34 88 43Q77 45 76 68Z"/><path fill="#14264b" d="M40 62Q44 36 50 30Q56 36 60 62Z"/><path d="M26 64Q50 53 74 64L68 84 50 100 32 84Z" fill="#f4d094"/><path d="M30 69 46 74 50 81 54 74 70 69 63 81H37Z" fill="#192849"/><path d="M41 86Q50 95 59 86" fill="none"/><g fill="#f4c558"><circle cx="12" cy="43" r="4"/><circle cx="50" cy="29" r="4"/><circle cx="88" cy="43" r="4"/></g></g><path fill="#c5253c" d="M50 118 42 108Q40 101 50 105Q60 101 58 108Z"/></svg>'+(effects?ruleSym(c):'')+'</div>';
   const red = Shed.RED[c.suit] ? ' red' : '';
   let art = '';
   if (PIPS[c.rank]) art = '<div class="art">' + PIPS[c.rank].map(([x, y]) => '<span class="p' + (y > 50 ? ' f' : '') + '" style="left:' + x + '%;top:' + y + '%">' + sv(c.suit) + '</span>').join('') + '</div>';else if (c.rank === 'A') art = '<div class="art"><span class="p ace" style="left:50%;top:50%">' + sv(c.suit) + '</span></div>';else {

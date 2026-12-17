@@ -59,8 +59,17 @@
     return r.rank + ': ' + bits.join(', ');
   }
 
+  // House settings remain untouched when a fixed format is selected.
+  function formatOptions(o = {}) {
+    if (!['classic', 'extreme'].includes(o.format)) return o;
+    const extreme = o.format === 'extreme';
+    return { format:o.format, name:extreme?'Extreme':'Classic', skipOn:true, skipRank:'8',
+      transparentOn:extreme, transparentRank:'4', blindFollow:true, fourBurns:true,
+      jokers:extreme, custom:extreme?[{rank:'3',effect:'stinger'}]:[] };
+  }
+  const actionRanks = rules => Object.keys(rules.ranks).filter(k => rules.ranks[k].effect);
   function makeRuleset(opts) {
-    opts = opts || {};
+    opts = formatOptions(opts || {});
     const ranks = {
       '2': { power: 2, effect: 'reset' },
       '3': { power: 3 }, '4': { power: 4 }, '5': { power: 5 }, '6': { power: 6 },
@@ -78,8 +87,10 @@
       if (r.effect !== undefined) ranks[r.rank].effect = r.effect === 'none' ? null : r.effect;
       if (r.power !== undefined) ranks[r.rank].power = r.power;
     }
+    if (opts.jokers === true) ranks.Joker = { power:15, effect:'joker', extras:2 };
     return {
       ranks,
+      ...(opts.format ? {format:opts.format} : {}),
       fourOfAKindBurns: opts.fourBurns !== false,
       blindFollow: !!opts.blindFollow,
       handSize: 3,
@@ -99,7 +110,10 @@
 
   function makeDeck(rules) {
     const deck = []; let id = 0;
-    for (const s of SUITS) for (const r of Object.keys(rules.ranks)) deck.push({ id: id++, rank: r, suit: s });
+    for (const s of SUITS) for (const r of RANK_LIST) deck.push({ id: id++, rank: r, suit: s });
+    for (const [rank,spec] of Object.entries(rules.ranks)) {
+      for (let i=0;i<spec.extras;i++) deck.push({id:id++,rank,suit:'X'});
+    }
     return deck;
   }
   function shuffle(a, rng) {
@@ -123,6 +137,9 @@
     if (!top) return true;
     const ce = effect(rules, card);
     const te = effect(rules, top);
+    if (te === 'joker') return !!RED[card.suit];
+    if (ce === 'joker') return te !== 'lower' && te !== 'stinger' &&
+      !(te === 'skip' && (rules.players || 2) === 2);
     // Colour demand: the next card must be that colour, any rank. Only an invisible card plays round it (the demand stays in force underneath).
     if (te === 'redNext' || te === 'blackNext') return ce === 'transparent' || !!RED[card.suit] === (te === 'redNext');
     // Stinger: only the same rank goes on it. An invisible card is the one exception, and the stinger stays in force underneath it.
@@ -141,7 +158,8 @@
 
   function newGame(opts) {
     opts = opts || {};
-    const rules = opts.rules || makeRuleset();
+    const base = opts.rules || makeRuleset();
+    const rules = base.ranks.Joker ? {...base, players:opts.players || 2} : base;
     const rng = mulberry32(opts.seed != null ? opts.seed : (Math.random() * 2 ** 31) | 0);
     const deck = shuffle(makeDeck(rules), rng);
     const n = opts.players || 2;
@@ -224,7 +242,11 @@
     const p = g.players[pi], z = zone(g, p);
     if (!z || z === 'down') return [];
     const by = {};
-    for (const c of playPool(g, p)) (by[c.rank] = by[c.rank] || []).push(c);
+    for (const c of playPool(g, p)) {
+      if (!canPlayCard(g.rules,c,g.pile)) continue;
+      if (p.up.includes(c) && p.hand.some(h=>!canPlayCard(g.rules,h,g.pile))) continue;
+      (by[c.rank] = by[c.rank] || []).push(c);
+    }
     const out = [];
     for (const r of Object.keys(by)) if ((!g.openingRank || r === g.openingRank) && canPlayCard(g.rules, by[r][0], g.pile)) out.push(by[r]);
     return out;
@@ -391,7 +413,7 @@
     if (cards.some(c => c.rank !== cards[0].rank)) return { ok: false, err: 'mixed ranks' };
     if (g.openingRank && cards[0].rank !== g.openingRank) return { ok: false, err: 'wrong opening rank' };
     if (cards.some(c => p.up.includes(c)) && !p.hand.every(c => cardIds.includes(c.id))) return { ok: false, err: 'bad cards' };
-    if (!canPlayCard(g.rules, cards[0], g.pile)) return { ok: false, err: 'illegal' };
+    if (cards.some(c=>!canPlayCard(g.rules,c,g.pile))) return { ok: false, err: 'illegal' };
     const count = cards.length + (add ? g.lastEvent.count || g.lastEvent.cards.length : 0);
     if (add) {
       if (g.lastEvent.reversed) g.dir = -g.dir;
@@ -420,7 +442,7 @@
   }
 
   // Face-down follow-up (house rule blindFollow). After a face-down card, or your last face-up card, goes on, the go stays open: the player may tap
-  // another face-down card. Everyone sees it turn. Same rank and allowed on the pile: it goes on and they may try again.
+  // another face-down card. Only the final card turns publicly. Same rank and allowed on the pile: it goes on and they may try again.
   // Anything else goes into their hand and the go ends. Or they tap Done. g.follow holds the open go:
   // { pi, rank, count, last } where count is how many cards went on this go and last is the last one (for its effect).
   function followOpen(g, pi) { return !!g.follow && g.follow.pi === pi; }
@@ -474,14 +496,18 @@
     if (!canAct(g, pi)) return { ok: false, err: 'not your turn' };
     const p = g.players[pi];
     if (zone(g, p) !== 'down') return { ok: false, err: 'bad zone' };
-    if (followOpen(g, pi)) return followFlip(g, pi, cardId);
+    const follow = followOpen(g, pi) && g.follow;
+    if (follow && p.down.length !== 1) return followFlip(g, pi, cardId);
     const c = p.down.find(x => x.id === cardId);
     if (!c) return { ok: false, err: 'no card' };
+    if (follow && c.rank === follow.rank && canPlayCard(g.rules,c,g.pile)) return followFlip(g,pi,cardId);
+    // The last remaining blind card is public. A failed optional match takes the pile.
+    if (follow) g.follow = null;
     takeTurn(g, pi);
     p.down = p.down.filter(y => y.id !== c.id);
     if (p.known) p.known = p.known.filter(id => id !== c.id);
     g.turns++;
-    if (canPlayCard(g.rules, c, g.pile)) {
+    if (!follow && canPlayCard(g.rules, c, g.pile)) {
       const burned = applyPlayedCards(g, pi, [c]);
       const ev = { type: 'blind', pi, cards: [c], burned, success: true };
       g.lastEvent = ev;
@@ -498,7 +524,7 @@
     }
     const stung = stungTop(g);
     const t = takePile(g, p, [c]);
-    const ev = { type: 'blind', pi, cards: [c], success: false, picked: t.taken.length, stung, stingers: t.stingers };
+    const ev = { type: 'blind', pi, cards: [c], ...(p.down.length ? {hidden:true} : {}), ...(follow?{matched:false}:{}), success: false, picked: t.taken.length, stung, stingers: t.stingers };
     g.lastEvent = ev;
     nextTurn(g);
     trackLead(g);
@@ -509,10 +535,11 @@
   function stungTop(g) { const t = effectiveTop(g.rules, g.pile); return !!t && effect(g.rules, t) === 'stinger'; }
   // Picking up the pile: every card goes to the hand except stingers, which are used up and go to the burn pile.
   function takePile(g, p, extra) {
-    const all = g.pile.concat(extra || []);
+    const all = g.pile;
     g.pile = [];
     const taken = [], gone = [];
     for (const c of all) (effect(g.rules, c) === 'stinger' ? gone : taken).push(c);
+    taken.push(...(extra || []));
     for (const c of gone) g.burned.push(c);
     p.hand.push(...taken);
     sortHand(g.rules, p.hand);
@@ -571,6 +598,8 @@
       if (other) pick = other;
     }
     // Use forced pickups before the endgame to avoid trading the same cards back and forth.
+    const joker = sorted.find(grp => effect(r,grp[0])==='joker');
+    if (joker && tactical && oppMin<=2 && !burner) pick=joker;
     const weapon = sorted.find(grp => effect(r, grp[0]) === 'pickup');
     if (weapon && (g.draw.length < 10 || (tactical && bigPile))) pick = weapon;
     // Try another legal lead when hands repeat. Singles can also
@@ -595,6 +624,6 @@
     return play(g, pi, d.ids);
   }
 
-  const api = { finalResult, canAct, canAdd, FIXED, PICKABLE, playPool, sortHand, SUITS, RED, EFFECTS, EFFECT_INFO, RANK_LIST, validateCustom, describeRule, makeRuleset, newGame, swap, cpuSwap, startPlay, zone, legalGroups, canAnyPlay, canPlayCard, play, playBlind, raceTap, followDone, pickUp, cpuChoose, cpuTurn, effectiveTop, power, effect, mulberry32 };
+  const api = { formatOptions, actionRanks, finalResult, canAct, canAdd, FIXED, PICKABLE, playPool, sortHand, SUITS, RED, EFFECTS, EFFECT_INFO, RANK_LIST, validateCustom, describeRule, makeRuleset, newGame, swap, cpuSwap, startPlay, zone, legalGroups, canAnyPlay, canPlayCard, play, playBlind, raceTap, followDone, pickUp, cpuChoose, cpuTurn, effectiveTop, power, effect, mulberry32 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Shed = api;
 })(typeof window !== 'undefined' ? window : globalThis);

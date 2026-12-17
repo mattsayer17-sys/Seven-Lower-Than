@@ -56,6 +56,7 @@ class Q {
 }
 class FakeDb {
   constructor() {
+    this.revealMs = 0; // no wall-clock sleep in deterministic server simulations
     this.t = { shed_profiles: [], shed_tables: [], shed_seats: [], shed_games: [], shed_views: [], shed_results: [], shed_chat: [], shed_blocks: [], shed_reports: [], shed_push: [], shed_saves: [], shed_consents: [] };
     this.hits = {};
     this.deleted = [];
