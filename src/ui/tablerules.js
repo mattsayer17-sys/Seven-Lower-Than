@@ -101,10 +101,8 @@ export function ruleHint(ev) {
     h = document.createElement('div');
     h.id = 'rhint';
     h.setAttribute('role', 'status');
-    $('#table').appendChild(h);
+    $('#actions').appendChild(h);
   }
-  const ring = $('#ring');
-  h.style.top = ring ? ring.offsetTop + ring.offsetHeight + 8 + 'px' : '52%';
   const e = g.rules.ranks[c.rank].effect;
   h.innerHTML = (RSYM[e] ? '<span class="rl-sym ' + e + '">' + RSYM[e] + '</span>' : '') + '<span>' + esc(text) + '</span>';
   h.classList.remove('go');

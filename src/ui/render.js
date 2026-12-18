@@ -486,6 +486,10 @@ function render() {
   // the race is open (Matt, 12 Dec): my face-down cards get a quiet outline while another player's try is running
   $('#table').classList.toggle('race-open', !!(myTurn && g.follow && g.follow.pi !== 0 && z === 'down'));
   $('#bSkip').classList.toggle('hidden', !(g.phase === 'play' && me.out) || !!g.online);
+  // A reminder only owns the empty action row. Retire it for good when a
+  // button appears so deselecting a card cannot replay an old reminder.
+  const reminder = $('#rhint');
+  if (reminder && $('#actions button:not(.hidden)')) reminder.remove();
   syncMirror(g, { tap: tapIds, dim: dimIds, picking: myTurn && z === 'down',
     taking: myTurn && z === 'up' && !!g.pile.length && !g.openingRank ?
       new Set(me.up.filter(c => !Shed.canPlayCard(g.rules,c,g.pile)).map(c => c.id)) : null });

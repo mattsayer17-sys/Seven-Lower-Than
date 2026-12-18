@@ -474,9 +474,10 @@ html[data-fx=off] #table.beating.beat::after{animation:none}
 .trnote{font-size:12px;color:#d8d2c2}
 #trules .x{position:absolute;right:6px;top:6px;width:32px;height:32px;border-radius:50%;border:0;background:transparent;color:var(--bone);font-size:22px;line-height:1;cursor:pointer}
 /* first time a non-standard card lands: one line by the pile, no tap, never takes a tap */
-#rhint{position:absolute;left:50%;transform:translateX(-50%);z-index:35;pointer-events:none;opacity:0;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis;background:rgba(13,23,52,.92);border:1px solid rgba(227,197,142,.6);color:var(--bone);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600;box-shadow:0 3px 10px rgba(0,0,0,.4)}
+#rhint{pointer-events:none;opacity:0;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis;background:rgba(13,23,52,.92);border:1px solid rgba(227,197,142,.6);color:var(--bone);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600;box-shadow:0 3px 10px rgba(0,0,0,.4)}
+#actions button:not(.hidden) ~ #rhint{display:none}
 #rhint.go{animation:rhint 2.6s ease-out forwards}
-@keyframes rhint{0%{opacity:0;transform:translate(-50%,6px)}10%{opacity:1;transform:translate(-50%,0)}80%{opacity:1}100%{opacity:0}}
+@keyframes rhint{0%{opacity:0;transform:translateY(6px)}10%{opacity:1;transform:translateY(0)}80%{opacity:1}100%{opacity:0}}
 /* welcome fork: know the game, or learn it */
 #coach .fork{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 #coach .fork .btn{width:100%}
