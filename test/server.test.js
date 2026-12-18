@@ -313,7 +313,7 @@ test('legacy online tables restore fixed cards and reject proposals to change th
 });
 
 test('votes: a majority changes the rules, and the host can then start', async () => {
-  const db = new FakeDb(), code = await lobby(db, 3);
+  const db = new FakeDb(), code = await lobby(db, 3, { format: 'house' });
   assert.equal((await handle(db, 'u2', { op: 'propose', code, change: flip })).status, 200);
   assert.equal(row(db, code).vote.status, 'open', 'the proposer is one yes of three');
   assert.equal((await handle(db, 'u1', { op: 'start', code })).status, 409, 'cannot start with a vote open');
@@ -323,6 +323,7 @@ test('votes: a majority changes the rules, and the host can then start', async (
   const t = row(db, code);
   assert.equal(t.vote, null);
   assert.equal(t.rules.fourBurns, false, 'the passed change is applied');
+  assert.equal(t.rules.format, 'house');
   assert.match(t.note, /^Passed/);
   assert.equal((await handle(db, 'u1', { op: 'start', code })).status, 200);
   assert.equal(db.t.shed_games[0].state.rules.ranks['7'].effect, 'lower');

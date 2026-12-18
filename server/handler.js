@@ -68,7 +68,9 @@ async function roomAct(db, table, seats, uid, action) {
   const changed = JSON.stringify([opts, state.vote, state.voteSeq]) !== JSON.stringify([Presets.normalise(table.rules), table.vote || null, table.vote_seq || 0]);
   let next = table;
   if (changed) {
-    const patch = { rules: opts, vote: state.vote, vote_seq: state.voteSeq, note: result ? result.text : table.note || '', rev: (table.rev || 0) + 1 };
+    // The vote reducer only knows House settings. Keep the table format too.
+    const rules = table.rules.format === 'house' ? { ...opts, format: 'house' } : opts;
+    const patch = { rules, vote: state.vote, vote_seq: state.voteSeq, note: result ? result.text : table.note || '', rev: (table.rev || 0) + 1 };
     const up = await db.from('shed_tables').update(patch).eq('code', table.code).eq('rev', table.rev || 0).select('code');
     if (!up.data || !up.data.length) return { status: 409, body: { error: 'Out of date, try again' } };
     next = Object.assign({}, table, patch);
@@ -364,7 +366,8 @@ async function handle(db, uid, b, ip, ctx) {
     if (await over(db, 'c:' + uid, LIMITS.create)) return reply({ error: 'That is a lot of new tables, try again later' }, 429);
     for (let i = 0; i < 8; i++) {
       const code2 = newCode();
-      const ins = await db.from('shed_tables').insert({ code: code2, host: uid, rules: Presets.normalise(table.rules), max_players: table.max_players });
+      // Copy the validated table rules intact. House presets omit the format and Jokers.
+      const ins = await db.from('shed_tables').insert({ code: code2, host: uid, rules: table.rules, max_players: table.max_players });
       if (ins.error) { if (ins.error.code === '23505') continue; return reply({ error: ins.error.message }, 400); }
       await db.from('shed_seats').insert({ code: code2, user_id: uid, seat: 0 });
       // the computer players come along to the rematch

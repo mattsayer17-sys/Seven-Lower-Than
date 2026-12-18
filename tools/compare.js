@@ -1,6 +1,6 @@
 'use strict';
 // Default transcripts were captured from ios-1.0-b34 (66371a8) with tools/drive.js.
-// They include the face-up pickup rule. Compare every step without text overrides.
+// They include the face-up pickup rule. Account controls moved in Build 36.
 // --historical preserves the previous adjusted comparison, --handover the original.
 //   node tools/compare.js [baseline.html] [seed ...]
 // Same transcript and zero page errors in the current build = no behaviour change.
@@ -89,6 +89,13 @@ for (const seed of seeds) {
   // recordings intact and check every changed step against its exact new value.
   const update = !baseline && historical && require('../test/fixtures/repeated-leads.json')[seed];
   const expected = a.transcript.slice();
+  if (!baseline && fixture === 'ios-1.0-b34') {
+    // Keep the exact controls, copy and record. Only the name editor moved.
+    const step = expected.findIndex(line => line.startsWith('profile My account'));
+    if (step >= 0) expected[step] = expected[step].replace(
+      'Guest player Back up your games or restore a previous record. Sign up Sign in Display name Save name',
+      'Display name Save name Guest player Back up your games or restore a previous record. Sign up Sign in');
+  }
   if (update) {
     const { start, lines } = update;
     if (!expected[start + lines.length - 1]?.startsWith('G1 capped ')) throw new Error('Unexpected fixture boundary');

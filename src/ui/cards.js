@@ -139,18 +139,18 @@ function rekeyCard(from, to) {
 
 // A whole new picture of the table arrived. Keep every element that still has a card, hand spare ones to new cards.
 function adoptElements(g) {
-  // During setup the server replaces every private slot with a new placeholder.
-  // Keep the backs anchored to their own row, including on the lock-in update.
+  // Every snapshot creates fresh placeholders. Keep anonymous backs in their
+  // own slots even when we miss a move or another seat changes hand size.
   const before = store.game;
-  if (before?.phase === 'swap' && (g.phase === 'swap' || (g.phase === 'play' && !g.lastEvent)) &&
-      before.seats?.every((id,i) => id === g.seats?.[i])) {
+  if (before?.matchCode === g.matchCode && before?.seats?.length === g.seats?.length &&
+      before?.seats?.every((id,i) => id === g.seats[i])) {
     const anchor = (old, fresh) => {
-      if (old.length !== fresh.length) return;
       fresh.forEach((c,i) => {
-        if (c.hidden && c.id < 0 && old[i].hidden && old[i].id < 0) c.id = old[i].id;
+        if (c.hidden && c.id < 0 && old[i]?.hidden && old[i].id < 0) c.id = old[i].id;
       });
     };
     anchor(before.draw, g.draw);
+    anchor(before.burned, g.burned);
     g.players.forEach((p,i) => {
       if (!i) return;
       anchor(before.players[i].hand,p.hand);
@@ -162,8 +162,10 @@ function adoptElements(g) {
   spare.forEach(s => delete store.els[s.id]);
   cards.forEach(c => {
     if (store.els[c.id]) {
-      // A resync can expose a previously hidden card without changing its ID.
-      showFace(store.els[c.id], c);
+      // A retained ID has the same face unless its visibility changed.
+      // Replacing the front during a flight also interrupts its animation.
+      const face = store.els[c.id].querySelector('.front');
+      if (face && face.hasChildNodes() === !!c.hidden) showFace(store.els[c.id], c);
       return;
     }
     const s = spare.pop();

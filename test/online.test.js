@@ -251,3 +251,32 @@ test('poll gap replays the complete public run before the winning blind card',as
   assert.equal(Online.reconcile(shadow,view,version).mode,'step');
   assert.equal(shadow.phase,'over');
 });
+
+for (const format of ['extreme', 'classic', 'house']) {
+  test('successive online rematches keep the exact rules and deck for ' + format, async () => {
+    for (let n = 2; n <= 5; n++) {
+      const { db, cs, code } = await setup(n, { format, ...Presets.PRESETS[5].opts });
+      const original = db.t.shed_tables[0].rules;
+      let current = code;
+      for (let round = 0; round < 3; round++) {
+        const table = db.t.shed_tables.find(t => t.code === current);
+        const g = db.t.shed_games.find(row => row.code === current).state;
+        const deck = g.draw.concat(...g.players.flatMap(p => [p.hand, p.up, p.down]));
+        const jokers = format === 'extreme' ? 2 : 0;
+        assert.equal(deck.filter(c => c.rank === 'Joker').length, jokers, 'round ' + round);
+        assert.equal(deck.length, 52 + jokers);
+        assert.equal(new Set(deck.map(c => c.id)).size, deck.length);
+        assert.deepEqual(table.rules, original);
+        const views = db.t.shed_views.filter(v => v.code === current);
+        assert.equal(views.length, n);
+        for (const v of views) assert.deepEqual(v.view.rules, g.rules);
+        if (round === 2) break;
+        table.status = 'over';
+        cs.reverse();
+        current = (await cs[0].rematch()).code;
+        for (const c of cs.slice(1)) assert.equal((await c.rematch()).code, current);
+        await cs[0].start();
+      }
+    }
+  });
+}

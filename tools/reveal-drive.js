@@ -24,8 +24,10 @@ fs.mkdirSync(out,{recursive:true});
       await page.click('#hPlay');
       await page.waitForSelector('#rNew',{visible:true});
       await page.click('#rNew');
-      await page.waitForSelector('#trOk',{visible:true});
-      await page.click('#trOk');
+      // Compact landscape deals use the X alone.
+      const close = width === 844 ? '#trX' : '#trOk';
+      await page.waitForSelector(close,{visible:true});
+      await page.click(close);
       await page.evaluate(({seat,fail})=>{
         const m=window.__ms,g=m.game(),p=g.players[seat];
         // Force a real ten, keeping its actual DOM node and all 52 identities.
