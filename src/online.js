@@ -92,7 +92,7 @@
   function replay(g, ev, rekeys) {
     const pi = ev.pi, p = g.players[pi];
     if (!p || pi === 0) return null;
-    if (ev.type === 'pickup') return Shed.pickUp(g, pi, true);
+    if (ev.type === 'pickup') return Shed.pickUp(g, pi, true, ev.faceId);
     if (ev.type === 'play') {
       // 14 Dec: a mixed play takes cards from hand and face-up, so each card is bound from the zone it came from
       const zs = ev.zones || ev.cards.map(() => ev.from);

@@ -49,8 +49,10 @@ function myItems(g, ctx) {
     const act = ctx.tappable(c);
     const say = [cardName(c), where];
     if (sel) say.push('selected');
-    if (act && ctx.legal && !ctx.legal(c)) say.push('cannot be played now');
-    items.push({ id: c.id, label: say.join(', '), pressed: sel, disabled: !act || (!!ctx.legal && !ctx.legal(c)), extra: extra || null });
+    const take = act && ctx.taking?.(c);
+    if (take) say.push('take this card and the pile into your hand');
+    else if (act && ctx.legal && !ctx.legal(c)) say.push('cannot be played now');
+    items.push({ id: c.id, label: say.join(', '), pressed: sel, disabled: !act || (!take && !!ctx.legal && !ctx.legal(c)), extra: extra || null });
   };
   me.hand.forEach(c => add(c, 'in your hand'));
   me.up.forEach(c => add(c, 'face up on your table'));

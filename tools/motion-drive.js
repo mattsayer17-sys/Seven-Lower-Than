@@ -23,6 +23,15 @@ fs.mkdirSync(out,{recursive:true});
       const a=animate.call(this,frames,timing);
       if(frames[0].translate){
         const id=Number(this.dataset.id);
+        queueMicrotask(()=>{
+          if(!this.classList.contains('turning'))return;
+          const face=this.querySelector('.front'), back=this.querySelector('.back');
+          const opacity=el=>el.getAnimations().some(a=>a.effect?.getKeyframes().some(k=>k.opacity==='0'));
+          if(!opacity(face)||!opacity(back))window.faceLeak=true;
+          const badge=face.querySelector('.rsym');
+          if(badge && getComputedStyle(badge).display!=='none')window.faceLeak=true;
+          window.turnChecks=(window.turnChecks||0)+1;
+        });
         const record={id,delay:timing.delay,duration:timing.duration,start:frames[0],mid:frames[7],end:frames.at(-1)};
         window.moves.push(record);
         queueMicrotask(()=>{record.kind=a.id;});
@@ -80,6 +89,7 @@ fs.mkdirSync(out,{recursive:true});
   assert.equal(deal.moves.length,18);
   assert.deepEqual(deal.moves.sort((a,b)=>a.delay-b.delay).map(m=>m.id),deal.ids);
   assert.equal(deal.active,0);
+  assert.ok(await ev(()=>window.turnChecks>0 && !window.faceLeak),'turns hide the opposite plane and action symbols');
   assert.equal(deal.busy,false);
   console.log('PASS 18 cards in seat order, interval',deal.moves[1].delay,'ms, flight',deal.moves[0].duration,'ms, no residual animations');
   await click('#trOk');await wait(800);await shot('green');
@@ -103,6 +113,7 @@ fs.mkdirSync(out,{recursive:true});
   await wait(1100);
   console.log('Gameplay',await ev(()=>window.moves.slice(18).map(m=>m.kind)));
   assert.ok(await ev(()=>window.moves.some(m=>m.kind==='play')));
+  assert.ok(await ev(()=>!window.faceLeak),'refill must mask the back-facing side');
   const checkInvisible = async reduced => ev(reduce=>{
     const game=window.__ms.game();
     const four=[...game.draw,...game.pile,...game.burned,...game.players.flatMap(p=>[...p.hand,...p.up,...p.down])].find(c=>c.rank==='4');

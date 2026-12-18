@@ -83,6 +83,17 @@ export function moveCard(el, id, to) {
     ], options);
     flip.id = 'turn';
     active.push(flip);
+    // Both planes used to be visible throughout the flight. Switch the
+    // painted side at 90 degrees, including during the stock delay.
+    const midpoint = (.11 + .84) / 2;
+    for (const side of ['front','back']) {
+      const before = Number(side === (from.down ? 'back' : 'front'));
+      active.push(el.querySelector('.' + side).animate([
+        { opacity:before, offset:0, easing:'steps(1,end)' },
+        { opacity:1-before, offset:midpoint },
+        { opacity:1-before, offset:1 }
+      ], options));
+    }
   }
   flights.set(el, active);
   path.onfinish = () => { if (flights.get(el) === active) stopFlight(el); };

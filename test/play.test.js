@@ -700,3 +700,52 @@ test('only the next clockwise seat can interrupt a blind continuation, including
   assert.equal(before.follow,null);
   assert.equal(before.turn,2);
 });
+
+test('failed face-up attempt takes only that card and the pile, then changes turn', () => {
+  const g = setup({hands:[[]],ups:[['4C','5H','QS']],downs:[['8S']],pile:['6H','JD']});
+  const p = g.players[0], id = p.up[1].id;
+  const r = S.play(g,0,[id]);
+  assert.ok(r.ok);
+  assert.equal(r.event.type,'pickup');
+  assert.equal(r.event.faceId,id);
+  assert.equal(r.event.count,3);
+  assert.deepEqual(names(p.up),['4C','QS']);
+  assert.deepEqual(names(p.down),['8S']);
+  assert.deepEqual(names(p.hand).sort(),['5H','6H','JD']);
+  assert.equal(g.turn,1);
+  assert.equal(g.turns,1);
+  assert.equal(g.pile.length,0);
+  assert.equal(S.play(g,0,[id]).ok,false);
+});
+test('blocked face-up ten on seven is collected, with no blind turn or burn',()=>{
+  const g=setup({hands:[[]],ups:[['10D']],downs:[['6H']],pile:['7D']});
+  const r=S.pickUp(g,0);
+  assert.equal(r.event.count,2);
+  assert.equal(g.players[0].up.length,0);
+  assert.equal(S.zone(g,g.players[0]),'hand');
+  assert.equal(g.burned.length,0);
+  assert.equal(g.follow == null,true);
+});
+test('a blocked CPU takes one face-up card and keeps stingers out of hand',()=>{
+  const g=setup({rules:STING,hands:[[]],ups:[['5C','5D']],pile:['9H','3D']});
+  const r=S.cpuTurn(g,0);
+  assert.equal(r.event.count,2);
+  assert.equal(r.event.stingers,1);
+  assert.equal(g.players[0].up.length,1);
+  assert.deepEqual(names(g.players[0].hand).sort(),['5C','9H']);
+});
+test('server and remote replay agree on a face-up miss, including card ID zero',()=>{
+  const Table=require('../server/table'), Online=require('../src/online');
+  const g=setup({hands:[[]],ups:[['4D','5H']],pile:['JS']});
+  g.seats=['a','b'];g.players[0].up[1].id=0;
+  const remote=Online.fromView(structuredClone(Table.projectView(g,1)));
+  remote.version=1;
+  const r=Table.applyAction(g,'a',{type:'play',ids:[0]});
+  assert.equal(r.event.faceId,0);
+  const view=Table.projectView(g,1);
+  assert.deepEqual(view.players[0].hand,[null,null]);
+  const update=Online.reconcile(remote,view,2);
+  assert.notEqual(update.mode,'resync',update.why);
+  assert.equal(remote.players[1].hand.length,2);
+  assert.deepEqual(names(remote.players[1].up),['4D']);
+});

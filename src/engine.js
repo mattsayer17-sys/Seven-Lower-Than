@@ -413,7 +413,13 @@
     if (cards.some(c => c.rank !== cards[0].rank)) return { ok: false, err: 'mixed ranks' };
     if (g.openingRank && cards[0].rank !== g.openingRank) return { ok: false, err: 'wrong opening rank' };
     if (cards.some(c => p.up.includes(c)) && !p.hand.every(c => cardIds.includes(c.id))) return { ok: false, err: 'bad cards' };
-    if (cards.some(c=>!canPlayCard(g.rules,c,g.pile))) return { ok: false, err: 'illegal' };
+    if (cards.some(c=>!canPlayCard(g.rules,c,g.pile))) {
+      // An attempted single table card commits the turn, like a missed blind flip.
+      // A held card, a pair or an out-of-turn add cannot take a table card.
+      if (!add && z === 'up' && cards.length === 1 && g.pile.length)
+        return pickUp(g, pi, false, cards[0].id);
+      return { ok:false, err:'illegal' };
+    }
     const count = cards.length + (add ? g.lastEvent.count || g.lastEvent.cards.length : 0);
     if (add) {
       if (g.lastEvent.reversed) g.dir = -g.dir;
@@ -547,17 +553,25 @@
   }
 
   // force skips the 'you can play' check. Online, the client replays another player's pick-up without seeing their hand.
-  function pickUp(g, pi, force) {
+  function pickUp(g, pi, force, faceId) {
     if (!canAct(g, pi)) return { ok: false, err: 'not your turn' };
     if (followOpen(g, pi)) return { ok: false, err: 'try a face-down card or tap Done' };
-    if (!force && canAnyPlay(g, pi)) return { ok: false, err: 'you can play' };
     const p = g.players[pi];
     if (!g.pile.length) return { ok: false, err: 'empty pile' };
+    if (faceId == null && !force && canAnyPlay(g, pi)) return { ok:false, err:'you can play' };
+    // CPU and legacy pickup requests have no selection. Use the first
+    // blocked card only on the face-up turn. Forced card effects are separate.
+    const table = zone(g,p) === 'up';
+    const face = faceId != null ? p.up.find(c => c.id === faceId) : table && !force ? p.up[0] : null;
+    if (faceId != null && (!table || !face || canPlayCard(g.rules,face,g.pile) || g.openingRank))
+      return { ok:false, err:'bad face-up attempt' };
     takeTurn(g, pi);
     const stung = stungTop(g);
-    const t = takePile(g, p);
+    if (face) p.up.splice(p.up.indexOf(face),1);
+    const t = takePile(g, p, face ? [face] : []);
     g.turns++;
     const ev = { type: 'pickup', pi, count: t.taken.length, stung, stingers: t.stingers };
+    if (face) ev.faceId = face.id;
     g.lastEvent = ev;
     nextTurn(g);
     trackLead(g);

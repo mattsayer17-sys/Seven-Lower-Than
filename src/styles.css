@@ -52,6 +52,8 @@ header{height:44px;flex:none;display:flex;align-items:center;justify-content:spa
    to the compositor so backface culling turns them over at exactly 90°. */
 .card.in-flight,.card.in-flight .inner{transition:none!important}
 .card.turning .front,.card.turning .back{visibility:visible!important;transition:none!important}
+/* Keep transformed SVG badges out of WebKit's back-facing layers. */
+.card.down .front .rsym,.card.turning .front .rsym{display:none}
 .card.in-flight:not(.big)::before{content:"";position:absolute;inset:2%;border-radius:9%;box-shadow:0 9px 10px #00170f40;pointer-events:none}
 .card.sel:not(.dragging){transition-duration:.16s,.19s,.16s,.15s}
 html[data-fx="off"] .card:not(.big),html[data-fx="off"] .card:not(.big) .inner{transition-duration:0s!important}
@@ -965,7 +967,7 @@ body:has(#modal:not(.hidden)) #toast{visibility:hidden}
 
 .club .homeHelp{justify-content:space-evenly;gap:0}
 .club .homeHelp:before{display:none}
-.club .homeHelp #hRecord{order:3}
+
 .club .homeHelp .lnk,.club .homeHelp #hHow{padding:0 3px;font-size:clamp(12px,3.45vw,14px);min-width:44px}
 .sheet .saveChoices{display:grid;gap:10px;margin:18px 0 8px}
 .saveChoices .btn{width:100%;min-height:48px}
@@ -1029,10 +1031,15 @@ body:has(#modal:not(.hidden)) #toast{visibility:hidden}
 
 #passForgot,#signOutHere,.sheet .savecard~.linkbtn{min-height:44px;padding:6px 9px}
 #passForm .inp input{width:100%;min-width:0;font-size:16px}
-.accountBar,.accountActions{display:flex;align-items:center;justify-content:center;gap:6px}
-.accountBar{margin:5px 0 0;max-width:100%}
-.accountBar button{min-height:44px;padding:0 10px;font:700 clamp(13px,3.6vw,16px) system-ui;color:#ffeaca;background:#102743;border:1px solid #efd09b70;border-radius:14px;white-space:nowrap}
-.accountBar #hSignUp{background:#efd09b;color:#102743}
+.accountActions{display:flex;align-items:center;justify-content:center;gap:6px}
+.club .accountBar{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;margin:5px 0 0;padding:0 12px;border:0;background:transparent;font:650 clamp(13px,3.5vw,16px) system-ui;color:#fff4d9;cursor:pointer}
+.club .accountBar span{font-weight:500;color:#edd3a5;border-left:1px solid #efd09b66;margin-left:4px;padding-left:10px}
+.club .homeExtras{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.club .homeExtras .btn.big{padding:9px 5px;align-items:center;justify-content:center;text-align:center;font-size:clamp(16px,4.5vw,21px);min-height:64px}
+.club .homeExtras .btn.big:after{display:none}
+.club .homeExtras .btn.big small{font-size:clamp(12px,3.2vw,15px);text-align:center}
+.club .homeHelp{gap:22px}
+.club .homeHelp .lnk,.club .homeHelp #hHow{text-decoration:none}
 #saveCard{flex-wrap:wrap}
 .accountActions{width:100%}
 .accountActions button{flex:1}
@@ -1042,6 +1049,6 @@ body:has(#modal:not(.hidden)) #toast{visibility:hidden}
 .gameRow div:last-child{text-align:right;color:#f5d599}
 .gameRow small{display:block;color:#c2cdd7;font-size:12px;margin-top:4px}
 #gamesSync{color:#d0dae6;text-align:center;font-size:14px}
-@media(max-width:360px),(max-height:480px){.accountBar button{padding:0 6px;font-size:12px}.accountBar{gap:4px}}
+
 @media(max-height:700px) and (orientation:portrait){.homeDeck .formation{--cw:min(14vw,6.4dvh)}}
 @media(max-height:600px) and (orientation:portrait){.homeDeck .formation{--cw:min(13vw,5dvh)}}

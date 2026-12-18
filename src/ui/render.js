@@ -353,7 +353,7 @@ function render() {
     if (myTurn && c) {
       if (z === 'down' && me.down.includes(c)) tap = true;else if (Shed.playPool(g, me).includes(c)) {
         tap = true;
-        dim = !humanLegal(c);
+        dim = !humanLegal(c) && !(z === 'up' && !Shed.canAnyPlay(g,0));
       }
     }
     if (c && !store.ui.big && !store.tour && !store.ui.intro && Shed.canAdd(g, 0, c)) tap = true;
@@ -477,13 +477,16 @@ function render() {
   }
   $('#bAll').classList.add('hidden');
   const mustPick = myTurn && z !== 'down' && !Shed.canAnyPlay(g, 0);
-  $('#bPick').classList.toggle('hidden', !mustPick);
+  $('#bPick').classList.toggle('hidden', !mustPick || z === 'up' && me.up.length > 1);
+  $('#bPick').textContent = z === 'up' ? 'Take card + pile' : 'Pick up pile';
   // Only offer Done if a skip or forced effect prevents another seat taking the turn.
   $('#bDone').classList.toggle('hidden', !(g.follow?.pi===0 && !g.players.some((_,i)=>i && Shed.canAct(g,i))));
   // the race is open (Matt, 12 Dec): my face-down cards get a quiet outline while another player's try is running
   $('#table').classList.toggle('race-open', !!(myTurn && g.follow && g.follow.pi !== 0 && z === 'down'));
   $('#bSkip').classList.toggle('hidden', !(g.phase === 'play' && me.out) || !!g.online);
-  syncMirror(g, { tap: tapIds, dim: dimIds, picking: myTurn && z === 'down' });
+  syncMirror(g, { tap: tapIds, dim: dimIds, picking: myTurn && z === 'down',
+    taking: myTurn && z === 'up' && !!g.pile.length && !g.openingRank ?
+      new Set(me.up.filter(c => !Shed.canPlayCard(g.rules,c,g.pile)).map(c => c.id)) : null });
   beatCheck();
 }
 
@@ -528,6 +531,7 @@ function statusText() {
   if (store.ui.busy) return '';
   const me = g.players[0],
     z = Shed.zone(g, me);
+  if (z === 'up' && g.pile.length && !Shed.canAnyPlay(g,0)) return 'Tap a face-up card to take with the pile';
   if (Shed.effectiveTop(g.rules,g.pile)?.rank==='Joker') return 'Red card required';
   if (g.follow && g.follow.pi === 0) return 'Another ' + g.follow.rank + '? Try a face-down card';
   if (g.openingRank) return 'Your turn. Open with ' + g.openingRank;

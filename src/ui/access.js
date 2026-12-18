@@ -33,7 +33,7 @@ export function initAccess() {
 // ctx: { tap: Set of ids that can be tapped now, dim: Set of ids that can be tapped but not played, picking: bool }
 export function syncMirror(g, ctx) {
   if (!sr) return;
-  const items = Access.myItems(g, { tappable: c => ctx.tap.has(c.id), legal: c => !ctx.dim.has(c.id), selected: store.ui.sel, swapSel: store.ui.swapSel, picking: ctx.picking });
+  const items = Access.myItems(g, { tappable: c => ctx.tap.has(c.id), taking: c => ctx.taking?.has(c.id), legal: c => !ctx.dim.has(c.id), selected: store.ui.sel, swapSel: store.ui.swapSel, picking: ctx.picking });
   const text = Access.summary(g, store.ui.reveal);
   const s = text + '|' + items.map(i => [i.id, i.label, i.pressed, i.disabled].join(':')).join(',');
   if (s === sig) return;

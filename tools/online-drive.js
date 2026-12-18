@@ -109,7 +109,12 @@ function decide(g, seen) {
     const me = g.players[0];
     if (!me.hand.length && !me.up.length) { const c = me.down[0]; document.querySelector('#cards .card[data-id="' + c.id + '"]').click(); return 'blind'; }
     const gr = window.Shed.legalGroups(g, 0).sort((a, b) => window.Shed.power(g.rules, a[0]) - window.Shed.power(g.rules, b[0]));
-    if (!gr.length) { document.querySelector('#bPick').click(); return 'pickup'; }
+    if (!gr.length) {
+      if (!me.hand.length && me.up.length) {
+        document.querySelector('#cards .card[data-id="' + me.up.at(-1).id + '"]').click();
+      } else document.querySelector('#bPick').click();
+      return 'pickup';
+    }
     const seen = window.__boardVisits ||= new Map();
     const key = [g.pile,me.hand,me.up].map(cards=>cards.map(c=>c.id).join(',')).join('|');
     const visit = seen.get(key) || 0;

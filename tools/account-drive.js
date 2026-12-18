@@ -29,13 +29,13 @@ const url = require('node:url').pathToFileURL(require('node:path').resolve('dist
       const wait=s=>page.waitForSelector(s,{visible:true,timeout:5000});
       const tap=async s=>{await wait(s);await page.tap(s)};
       const type=async(s,v)=>{await wait(s);await page.type(s,v)};
-      await wait('#hSignIn');
+      await wait('#hProfile');
       const bounds=await page.$$eval('.club button',all=>all.filter(el=>{
         const r=el.getBoundingClientRect();return r.top<0||r.left<0||r.right>innerWidth+1||r.bottom>innerHeight+1;
       }).map(el=>el.id));
       assert.deepEqual(bounds,[]);
       if(process.env.SHOTS && mode==='create')await page.screenshot({path:process.env.SHOTS+'/account-home.png'});
-      await tap(mode==='create'?'#hSignUp':'#hSignIn');await tap('#svPassword');
+      await tap('#hProfile');await tap(mode==='create'?'#saveGo2':'#svExisting');await tap('#svPassword');
       if(mode!=='create')await type('#passEmail','a@example.com');
       if(mode==='reset')await tap('#passForgot');
       if(mode!=='login'){
@@ -48,12 +48,12 @@ const url = require('node:url').pathToFileURL(require('node:path').resolve('dist
       if(mode!=='login')await tap('#svDone');
       await tap('#svDone');
       assert.deepEqual(await page.evaluate(()=>window.ops),mode==='login'?['login']:[mode==='reset'?'email':'email_change','set']);
-      await tap('#hProfile');await wait('#signOutHere');
+      await wait('#signOutHere');
       assert.match(await page.$eval('#saveWho',n=>n.textContent),/a@example.com/);
       await tap('#gamesOpen');await wait('.gameRow');
       for(let i=0;i<5;i++)await tap('#gamesMore');
       assert.equal(await page.$$eval('.gameRow',all=>all.length),102);
-      await tap('#gamesBack');await tap('#signOutHere');await tap('#outConfirm');await wait('#hSignUp');
+      await tap('#gamesBack');await tap('#signOutHere');await tap('#outConfirm');await page.waitForFunction(()=>document.querySelector('#hProfile')?.textContent.includes('Sign in'));
       assert.deepEqual(errors,[]);
       console.log('PASS',mode,'account, paginated history, sign out');
       await page.close();

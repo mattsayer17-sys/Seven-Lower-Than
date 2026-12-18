@@ -82,6 +82,8 @@ function humanTap(id) {
   }
   if (!Shed.playPool(g, me).includes(c)) return;
   if (!humanLegal(c)) {
+    if (!store.tour && z === 'up' && me.up.includes(c) && g.pile.length && !g.openingRank)
+      return humanPlay([id]);
     shake(id);
     SFX.bad();
     const top = Shed.effectiveTop(g.rules, g.pile);
@@ -183,11 +185,12 @@ function tableXY(e) {
 function onDown(e, id) {
   if (store.tour) return;
   const el = store.els[id];
-  if (!el || !el.classList.contains('tap') || el.classList.contains('dim')) return;
+  if (!el || !el.classList.contains('tap')) return;
   const g = store.game,
     me = g.players[0],
     c = findCard(id);
   if (!(me.hand.includes(c) || me.up.includes(c))) return; // face-down cards are tap only
+  if (el.classList.contains('dim') && Shed.zone(g,me) !== 'up') return;
   const p = tableXY(e);
   store.ui.pd = {
     id,
@@ -252,6 +255,8 @@ function endDrag(e, cancel) {
   }
   if (Shed.canAct(g, 0) && d.y < L.meTableCy - store.ch * .6) {
     if (!humanLegal(c)) {
+      if (Shed.zone(g,me) === 'up' && me.up.includes(c) && g.pile.length && !g.openingRank && !g.pending)
+        return humanPlay([id]);
       shake(id);
       SFX.bad();
       render();
@@ -294,6 +299,9 @@ $('#ring').onclick = () => {
 };
 $('#bPick').onclick = () => {
   if (store.ui.busy || store.game.pending) return;
+  const g = store.game, me = g.players[0];
+  if (Shed.zone(g,me) === 'up' && me.up.length > 1)
+    return hint('Tap the face-up card to take with the pile');
   store.ui.busy = true;
   if (store.remote && store.game.follow && store.game.follow.pi!==0)
     return store.remote.contest({type:'pickup'},()=>Shed.pickUp(store.game,0));

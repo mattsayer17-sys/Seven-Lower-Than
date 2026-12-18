@@ -363,7 +363,16 @@ export async function finishSocialReturn(url, done) {
   try { request = JSON.parse(get(AUTH) || 'null'); } catch { return; }
   if (!request) return;
   set(AUTH, null);
-  const code = new URL(url).searchParams.get('code');
+  const response = new URL(url);
+  const code = response.searchParams.get('code');
+  const failure = response.searchParams.get('error_code') || response.searchParams.get('error') ||
+    new URLSearchParams(response.hash.slice(1)).get('error');
+  if (!code && failure) {
+    const linked = failure === 'identity_already_exists' || failure === 'email_exists';
+    return message(linked ? 'Account already linked' : 'Sign-in incomplete', linked ?
+      'Choose Sign in and use the same provider to restore your saved record.' :
+      'The provider did not finish sign-in. Your games are still on this device. Try again or use an email code.',done);
+  }
   const t = getTransport();
   const r = code && Date.now() - request.at < 900000 &&
     await t.finishOAuth(code, request.verifier).catch(() => null);

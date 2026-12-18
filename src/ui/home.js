@@ -5,9 +5,9 @@ import { openDaily } from './dailyshow.js';
 import { showPrimer } from './welcome.js';
 import { startLearn } from './tour.js';
 
-import { isSaved, showSaveFlow } from './saveprogress.js';
+import { isSaved } from './saveprogress.js';
 import { displayCard } from './cards.js';
-import { keyName, prof, showProfile, showGames } from './profile.js';
+import { keyName, prof, showProfile } from './profile.js';
 import { dailyStreak, dailyTried, dayKey } from './daily.js';
 import { newGame } from './flow.js';
 import { save, store } from './state.js';
@@ -17,8 +17,8 @@ function dailyDetail(p) {
   const today = dayKey(), result = p.daily[today], streak = dailyStreak(p);
   const run = streak > 0 ? ' · ' + streak + '-day streak' : '';
   if (result) return (result.res === 'win' ? 'Won in ' + Number(result.turns) + ' turns' : 'See leaderboard') + (run || ' · Practise again');
-  if (dailyTried(today)) return 'First try used · Practise today’s deal';
-  return streak > 1 ? 'New deal' + run : 'Same cards for everyone. Fewest turns wins';
+  if (dailyTried(today)) return 'Practise again';
+  return streak > 1 ? 'New deal' + run : 'Fewest turns wins';
 }
 
 export function showHome() {
@@ -34,20 +34,21 @@ export function showHome() {
   showModal(`<div class="club">
     <div class="homeDeck">
     <h2 aria-label="Shiphead">${$('.brand .word').outerHTML}</h2>
-    <div class="accountBar">
-      <button id="hProfile">My account</button>
-      ${isSaved() ? '<button id="hHistory">Game history</button>' :
-        '<button id="hSignIn">Sign in</button><button id="hSignUp">Sign up</button>'}
-    </div>
+    <button id="hProfile" class="accountBar">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 5 0 0 1 16 0v2"/></svg>
+      My account <span>${isSaved() ? 'Game history' : 'Sign in or sign up'}</span>
+    </button>
     <div class="spread formation" aria-hidden="true">${fan}</div>
     </div>
     <div class="homeBtns">
       ${ready ? choice('hQuick','Quick play',solo) : choice('hLearn','Learn by playing','Swap cards and play a guided hand')}
       ${choice('hOnline','Play online','Invite friends or join a table')}
-      ${choice('hDaily','Daily Deal',dailyDetail(p))}
-      ${ready ? choice('hPlay','Game setup','Players, difficulty and house rules') : choice('hPlay','Play a game','Computer opponents and house rules')}
+      <div class="homeExtras">
+        ${choice('hDaily','Daily Deal',dailyDetail(p))}
+        ${choice('hPlay',ready ? 'Game setup' : 'Play a game',ready ? 'House rules' : 'Vs computer')}
+      </div>
     </div>
-    <div class="homeHelp">${ready ? '<button class="lnk" id="hLearn">Guided hand</button>' : ''}<button class="lnk" id="hHow">How to play</button><button class="lnk" id="hRecord">My record</button></div>
+    <div class="homeHelp">${ready ? '<button class="lnk" id="hLearn">Guided hand</button>' : ''}<button class="lnk" id="hHow">How to play</button></div>
   </div>`);
   $('.club').dataset.day = dayKey();
   $('.club').style.setProperty('--backimg', getComputedStyle($('#table')).getPropertyValue('--backimg'));
@@ -57,10 +58,6 @@ export function showHome() {
   $('#hDaily').onclick = () => openDaily(showHome);
   $('#hPlay').onclick = () => showSetup('game',showHome);
   $('#hProfile').onclick = showProfile;
-  $('#hRecord').onclick = showProfile;
-  if ($('#hHistory')) $('#hHistory').onclick = () => showGames(showHome);
-  if ($('#hSignIn')) $('#hSignIn').onclick = () => showSaveFlow('signin', showHome);
-  if ($('#hSignUp')) $('#hSignUp').onclick = () => showSaveFlow('save', showHome);
   $('#hHow').onclick = () => showPrimer(showHome);
 }
 

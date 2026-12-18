@@ -44,15 +44,15 @@ window.addEventListener('load', async () => {
     if (window.Capacitor?.isNativePlatform() && !window.Capacitor.isPluginAvailable('ShipNative')) {
       throw Error('Missing ShipNative heartbeat plugin');
     }
-    await screen('home', ['#hLearn','#hPlay','#hHow','#hProfile','#hSignUp','#hSignIn']);
+    await screen('home', ['#hLearn','#hPlay','#hHow','#hProfile']);
     if (visible('#trules') || visible('#trules-gone')) throw Error('Rules visible behind home');
-    click('#hSignIn');
+    click('#hProfile');
+    click('#svExisting');
     await screen('login', ['#svMail','#svPassword','#svGoogle','#svApple']);
     click('#svPassword');
     await screen('password', ['#passEmail','#passEntry','#passForgot','#passBack']);
     click('#passBack');
     click('#svBack');
-    click('#hProfile');
     await wait(() => visible('#saveGo2'), 'profile');
     await screen('account', ['#pClose','#pName','#gamesOpen','#saveGo2','#svExisting']);
     click('#gamesOpen');
