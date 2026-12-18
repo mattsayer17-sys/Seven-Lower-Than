@@ -24,6 +24,7 @@ const SHOTS = [
   { k: 'burn', head: 'Burn the pile', sub: 'A 10 clears the table and gives you another turn.', scene: 3, tap: '10', play: true, wait: 500 },
   { k: 'rules', head: 'Your house rules', sub: 'Choose which cards skip, sting or turn invisible. Share your rules with a code.', prep: async p => {
     await p.click('#hPlay');
+    await p.click('[data-format=house]');
     await p.click('#pickRules');
   } },
   { k: 'flip', head: 'One last flip', sub: 'Will your final card beat the pile or bring it all back?', scene: 5, tapDown: true },

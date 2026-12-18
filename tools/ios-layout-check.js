@@ -84,7 +84,14 @@ window.addEventListener('load', async () => {
     click('#capSkip');
     await wait(() => visible('#hPlay'), 'return from lesson');
     click('#hPlay');
+    for (const format of ['classic','extreme']) {
+      click('[data-format=' + format + ']');
+      if (visible('#pickRules')) throw Error('Unexpected House Rules preset in ' + format);
+    }
+    if (!document.querySelector('.formatInfo').textContent.includes('Two Jokers')) throw Error('Extreme missing Joker reminder');
+    click('[data-format=house]');
     await screen('setup', ['#rNew','#rClose','#pickRules']);
+    click('[data-format=classic]');
     click('#rNew');
     await wait(() => visible('#trOk') && visible('#bReady'), 'deal');
     click('#trOk');

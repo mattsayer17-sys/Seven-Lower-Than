@@ -62,6 +62,7 @@ async function check(browser,[width,height,top,bottom,deviceScaleFactor]) {
   await tap('#hPlay');
   await fit('#rClose,#rNew');
   await shot('setup');
+  await tap('[data-format=house]');
   const blocked = await page.evaluate(()=>{
     const panel=document.querySelector('#pGame');
     const hidden=[];
@@ -75,6 +76,7 @@ async function check(browser,[width,height,top,bottom,deviceScaleFactor]) {
     return hidden;
   });
   assert.deepEqual(blocked,[],width+' inaccessible setup buttons '+blocked);
+  await tap('[data-format=classic]');
   await tap('#rNew');
   await visible('#trOk');
   await tap('#trOk');

@@ -29,6 +29,7 @@ const assert = require('node:assert/strict');
     await tap('#hHow');
     await tap('#pmDone');
     await tap('#hPlay');
+    await tap('[data-format=house]');
     await tap('#pickRules');
     await tap('#tabGame');
     await tap('#rClose');
