@@ -38,10 +38,14 @@
       if (!r.ok) throw new Error('Could not sign in');
       keep(await r.json());
     }
-    async function refresh() {
+    async function refresh(strict = false) {
+      const owner = session.uid;
       const r = await fetch(base + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: plain, body: JSON.stringify({ refresh_token: session.refresh }) });
+      if (!r.ok && strict) throw new Error('Please sign in again before deleting');
       if (!r.ok) return signIn();
-      keep(await r.json());
+      const renewed = await r.json();
+      if (strict && (owner !== session?.uid || renewed.user?.id !== owner)) throw new Error('Account changed');
+      keep(renewed);
     }
     // One sign-in at a time. The lobby poll and the profile call both ask for a token on a first visit; without this
     // each made its own anonymous account, and the name could land on one account while the table went to the other
@@ -198,6 +202,22 @@
       forget() { session = null; try { kv.setItem(KEY, 'null'); } catch (e) {} },
       get token() { return session && session.access; },
       async call(body) {
+        // Never retry deletion under a replacement guest identity.
+        if (body.op === 'delete_me') {
+          const owner = session?.uid;
+          if (!owner) throw new Error('No account selected');
+          const send = () => {
+            if (owner !== session?.uid) throw new Error('Account changed');
+            return fetch(FN, {method:'POST', headers:{...plain, Authorization:'Bearer ' + session.access}, body:JSON.stringify(body)});
+          };
+          if (Date.now() > session.exp) await once(() => refresh(true));
+          let response = await send();
+          if (response.status === 401 && owner === session?.uid) {
+            await once(() => refresh(true));
+            response = await send();
+          }
+          return {status:response.status, body:await response.json()};
+        }
         let r = await fetch(FN, { method: 'POST', headers: await auth(), body: JSON.stringify(body) });
         if (r.status === 401) { await once(protectedSession() ? refresh : signIn); r = await fetch(FN, { method: 'POST', headers: await auth(), body: JSON.stringify(body) }); }
         let j = {};

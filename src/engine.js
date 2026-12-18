@@ -392,12 +392,20 @@
     g.follow = null;
     afterPlay(g, f.pi, f.last, false, {}, f.count);
   }
+  // A late addition is part of the original group. It must also satisfy
+  // the Joker under that group, including through invisible cards.
+  function meetsOriginalDemand(g, ev, c) {
+    if (RED[c.suit] || effect(g.rules, c) === 'joker') return true;
+    const before = g.pile.slice(0, -(ev.count || ev.cards.length));
+    const top = effectiveTop(g.rules, before);
+    return !top || effect(g.rules, top) !== 'joker';
+  }
   function canAdd(g, pi, c) {
     const ev = g.lastEvent, top = g.pile[g.pile.length - 1];
     return !!(g.phase === 'play' && !g.follow && g.turn !== pi && ev && ev.type === 'play' &&
       ev.pi === pi && !ev.burned && !ev.forced && !g.players[pi].out && top &&
       top.id === ev.cards[ev.cards.length - 1].id && c && !c.hidden && c.rank === top.rank &&
-      playPool(g, g.players[pi]).includes(c) && canPlayCard(g.rules, c, g.pile));
+      playPool(g, g.players[pi]).includes(c) && meetsOriginalDemand(g, ev, c) && canPlayCard(g.rules, c, g.pile));
   }
 
   function play(g, pi, cardIds) {
@@ -413,7 +421,7 @@
     if (cards.some(c => c.rank !== cards[0].rank)) return { ok: false, err: 'mixed ranks' };
     if (g.openingRank && cards[0].rank !== g.openingRank) return { ok: false, err: 'wrong opening rank' };
     if (cards.some(c => p.up.includes(c)) && !p.hand.every(c => cardIds.includes(c.id))) return { ok: false, err: 'bad cards' };
-    if (cards.some(c=>!canPlayCard(g.rules,c,g.pile))) {
+    if (cards.some(c=>!canPlayCard(g.rules,c,g.pile) || (add && !meetsOriginalDemand(g, g.lastEvent, c)))) {
       // An attempted single table card commits the turn, like a missed blind flip.
       // A held card, a pair or an out-of-turn add cannot take a table card.
       if (!add && z === 'up' && cards.length === 1 && g.pile.length)
@@ -436,11 +444,16 @@
     if (add) ev.count = count;
     g.lastEvent = ev;
     const out = checkOut(g, pi);
-    // last face-up card gone: the go stays open so a face-down card of the same rank can follow it (Matt, 4 Dec)
-    if (zones.includes('up') && g.rules.blindFollow && !p.up.length && !p.hand.length && p.down.length && !burned && !out && g.phase === 'play') {
+    // Re-entering the blind stage after playing a pickup also opens the match race.
+    if (g.rules.blindFollow && zone(g, p) === 'down' && !burned && !out && g.phase === 'play' &&
+        !skipsEveryone(g, cards[0], count)) {
       g.follow = { pi, rank: cards[0].rank, count, last: cards[cards.length - 1] };
-      ev.open = true;
-      return { ok: true, burned, event: ev, out, over: false };
+      // A skip back to the same player is a fresh turn after a hand play.
+      if (zones.includes('up') || g.players.some((_, i) => i !== pi && canAct(g, i))) {
+        ev.open = true;
+        return { ok: true, burned, event: ev, out, over: false };
+      }
+      g.follow = null;
     }
     afterPlay(g, pi, cards[cards.length - 1], burned, ev, count);
     trackLead(g);
@@ -452,6 +465,11 @@
   // Anything else goes into their hand and the go ends. Or they tap Done. g.follow holds the open go:
   // { pi, rank, count, last } where count is how many cards went on this go and last is the last one (for its effect).
   function followOpen(g, pi) { return !!g.follow && g.follow.pi === pi; }
+  // With every opponent skipped, the next blind card starts a new turn.
+  // It must beat the pile, but it need not match the skip rank.
+  function skipsEveryone(g, card, count) {
+    return effect(g.rules, card) === 'skip' && count >= g.players.filter(p => !p.out).length - 1;
+  }
   // close the open go: the cards that went on take effect now (skips, reverse, play again), then the turn moves
   function closeFollow(g, pi, burned, ev) {
     const f = g.follow;
@@ -471,7 +489,7 @@
       const ev = { type: 'follow', pi, card: c, matched: true, burned, count: f.count };
       g.lastEvent = ev;
       const out = checkOut(g, pi);
-      if (burned || out || !p.down.length || g.phase === 'over') closeFollow(g, pi, burned, ev);
+      if (burned || out || !p.down.length || g.phase === 'over' || skipsEveryone(g, c, f.count)) closeFollow(g, pi, burned, ev);
       else ev.open = true;
       return { ok: true, burned, event: ev, out, over: g.phase === 'over' };
     }
@@ -519,7 +537,7 @@
       g.lastEvent = ev;
       const out = checkOut(g, pi);
       // the go stays open for a follow-up try (a burn already means going again, so no follow-up then)
-      if (g.rules.blindFollow && !burned && !out && p.down.length && g.phase === 'play') {
+      if (g.rules.blindFollow && !burned && !out && p.down.length && g.phase === 'play' && !skipsEveryone(g, c, 1)) {
         g.follow = { pi, rank: c.rank, count: 1, last: c };
         ev.open = true;
         return { ok: true, burned, event: ev, out, over: false };

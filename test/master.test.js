@@ -83,3 +83,41 @@ test('either seat can win the race, final mismatch is public and takes pile',()=
     }
   }
 });
+
+test('a held pickup returning to blind cards lets either seat act until a move commits',()=>{
+  const g=end(3);
+  g.seats=['a','b','c'];
+  g.players[0].hand=[card('6',3)];
+  g.players[1].hand=[card('9',4)];
+  assert.ok(T.applyAction(g,'a',{type:'play',ids:[3]}).ok);
+  assert.equal(g.follow?.rank,'6');
+  assert.ok(S.canAct(g,0)&&S.canAct(g,1)&&!S.canAct(g,2));
+  const other=structuredClone({...g,rng:null});
+  assert.ok(T.applyAction(g,'a',{type:'blind',id:2}).event.matched);
+  assert.ok(T.applyAction(other,'b',{type:'play',ids:[4]}).ok);
+  assert.equal(T.applyAction(other,'a',{type:'blind',id:2}).ok,false);
+});
+test('three blind cards allow a second tap while Matt has not committed a move',()=>{
+  const g=end(3);
+  g.seats=['a','b','c'];
+  g.players[0].down=[card('6',10),card('6',11,'D'),card('9',12)];
+  assert.ok(T.applyAction(g,'a',{type:'blind',id:10}).event.success);
+  assert.ok(S.canAct(g,1));
+  assert.equal(T.projectView(g,0).follow.rank,'6');
+  assert.ok(T.applyAction(g,'a',{type:'blind',id:11}).event.matched);
+  assert.equal(g.players[0].down.length,1);
+});
+test('black Stingers cannot slip into the red response to a Joker via late adds',()=>{
+  const g=end();
+  g.pile=[card('Joker',52,'X'),card('4',9,'D')];
+  g.players[0].hand=[card('3',1,'H'),card('3',2,'S'),card('3',3,'D'),card('3',4,'C')];
+  assert.deepEqual(S.legalGroups(g,0).flat().map(c=>c.id),[1,3]);
+  assert.equal(S.play(g,0,[1,2]).ok,false);
+  assert.ok(S.play(g,0,[1]).ok);
+  assert.equal(S.canAdd(g,0,g.players[0].hand.find(c=>c.id===2)),false);
+  assert.equal(S.play(g,0,[3,2]).ok,false);
+  assert.ok(S.play(g,0,[3]).ok);
+  assert.equal(S.play(g,0,[4]).ok,false);
+  g.players[1].hand=[card('3',11,'C')];
+  assert.ok(S.play(g,1,[11]).ok);
+});

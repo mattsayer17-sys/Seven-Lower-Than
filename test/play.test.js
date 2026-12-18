@@ -548,11 +548,35 @@ test('follow-up: four of a kind made by a follow-up burns, and the player goes a
   assert.equal(g.follow, null);
   assert.equal(g.turn, 0);
 });
-test('follow-up: two skip cards played this way skip two once the go ends', () => {
+test('a skip over the last opponent gives the final blind Ace a fresh winning turn', () => {
+  for (const zone of ['hand','up','down']) {
+    const g = setup({ rules: {format:'classic'}, hands: [zone==='hand'?['8S']:[], ['5S']],
+      ups: [zone==='up'?['8S']:[]], downs: [zone==='down'?['8S','AC']:['AC']], pile: ['5D'] });
+    const eight = ids(g,0,zone,['8S']);
+    const r = zone==='down' ? S.playBlind(g,0,eight[0]) : S.play(g,0,eight);
+    assert.deepEqual(r.event.skippedAll,[1]);
+    assert.equal(g.follow,null);
+    assert.equal(g.turn,0);
+    const win=S.playBlind(g,0,ids(g,0,'down',['AC'])[0]);
+    assert.equal(win.event.success,true);
+    assert.equal(g.winner,0);
+    assert.equal(g.phase,'over');
+  }
+});
+test('a fresh turn after a skip still requires a legal card', () => {
+  const g=setup({rules:{format:'classic'},hands:[[],['5S']],downs:[['8S','6C']],pile:['5D']});
+  S.playBlind(g,0,ids(g,0,'down',['8S'])[0]);
+  const miss=S.playBlind(g,0,ids(g,0,'down',['6C'])[0]);
+  assert.equal(miss.event.success,false);
+  assert.equal(miss.event.picked,3);
+});
+test('two matching skips skip both opponents immediately and start a fresh turn', () => {
   const g = setup({ players: 3, rules: Object.assign({ skipOn: true, skipRank: '8' }, BF), hands: [[], ['5S'], ['5H']], downs: [['8S', '8H', '3C']], pile: ['5D'] });
   S.playBlind(g, 0, ids(g, 0, 'down', ['8S'])[0]);
-  S.playBlind(g, 0, ids(g, 0, 'down', ['8H'])[0]);
-  const r = S.followDone(g, 0);
+  assert.ok(S.canAct(g,2));
+  assert.equal(g.follow.rank,'8');
+  const r = S.playBlind(g, 0, ids(g, 0, 'down', ['8H'])[0]);
+  assert.equal(g.follow,null);
   assert.deepEqual(r.event.skippedAll, [1, 2]);
   assert.equal(g.turn, 0);
 });

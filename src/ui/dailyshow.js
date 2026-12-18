@@ -6,7 +6,7 @@ import CFG from '../online-config.js';
 import Names from '../names.js';
 import { $, esc } from './dom.js';
 import { backupSoon } from './saveprogress.js';
-import { prof } from './profile.js';
+import { prof, showProfile } from './profile.js';
 import { save, store } from './state.js';
 import { anonId, offlineReview } from './feedback.js';
 import { dailyDate, dailyStreak, dailyTried, dayKey, nextDealIn, shareResult } from './daily.js';
@@ -48,7 +48,7 @@ function postDaily(day, rec) {
   if (!rec?.pending || !rec.boardId) return;
   const key = day + rec.boardId;
   if (uploads.has(key)) return uploads.get(key);
-  const row = { day, anon: rec.boardId, name: rec.boardName, res: rec.res, turns: Math.max(1, rec.turns | 0), picked: rec.picked | 0, left_cards: Math.min(60, rec.left | 0) };
+  const row = { day, anon: rec.boardId, name: rec === prof().daily[day] ? boardName() : rec.boardName, res: rec.res, turns: Math.max(1, rec.turns | 0), picked: rec.picked | 0, left_cards: Math.min(60, rec.left | 0) };
   if (window.__dailyLog) window.__dailyLog.push(row);
   const request = (async () => {
     if (!dry()) {
@@ -138,7 +138,7 @@ export function resultHTML(day, counted) {
   return '<div class="dres" id="dRes"><p class="dkick">Daily Deal ' + dailyDate(day) + (counted ? '' : ' · your go today') + '</p>' +
     (counted ? outcome(d.res, d.stalemate ? 'Recorded under the previous rules.' : d.res === 'mouse' ? lossDetail(d.left) : d.res === 'win' ? 'You were first out.' : 'You finished before the last player.') : '<p>' + esc(resLine(d)) + '</p>') +
     '<div class="dfacts"><div><b>' + d.turns + '</b><small>turns</small></div><div><b>' + (d.picked || 0) + '</b><small>picked up</small></div><div><b>' + st + '</b><small>day streak</small></div></div>' +
-    '<p class="drank" id="dRank">Checking how everyone else did…</p><div class="dhist" id="dHist"></div><ol class="dtop" id="dTop"></ol>' +
+    '<p class="drank" id="dRank">Checking how everyone else did…</p><div class="dhist" id="dHist"></div><ol class="dtop" id="dTop"></ol><button type="button" class="lnk" id="dailyEditName">Edit display name</button>' +
     '<p class="dnext">Next deal in ' + nextDealIn() + '</p>' +
     '<div class="btns" style="margin:4px 0 6px"><button class="btn primary big" id="dShare2">' + (counted ? 'Share result' : 'Share counted result') + '</button></div></div>';
 }
@@ -179,7 +179,7 @@ export async function fillBoard(day) {
 
 function fillTop(b) {
   const t = $('#dTop');
-  if (t && b.top && b.top.length) t.innerHTML = '<li class="hd">Today\'s top ' + b.top.length + '</li>' + b.top.map(r => '<li class="' + (r.me ? 'me' : '') + '"><span>' + r.rank + '</span><b>' + esc(r.name) + (r.me ? ' (you)' : '') + '</b><em>' + (r.res === 'win' ? r.turns + ' turns' : r.res === 'mouse' ? 'Shiphead' : 'safe') + '</em></li>').join('');
+  if (t && b.top && b.top.length) t.innerHTML = '<li class="hd">Today\'s top ' + b.top.length + '</li>' + b.top.map(r => '<li class="' + (r.me ? 'me' : '') + '"><span>' + r.rank + '</span><b>' + esc(r.me ? boardName() : r.name) + (r.me ? ' (you)' : '') + '</b><em>' + (r.res === 'win' ? r.turns + ' turns' : r.res === 'mouse' ? 'Shiphead' : 'safe') + '</em></li>').join('');
 }
 
 export function shareTextFor(day) {
@@ -191,6 +191,12 @@ export function shareTextFor(day) {
 }
 
 export function wireResult(day) {
+  const edit = $('#dailyEditName');
+  if (edit) edit.onclick = () => {
+    showProfile();
+    $('#pName').focus();
+    $('#pName').select();
+  };
   const b = $('#dShare2');
   if (b) b.onclick = () => shareResult(shareTextFor(day), b);
   fillBoard(day);

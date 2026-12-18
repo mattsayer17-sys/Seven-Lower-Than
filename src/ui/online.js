@@ -172,7 +172,8 @@ async function fetchRivals(uids) {
 async function deleteOnline() {
   const t = getTransport();
   if (!t.uid) return true;
-  try { const r = await t.call({ op: 'delete_me', confirm: 'DELETE' }); if (r.status !== 200) return false; } catch (e) { return false; }
+  const owner = t.uid;
+  try { const r = await t.call({ op: 'delete_me', confirm: 'DELETE' }); if (r.status !== 200 || !r.body?.ok || t.uid !== owner) return false; } catch (e) { return false; }
   if (t.forget) t.forget();
   return true;
 }
@@ -239,9 +240,15 @@ function makeRemote(client, code) {
     // Each request targets exactly one revision. Never replay it after a conflict.
     const version = game.version + (game.unconfirmed || 0);
     if (game.unconfirmed) action.previous = game.sentCards;
+    // A player can tap a blind card before the visible play is acknowledged.
+    // Bind the intent to this exact move, never a later snapshot.
+    const opening = action.type === 'play' && (game.follow?.pi === 0 ||
+      (game.lastEvent?.skippedAll && game.turn === 0 && Shed.zone(game,game.players[0]) === 'down'))
+      ? (r.turning = { game, id: null }) : null;
     game.sentCards = action.ids;
     game.unconfirmed = (game.unconfirmed || 0) + 1;
     game.pending = true;
+    if (opening) render();
     r.inflight++;
     client.act(action, version).then(async ack => {
       const res = ack.view ? ack : await client.t.view(code);
@@ -255,6 +262,11 @@ function makeRemote(client, code) {
       if (out.mode === 'resync') return resync(out.game, res.version);
       if (out.mode === 'mine') {
         out.rekeys.forEach(k => rekeyCard(k.from, k.to));
+        if (opening && r.turning === opening) {
+          r.turning = null;
+          if (opening.next != null && Shed.canAct(game,0) && !game.pending &&
+              game.players[0].down.some(c => c.id === opening.next)) return r.blind(opening.next);
+        }
         if (game.phase === 'over') advance(); else render();
       }
       pollSoon();
@@ -308,7 +320,8 @@ function makeRemote(client, code) {
         const out = Online.reconcile(game, res.view, res.version);
         r.turning = null;
         if (out.mode === 'resync') return resync(out.game, res.version);
-        if (game.follow?.pi === 0 && !game.pending) {
+        if ((game.follow?.pi === 0 || (lev.skippedAll && game.turn === 0)) &&
+            Shed.canAct(game,0) && !game.pending) {
           store.ui.busy = false;
           if (turning.next != null && game.players[0].down.some(c => c.id === turning.next)) {
             render();

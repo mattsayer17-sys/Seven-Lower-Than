@@ -357,6 +357,8 @@ function render() {
       }
     }
     if (c && !store.ui.big && !store.tour && !store.ui.intro && Shed.canAdd(g, 0, c)) tap = true;
+    if (g.pending && store.remote?.turning?.game === g && !store.ui.big && c &&
+        g.rules.blindFollow && me.down.includes(c) && c.id !== store.remote.turning.id) tap = true;
     if (tap) tapIds.add(+id);
     if (myTurn && c && me.up.includes(c) && !tap) dim = true;
     if (dim) dimIds.add(+id);
@@ -533,8 +535,8 @@ function statusText() {
   const me = g.players[0],
     z = Shed.zone(g, me);
   if (z === 'up' && g.pile.length && !Shed.canAnyPlay(g,0)) return 'Tap a face-up card to take with the pile';
-  if (Shed.effectiveTop(g.rules,g.pile)?.rank==='Joker') return 'Play red or another Joker';
   if (g.follow && g.follow.pi === 0) return 'Another ' + g.follow.rank + '? Try a face-down card';
+  if (Shed.effectiveTop(g.rules,g.pile)?.rank==='Joker' && z !== 'down') return 'Red only, even Stingers, or another Joker';
   if (g.openingRank) return 'Your turn. Open with ' + g.openingRank;
   if (z === 'down') return 'Pick a hidden card';
   const top = Shed.effectiveTop(g.rules, g.pile);

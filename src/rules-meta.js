@@ -125,7 +125,7 @@ function effectText(r, rank) {
   if (e !== 'stinger') return Shed.EFFECT_INFO[e];
   const invisible = Shed.RANK_LIST.filter(k => r.ranks[k].effect === 'transparent');
   const exception = invisible.length ? ' or an invisible ' + invisible.join(' or ') : '';
-  return 'Stinger. Only another ' + rank + exception + ' can follow. No 2 or 10. Discard the stinger on pickup.';
+  return (r.ranks.Joker ? 'Stinger. Only a red ' + rank + ' can follow a Joker. ' : 'Stinger. ') + 'Only another ' + rank + exception + ' can follow. No 2 or 10. Discard the stinger on pickup.';
 }
 
 // One line per active rule, for showing the table's current rules.

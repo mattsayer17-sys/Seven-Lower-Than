@@ -441,15 +441,20 @@ function wireLegal() {
   if (b) b.onclick = confirmDelete;
 }
 function confirmDelete() {
-  showModal('<h2>Delete your data?</h2><p>This permanently removes your online account and all profiles, results and settings on this device.</p><p>Separate Daily scores, play counts and feedback remain. See the <a href="https://playshiphead.com/privacy" target="_blank" rel="noopener">privacy policy</a> for help removing them.</p><div class="note err" id="dNote" role="status"></div><div class="btns"><button class="btn" id="dNo">Keep it</button><button class="btn danger" id="dYes">Delete</button></div>');
+  const owner = getTransport().uid;
+  const scope = owner ? 'This permanently removes your current online account and all profiles, results and settings on this device.' :
+    'This removes all local profiles, results and settings. To delete an online account, sign in to it first.';
+  showModal('<h2>Delete your data?</h2><p>' + scope + '</p><p>Separate Daily scores, play counts and feedback remain. See the <a href="https://playshiphead.com/privacy" target="_blank" rel="noopener">privacy policy</a> for help removing them.</p><div class="note err" id="dNote" role="status"></div><div class="btns"><button class="btn" id="dNo">Keep it</button><button class="btn danger" id="dYes">Delete</button></div>');
   $('#dNo').onclick = showProfile;
   $('#dYes').onclick = async () => {
     $('#dYes').disabled = true;
     $('#dNote').textContent = '';
-    const ok = await deleteOnline();
-    if (!ok) { $('#dNote').textContent = "Couldn't reach the server to delete your online account. Check your connection and try again"; $('#dYes').disabled = false; return; }
+    const ok = owner === getTransport().uid && await deleteOnline();
+    if (!ok) { $('#dNote').textContent = "Deletion could not be confirmed. Check your connection and sign in again if needed."; $('#dYes').disabled = false; return; }
     try { Object.keys(localStorage).filter(k => k.indexOf('ms.') === 0).forEach(k => localStorage.removeItem(k)); } catch (e) { /* storage blocked: nothing saved */ }
-    showModal('<h2>Deleted</h2><p>Your account and local game data have been removed.</p><p>If you used Sign in with Apple, disconnect Shiphead in Settings under your name, then Sign in with Apple. Select Shiphead, tap Delete and confirm Stop Using.</p><div class="btns"><button class="btn primary" id="dDone">OK</button></div>');
+    const message = owner ? '<p>Your current account and local game data have been removed.</p><p>If you used Sign in with Apple, disconnect Shiphead in Settings under your name, then Sign in with Apple. Select Shiphead, tap Delete and confirm Stop Using.</p>' :
+      '<p>Local game data removed. No online account was deleted.</p>';
+    showModal('<h2>Deleted</h2>' + message + '<div class="btns"><button class="btn primary" id="dDone">OK</button></div>');
     $('#dDone').onclick = () => location.reload();
   };
 }
@@ -529,7 +534,7 @@ function showProfile() {
   const profs = store.P.list.map(q => '<button class="chip pb' + (q.id === p.id ? ' on' : '') + '" data-id="' + q.id + '"><span class="chav">' + avHTML(q.av) + '</span>' + esc(q.name) + '</button>').join('');
   const names = ['Spade','Heart','Club','Diamond','Crown','Anchor'];
   const avs = AVATARS.map((a, i) => '<button class="av' + (a === p.av ? ' on' : '') + '" data-a="' + a + '" aria-label="' + names[i] + ' avatar" aria-pressed="' + (a === p.av) + '">' + avHTML(a) + '</button>').join('');
-  showModal('<div class="phead"><h2>My account</h2><button class="x phx" id="pClose" aria-label="Close">×</button></div>' + saveCardHTML() + '<label class="flab" for="pName">Display name</label><div class="inp"><input id="pName" maxlength="16" value="' + esc(p.name) + '"><button class="btn" id="pSave">Save name</button></div><div class="note err" id="pNote" role="status"></div>' + '<h3>' + esc(p.name) + ' · My record</h3><div class="stat3"><div><b>' + p.g + '</b><small>Played</small></div><div><b>' + p.w + '</b><small>Won</small></div><div><b>' + p.m + '</b><small>Lost (last)</small></div></div><button class="btn gamesOpen" id="gamesOpen">Game history</button>' + run + history + (human ? '<h3>Lifetime rivalries</h3><p class="note">Head-to-head wins · Your score comes first. In group games, whoever finishes ahead gets the point.</p>' + rows : '') + highlights + '<h3>Players</h3><div class="chips">' + profs + '</div>' + '<h3>Avatar</h3><div class="avs">' + avs + '</div>' + (human ? '' : '<h3>Head to head</h3>' + rows + '<p class="note" style="margin-top:8px">Play friends online and your record against each of them builds here, the same on their phone as on yours.</p>') + '<h3>Achievements ' + Object.keys(p.ach).length + '/' + ACH.length + '</h3>' + ach + '<label class="flab" for="pNew">Add a player</label><div class="inp"><input id="pNew" maxlength="16" placeholder="Player name"><button class="btn" id="pAdd">Add player</button></div>' + adsProfileHTML() + fbButtonHTML() + LEGAL);
+  showModal('<div class="phead"><h2>My account</h2><button class="x phx" id="pClose" aria-label="Close">×</button></div>' + '<label class="flab" for="pName">Display name</label><div class="inp"><input id="pName" maxlength="16" value="' + esc(p.name) + '"><button class="btn" id="pSave">Save name</button></div><div class="note err" id="pNote" role="status"></div>' + saveCardHTML() + '<h3 id="recordName">' + esc(p.name) + ' · My record</h3><div class="stat3"><div><b>' + p.g + '</b><small>Played</small></div><div><b>' + p.w + '</b><small>Won</small></div><div><b>' + p.m + '</b><small>Lost (last)</small></div></div><button class="btn gamesOpen" id="gamesOpen">Game history</button>' + run + history + (human ? '<h3>Lifetime rivalries</h3><p class="note">Head-to-head wins · Your score comes first. In group games, whoever finishes ahead gets the point.</p>' + rows : '') + highlights + '<h3>Players</h3><div class="chips">' + profs + '</div>' + '<h3>Avatar</h3><div class="avs">' + avs + '</div>' + (human ? '' : '<h3>Head to head</h3>' + rows + '<p class="note" style="margin-top:8px">Play friends online and your record against each of them builds here, the same on their phone as on yours.</p>') + '<h3>Achievements ' + Object.keys(p.ach).length + '/' + ACH.length + '</h3>' + ach + '<label class="flab" for="pNew">Add a player</label><div class="inp"><input id="pNew" maxlength="16" placeholder="Player name"><button class="btn" id="pAdd">Add player</button></div>' + adsProfileHTML() + fbButtonHTML() + LEGAL);
   wireAdsProfile(showProfile);
   wireFbButton(showModal, showProfile);
   wireLegal();
@@ -575,7 +580,7 @@ function showProfile() {
     if ($('#pName').value !== p.name && saveName()) {
       $('#pName').value = p.name;
       $('.pb.on').lastChild.textContent = p.name;
-      $('#pNote').nextElementSibling.textContent = p.name + ' \u00b7 My record';
+      $('#recordName').textContent = p.name + ' \u00b7 My record';
     }
   };
   $('#pName').onkeydown = e => {

@@ -4,6 +4,25 @@ const assert = require('node:assert/strict');
 const Net = require('../src/net.js');
 const cfg = { url: 'https://x.supabase.co/', key: 'pub' };
 
+test('deletion never signs up a replacement guest or retries as another account', async () => {
+  for (const refresh of [{status:401}, login(2), login(1)]) {
+    let sent=0;
+    const {f,calls}=fakeFetch((url,opt)=>url.includes('/token?') ? refresh : url.includes('/signup') ? login(1) :
+      JSON.parse(opt.body).op==='profile' ? {status:200,body:{ok:true}} :
+      ++sent===1 ? {status:401} : {status:200,body:{ok:true}});
+    global.fetch=f;
+    const t=Net.supabaseTransport(cfg);
+    const action={op:'delete_me',confirm:'DELETE'};
+    await assert.rejects(t.call(action),/No account/);
+    await t.call({op:'profile',name:'Test'});
+    if (refresh.body?.user?.id==='u1') assert.equal((await t.call(action)).body.ok,true);
+    else await assert.rejects(t.call(action),/Account changed|sign in again/);
+    assert.equal(t.uid,'u1');
+    assert.equal(calls.filter(c=>c.url.includes('/signup')).length,1);
+    assert.ok(calls.filter(c=>c.url.includes('/functions/')).every(c=>c.opt.headers.Authorization==='Bearer tok1'));
+  }
+});
+
 function fakeFetch(script) {
   const calls = [];
   const f = async (url, opt) => { calls.push({ url, opt }); const r = script(url, opt, calls.length); return { ok: r.status < 400, status: r.status, json: async () => r.body }; };

@@ -234,7 +234,7 @@ function passwordForm(back, done, owner = null, current = false) {
     } catch { r = { error:'Check your connection and try again.' }; }
     if (!form.isConnected) return;
     if (!r.ok) {
-      note.textContent = r.error;
+      note.textContent = signInMessage(r.error);
       for (const el of form.elements) el.disabled = false;
       return;
     }
@@ -244,10 +244,15 @@ function passwordForm(back, done, owner = null, current = false) {
   };
 }
 
+function signInMessage(error) {
+  return typeof error === 'string' && error && !/supabase|https?:\/\//i.test(error)
+    ? error : 'Shiphead couldn’t complete that request. Please try again.';
+}
+
 function emailStep(signin, back, email = '', purpose = '', initial = '', done = back) {
   const verify = !!email;
   showModal('<h2>' + (verify ? 'Check your email' : purpose === 'reset' ? 'Reset password' : 'Continue with email') + '</h2><p>' +
-    (verify ? 'Enter the code sent to <b>' + esc(email) + '</b>.' :
+    (verify ? 'Enter the code Shiphead sent to <b>' + esc(email) + '</b>. Look for an email from noreply@playshiphead.com.' :
       purpose ? 'Verify your email with a one-time code before choosing your password.' : 'We’ll email you a one-time code. No password needed.') + '</p><form id="svForm"><div class="inp">' +
     (verify ? '<input id="svCode" required inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{6,8}" placeholder="Enter code" aria-label="Code">' :
       '<input id="svEmail" required type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" aria-label="Email">') +
@@ -274,7 +279,7 @@ function emailStep(signin, back, email = '', purpose = '', initial = '', done = 
     } catch { r = { error: 'Check your connection and try again.' }; }
     if (!form.isConnected) return;
     if (!r.ok) {
-      note.textContent = r.error;
+      note.textContent = signInMessage(r.error);
       b.disabled = false;
       $('#svBack').disabled = false;
       return;

@@ -41,7 +41,11 @@ const url = require('node:url').pathToFileURL(require('node:path').resolve('dist
       if(mode!=='login'){
         if(mode==='create')await type('#svEmail','a@example.com');
         assert.equal(await page.$eval('#svEmail',e=>e.value),'a@example.com');
-        await tap('#svSend');await type('#svCode','123456');await tap('#svSend');
+        await tap('#svSend');await wait('#svCode');
+        const copy=await page.$eval('.sheet',el=>el.innerText);
+        assert.match(copy,/noreply@playshiphead\.com/);
+        assert.doesNotMatch(copy,/supabase/i);
+        await type('#svCode','123456');await tap('#svSend');
         await type('#passConfirm','example-1234');
       }
       await type('#passEntry','example-1234');await tap('#passSubmit');

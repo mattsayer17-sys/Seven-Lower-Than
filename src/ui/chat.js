@@ -1,3 +1,4 @@
+import Reactions from '../reactions.js';
 import { $, esc } from './dom.js';
 import { save, store } from './state.js';
 import { SFX } from './audio.js';
@@ -50,7 +51,13 @@ function bubble(i, text) {
   const below = r.top - tr.top < 64;
   b.classList.toggle('below', below);
   b.style.top = (below ? r.bottom - tr.top : r.top - tr.top) + 'px';
+  b.style.width = 'max-content';
+  b.style.maxWidth = Math.max(1, (tr.width - 20) / 1.08) + 'px';
+  b.style.boxSizing = 'border-box';
   $('#fx').appendChild(b);
+  // Keep the whole bubble on the felt, including its entrance overshoot.
+  const edge = Math.ceil(b.offsetWidth * .54) + 6;
+  b.style.left = Math.max(edge, Math.min(tr.width - edge, r.left - tr.left + r.width / 2)) + 'px';
   setTimeout(() => b.remove(), 2800);
 }
 
@@ -58,7 +65,8 @@ let lastBanter = 0;
 function cpuSay(i, lines, chance) {
   if (online() || !chatOn() || i <= 0 || rnd() > chance || Date.now() - lastBanter < 3500) return;
   lastBanter = Date.now();
-  const line = pick(lines), game = store.game;
+  const choices = lines.filter(Reactions.allowed);
+  const line = pick(choices.length ? choices : Reactions.LIST), game = store.game;
   setTimeout(() => {
     if (store.game !== game || !chatOn() || !game.players[i]) return;
     bubble(i, line);
@@ -96,18 +104,16 @@ function reactTo(ev) {
   if (!store.game || online() || !chatOn()) return;
   const others = cpus();
   if (!others.length) return;
-  if (ev.stung && ev.pi === 0) return cpuSay(pick(others), ['😂', 'Stung! 😂', 'Ouch 😬', 'Unlucky!', 'Enjoy those'], .7);
-  if (ev.stung && ev.pi > 0) return cpuSay(ev.pi, ['😬', 'Ouch', 'Not again 😤'], .6);
-  if (ev.burned && ev.pi === 0) return cpuSay(pick(others), ['🔥', 'Torched it, really?', 'Hmm 😤'], .35);
+  if (ev.stung) return cpuSay(ev.pi || pick(others), ev.pi ? ['😬', 'Ouch'] : ['😂', 'Unlucky!'], .65);
+  if (ev.burned && ev.pi === 0) return cpuSay(pick(others), ['🔥', 'Nice one', '😬'], .35);
   const big = ev.type === 'pickup' ? ev.count : ev.type === 'blind' && !ev.success ? ev.picked : 0;
-  if (big >= 8 && ev.pi === 0) return cpuSay(pick(others), ['Heavy bag 🎒', '😂', 'Shiphead incoming 🪨'], .6);
-  if (big >= 8 && ev.pi > 0) return cpuSay(ev.pi, ['😩', 'Great.', 'Don\'t say it'], .5);
+  if (big >= 8) return cpuSay(ev.pi || pick(others), ev.pi ? ['Ouch', '😬'] : ['😂', 'Unlucky!'], .6);
 }
 
 function cpuReply(t) {
   const others = cpus();
   if (!others.length) return;
-  const lines = t === '😂' ? ['😂', 'Laugh now 😏'] : t === '👍' ? ['👍', 'Cheers'] : t === '🔥' ? ['🔥', 'Calm down'] : t === '🪨' ? ['Not me 🪨', 'We\'ll see 😏'] : t === 'Nice one' ? ['Ta 😎', '👍'] : t === 'Unlucky!' ? ['Was it though 😏', '😤'] : t === 'Too slow' ? ['Thinking!', '🙄'] : ['😏', 'Bring it', 'Ha!'];
+  const lines = t === 'Nice one' ? ['👍'] : t === 'Unlucky!' ? ['😬', 'Ouch'] : Reactions.LIST;
   lastBanter = 0;
   cpuSay(pick(others), lines, .6);
 }
