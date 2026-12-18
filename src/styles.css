@@ -747,6 +747,7 @@ html.land #app{max-width:none}
 :is(#trules,#rhint,.guide,.rl-card,.dintro .drules,.dc,.front) :is(.rl-sym,.dsym,.rsym).stinger svg{width:96%;height:96%}
 :is(#trules,#rhint,.guide,.rl-card,.dintro .drules,.dc,.front) :is(.rl-sym,.dsym,.rsym).burn svg{width:78%;height:78%}
 .guide summary{padding:14px 0;cursor:pointer}
+.guideDedication{display:block;margin:1.25em .3em 1em;text-align:right;color:#d3bb8f;font:italic .8125rem Georgia,serif;letter-spacing:.04em}
 .guide #pmWatch{margin-top:10px;width:100%;font-size:1.05em;min-height:50px}
 .homeHow{margin:0;text-align:center}
 

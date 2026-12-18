@@ -8,6 +8,8 @@ const url = require('node:url').pathToFileURL(require('node:path').resolve('dist
   try {
     for (const mode of ['create','reset','login']) {
       const page = await browser.newPage();
+      await page.setRequestInterception(true);
+      page.on('request',req=>/^https?:/.test(req.url()) ? req.abort() : req.continue());
       const errors = [];
       page.on('pageerror',e=>errors.push(e.message));
       await page.setViewport({width:320,height:568,hasTouch:true});
@@ -16,8 +18,12 @@ const url = require('node:url').pathToFileURL(require('node:path').resolve('dist
         window.ops=[];
         window.__MS_TRANSPORT={uid:'player',account:async()=>({anon:false,email:'a@example.com',providers:['Email code']}),
           addEmail:async()=>({ok:true}),sendSignIn:async()=>({ok:true}),
-          verifyCode:async(_,code,type)=>{window.ops.push(type);return {ok:code==='123456'};},
-          setPassword:async(p,id)=>{window.ops.push('set');return {ok:id==='player' && p.length>=10};},
+          verifyCode:async(_,code,type)=>{window.ops.push(type);return {ok:code==='12345678'};},
+          setPassword:async(p,id)=>{
+            window.ops.push('set');
+            if(p==='rejected-example')return {ok:false,error:'Could not save this password. Try a longer, unique password or request a new code.'};
+            return {ok:id==='player' && p.length>=10};
+          },
           passwordSignIn:async(email,p)=>{window.ops.push('login');return {ok:email==='a@example.com' && p.length>=10};},
           call:async b=>({status:200,body:{ok:true,save:null,at:'2026-12-17T10:00:00Z'}}),
           signOutHere:async()=>true,
@@ -45,13 +51,18 @@ const url = require('node:url').pathToFileURL(require('node:path').resolve('dist
         const copy=await page.$eval('.sheet',el=>el.innerText);
         assert.match(copy,/noreply@playshiphead\.com/);
         assert.doesNotMatch(copy,/supabase/i);
-        await type('#svCode','123456');await tap('#svSend');
+        await type('#svCode','12345678');await tap('#svSend');
+        await type('#passEntry','rejected-example');await type('#passConfirm','rejected-example');
+        await tap('#passSubmit');
+        await page.waitForFunction(()=>document.querySelector('#passNote')?.textContent.includes('unique password'),{timeout:5000});
+        assert.ok(await page.$eval('#passSubmit',el=>!el.disabled));
+        await page.$eval('#passForm',form=>form.reset());
         await type('#passConfirm','example-1234');
       }
       await type('#passEntry','example-1234');await tap('#passSubmit');
       if(mode!=='login')await tap('#svDone');
       await tap('#svDone');
-      assert.deepEqual(await page.evaluate(()=>window.ops),mode==='login'?['login']:[mode==='reset'?'email':'email_change','set']);
+      assert.deepEqual(await page.evaluate(()=>window.ops),mode==='login'?['login']:[mode==='reset'?'email':'email_change','set','set']);
       await wait('#signOutHere');
       assert.match(await page.$eval('#saveWho',n=>n.textContent),/a@example.com/);
       await tap('#gamesOpen');await wait('.gameRow');

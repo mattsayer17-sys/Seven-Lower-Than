@@ -42,7 +42,17 @@ let steps0 = [];
   ok('first launch: lesson, online, Daily Deal and Game setup');
 
   // 2. Skip returns home without completing the guided hand.
-  await click('#hHow'); await click('#pmWatch');
+  await click('#hHow');
+  assert.equal(await ev(()=>document.querySelector('.guideDedication').checkVisibility()),false);
+  await click('.guide details:first-of-type summary');
+  assert.equal(await ev(()=>document.querySelector('.guideDedication').innerText),'For Tali');
+  assert.ok(await ev(()=>document.querySelector('.guideDedication').checkVisibility()));
+  await click('.guide details:first-of-type summary');
+  await click('.guide details:last-of-type summary');
+  assert.match(await text('.guide details[open]'),/Fisher–Yates/);
+  assert.match(await text('.guide details[open]'),/Daily Deal/);
+  ok('dedication tucked inside special plays and shuffle explanation available');
+  await click('#pmWatch');
   await until(() => !!document.querySelector('#capNext:enabled') && document.querySelector('#capT').innerText.includes('First out wins'), 'lesson starts', 400);
   await click('#capSkip');
   await until(() => !!document.querySelector('#hDaily') && document.querySelector('#cap').classList.contains('hidden') && !document.querySelector('#modal').classList.contains('hidden'), 'home after the lesson', 1500);
