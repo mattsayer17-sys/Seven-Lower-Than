@@ -32,6 +32,7 @@ function humanTap(id) {
     return render();
   }
   const game = store.game;
+  if (game?.pending && store.remote?.turning && !store.ui.big) return store.remote.tryNext(id);
   if (!store.tour && (store.ui.big || store.ui.reveal != null)) return;
   if (game?.phase === 'play' && !store.tour && !store.ui.intro) {
     const card = findCard(id);

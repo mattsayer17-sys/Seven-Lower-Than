@@ -508,6 +508,7 @@ function statusText() {
   if (!store.settings.tips && g.phase !== 'over' && !(g.phase === 'play' && g.players[0].out)) return g.phase === 'play' ? (g.turn !== 0 ? g.players[g.turn].name + '…' : 'Your turn') : '';
   if (g.phase === 'swap') {
     if (store.ui.busy) return '';
+    if (store.ui.swapSel == null && g.rules.ranks.Joker) return 'Extreme \u00b7 Play red after a Joker';
     if (store.ui.swapSel == null) return 'Tap either row to swap or lock in';
     return g.players[0].up.some(c => c.id === store.ui.swapSel) ? 'Choose a hand card to swap' : 'Choose a face-up card to swap';
   }

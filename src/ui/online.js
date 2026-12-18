@@ -24,7 +24,7 @@ import { chatFrom, chatOn, reactHint } from './chat.js';
 import { finalFlip, isFinalFlip } from './reveal.js';
 import { fillChange, proposeHTML, readChange, voteCard } from './vote.js';
 import qrcode from 'qrcode-generator';
-import { askForPush } from './native.js';
+import { askForPush, isNative, plugin } from './native.js';
 
 // ---------- invites: a link that opens straight into the table, sent by WhatsApp, the share sheet, a copy or a QR code ----------
 const SITE = 'https://playshiphead.com/'; // invite links: the real domain, also the iPhone app's universal-link domain
@@ -40,13 +40,23 @@ function qrSvg(text) {
   return q.createSvgTag({ cellSize: 5, margin: 2, scalable: true });
 }
 function inviteHTML(code) {
-  return '<div class="invite"><a class="btn wa" id="olWa" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(inviteText(code)) + '">WhatsApp</a>' +
+  const nativeShare = isNative() && plugin('ShipNative')?.shareInvite;
+  return '<div class="invite">' + (nativeShare
+    ? '<button class="btn wa" id="olWa">Share via WhatsApp or Messages</button>'
+    : '<a class="btn wa" id="olWa" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(inviteText(code)) + '">WhatsApp</a>' +
     '<a class="btn" id="olSms" href="sms:&amp;body=' + encodeURIComponent(inviteText(code)) + '">Messages</a>' +
-    (navigator.share ? '<button class="btn" id="olShare">Share</button>' : '') +
+    (navigator.share ? '<button class="btn" id="olShare">Share</button>' : '')) +
     '<button class="btn" id="olCopy">Copy link</button><button class="btn" id="olQr" aria-expanded="false">QR code</button></div>' +
     '<div id="olQrBox" class="qrbox hidden" aria-label="QR code for the invite link"></div>';
 }
 function wireInvite(code) {
+  const wa = $('#olWa');
+  if (wa?.tagName === 'BUTTON') wa.onclick = async () => {
+    wa.disabled = true;
+    try { await plugin('ShipNative').shareInvite({ text: inviteText(code) }); }
+    catch { $('#olNote').textContent = 'Sharing unavailable. Use Copy link instead.'; }
+    finally { wa.disabled = false; }
+  };
   const sh = $('#olShare');
   if (sh) sh.onclick = () => navigator.share({ title: 'Shiphead', text: 'Join my Shiphead table (code ' + code + ')', url: inviteLink(code) }).catch(() => {});
   const copy = $('#olCopy');
@@ -183,6 +193,7 @@ function makeRemote(client, code) {
     r.inflight = Math.max(0, r.inflight - 1);
     if (store.remote !== r) return;
     r.busy = false;
+    r.turning = null;
     store.ui.sel = [];
     store.ui.drag = store.ui.pd = null;
     setMsg(/table changed|Out of date|not your turn/.test(e.message) ? 'They played first' : friendly(e));
@@ -258,7 +269,17 @@ function makeRemote(client, code) {
   };
 
   // My face-down card: the server has to turn it over first, because I do not know what it is.
+  // A second distinct tap is valid only for the immediate continuation of this exact flip.
+  r.tryNext = id => {
+    const t = r.turning;
+    if (!t || t.game !== g() || t.id === id || t.next != null ||
+        !g().players[0].down.some(c => c.id === id) || !g().rules.blindFollow) return;
+    t.next = id;
+    hint('Trying another card if the first goes on');
+  };
   r.blind = id => {
+    if (g().pending || r.flipping || !Shed.canAct(g(),0)) return;
+    const turning = r.turning = { game:g(), id };
     store.ui.busy = true;
     r.busy = true;
     g().pending = true;
@@ -272,6 +293,7 @@ function makeRemote(client, code) {
       const card = lev ? (lev.type === 'follow' ? lev.card : (lev.cards || [])[0]) : null;
       if (res.version !== original.version + 1 || lev?.pi !== res.view.me || card?.id !== id) {
         r.inflight--;
+        r.turning = null;
         return resync(Online.fromView(res.view), res.version);
       }
       const game = g();
@@ -284,13 +306,21 @@ function makeRemote(client, code) {
         afterAction(Shed.playBlind(game, 0, id));
         r.inflight--;
         const out = Online.reconcile(game, res.view, res.version);
+        r.turning = null;
         if (out.mode === 'resync') return resync(out.game, res.version);
+        if (game.follow?.pi === 0 && !game.pending) {
+          store.ui.busy = false;
+          if (turning.next != null && game.players[0].down.some(c => c.id === turning.next)) {
+            render();
+            return r.blind(turning.next);
+          }
+        }
         render();
         pollSoon();
       };
       if (isFinalFlip(game, 0, id)) return finalFlip(id, !!(lev.success || lev.matched), render, finish);
       // Keep the animation off the critical path when a second flip is possible.
-      if (res.view.follow && lev.success) return finish();
+      if (res.view.follow && (lev.success || lev.matched)) return finish();
       store.ui.reveal = id;
       render();
       later(finish, 180);
@@ -323,6 +353,10 @@ function makeRemote(client, code) {
     if (!r.raw || res.version !== r.raw.version) r.changedAt = Date.now();
     r.raw = res;
     const game = g();
+    // A failed action followed by a failed refresh can leave a pending shadow at
+    // the same revision. Recover it even when no opponent move can advance play.
+    if (game.pending && !r.inflight && !r.flipping && res.version >= game.version)
+      return resync(Online.fromView(res.view), res.version);
     if (res.version <= (game.version || 0)) return;
     Online.catchUp(game,res.view,res.version,(keys,result)=>{
       keys.forEach(k=>rekeyCard(k.from,k.to));
@@ -372,6 +406,7 @@ function makeRemote(client, code) {
     const was = g() && g().phase;
     if (store.remote !== r || version < (g()?.version || 0)) return;
     if (was === 'play' && !fresh.hiddenMiss) r.playResyncs++;
+    r.turning = null;
     fresh.version = version;
     fresh.matchCode = code;
     fresh.replayName = fresh.players[0].name;
@@ -390,11 +425,14 @@ function makeRemote(client, code) {
   }
   // ---- reactions from the others at the table ----
   r.chatAfter = null;
-  r.react = text => client.react(text).catch(() => {}); // a refused or throttled reaction is simply dropped
+  r.react = text => client.react(text).catch(() => {
+    if (store.remote === r) hint('Reaction not sent. Try again in a moment.');
+  });
   async function chatPoll() {
     if (store.remote !== r) return clearInterval(r.chatTimer);
     const t = client.t;
-    if (!t.chat || !chatOn()) return;
+    if (!t.chat || !chatOn() || r.readingChat) return;
+    r.readingChat = true;
     try {
       // start from now: reactions sent before I sat down (or before a reload) are not replayed
       if (r.chatAfter == null) { r.chatAfter = await t.chatHead(code); return; }
@@ -403,12 +441,12 @@ function makeRemote(client, code) {
       for (const m of rows) {
         if (m.id <= r.chatAfter) continue;
         r.chatAfter = Math.max(r.chatAfter, m.id);
-        if (Date.now() - Date.parse(m.created_at) > 6000) continue;
+        // The cursor already excludes older rows. Phone time may differ from the database.
         if (m.user_id === t.uid || !Reactions.allowed(m.body)) continue;
         const game = g(), i = game && game.seats ? game.seats.indexOf(m.user_id) : -1;
         if (i > 0) chatFrom(i, game.players[i].name, m.body);
       }
-    } catch (e) { /* try again next time */ }
+    } catch (e) { /* retry from the same cursor */ } finally { r.readingChat = false; }
   }
   // ---- computer players and idle people ----
   // When the seat that must move is the computer's (or someone who left), or a person has been idle for 90s, ask the
@@ -465,7 +503,8 @@ function makeRemote(client, code) {
       if (c === code && !(v <= (g() && g().version || 0))) r.pollNow();
     }, up => { r.live = up; });
   }
-  r.chatTimer = setInterval(chatPoll, FAST ? 60 : 1600);
+  r.chatTimer = setInterval(chatPoll, FAST ? 60 : 900);
+  r.startChat = chatPoll;
   r.resync = resync;
   return r;
 }
@@ -482,6 +521,7 @@ function startGame(client, code, res) {
   hideModal();
   hideWelcome(); // the getting-started card is for solo play; online it would cover the other player's cards
   newGame({ remote: { game } });
+  r.startChat();
   later(() => reactHint(), FAST ? 10 : 6000);
 }
 
@@ -642,7 +682,7 @@ function showOnline(opts) {
   const drawRuleSeg = () => {
     const pick = store.settings.format;
     document.querySelectorAll('#olRuleSeg button').forEach(b => { b.classList.toggle('on', b.dataset.r === pick); b.setAttribute('aria-checked', b.dataset.r === pick ? 'true' : 'false'); });
-    $('#olRuleSum').innerHTML = formatInfo(ruleOpts()) + rulesBrief(ruleOpts());
+    $('#olRuleSum').innerHTML = formatInfo(ruleOpts()) + (ruleOpts().format === 'house' ? rulesBrief(ruleOpts()) : '');
   };
   document.querySelectorAll('#olRuleSeg button').forEach(b => { b.onclick = () => { store.settings.format = b.dataset.r; save(); drawRuleSeg(); }; });
   drawRuleSeg();
@@ -662,6 +702,9 @@ function showOnline(opts) {
 
 // The table's rules as a player new to it needs them: "Standard rules", or "Standard rules, plus:" and only the differences, in gold.
 function rulesBrief(opts) {
+  if (opts.format === 'extreme') return '<strong>Extreme &middot; Two Jokers in play</strong>' +
+    '<div class="hl">After a Joker, play a heart or diamond.</div><div>3 stings &middot; 4 is invisible &middot; 8 skips</div>';
+  if (opts.format === 'classic') return '<strong>Classic</strong><div>2 resets &middot; 7 lowers &middot; 8 skips &middot; 10 burns</div>';
   if (opts.format && formats[opts.format]) return '<small>'+formats[opts.format][0]+'</small>'+Meta.summarise(opts).map(line=>'<div class="hl">'+esc(line)+'</div>').join('');
   const lines = Meta.houseLines(opts);
   return lines.length ? '<small>House rules: changes from standard</small>' + lines.map(l => '<div class="hl">' + esc(l) + '</div>').join('') : '<small>Standard rules</small><div>2 resets · 7 lowers · 8 skips · 10 burns</div>';
@@ -713,7 +756,7 @@ function showWaiting(c) {
   showModal('<h2>Table ' + esc(code) + '</h2><p class="olstatus" id="olStatus" role="status">Getting the table…</p>' +
     '<details open id="olInv" class="fold hidden"><summary>Invite friends</summary>' + inviteHTML(code) + '</details>' +
     '<h3>Players</h3><div id="olSeats"></div><div id="olVote"></div><div id="olLast" class="note"></div>' +
-    '<details class="fold" id="olRulesBox"><summary id="olRulesSum">House rules</summary><div class="invrules" id="olBrief"></div><div id="olRules"></div><div class="btns"><button class="btn sm primary" id="olGotIt">Got it</button></div></details>' +
+    '<div class="invrules" id="olBrief"></div><details class="fold" id="olRulesBox"><summary id="olRulesSum">House rules</summary><div id="olRules"></div><div class="btns"><button class="btn sm primary" id="olGotIt">Got it</button></div></details>' +
     '<details class="fold" id="olPropBox"><summary>Suggest a change</summary>' + proposeHTML() +
     '<p class="ex">Only if you want one. Everyone gets a quick yes or no, the majority wins, and the host settles a tie.</p></details><div id="olNote" class="note" role="status"></div>' +
     '<div class="btns stick"><button class="btn" id="olLeave">Leave</button><button class="btn primary" id="olStart" disabled>Start game</button></div>');
@@ -742,7 +785,7 @@ function showWaiting(c) {
     $('#olBrief').innerHTML = rulesBrief(lob.rules);
     $('#olRules').innerHTML = '<h3>Every action card</h3>' + lines.map(l => '<div class="row"><span>' + esc(l) + '</span></div>').join('');
     $('#olRulesSum').textContent = 'House rules · ' + (changes ? changes + ' change' + (changes > 1 ? 's' : '') + ' from standard' : 'standard');
-    // a guest sees the rules open the first time, with one Got it; the host chose them, so theirs stays folded
+    // Keep the short summary visible even when full rules are folded.
     cur = lob;
     const mine = c.t.uid === lob.host;
     const hostName = (lob.seats.find(s => s.id === lob.host) || {}).name || 'the host';

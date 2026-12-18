@@ -553,10 +553,19 @@ function showProfile() {
     const nc = Names.check($('#pName').value);
     if (!nc.ok) { $('#pNote').textContent = nc.error; return; }
     p.name = nc.name;
+    if (store.game?.online) store.game.replayName = nc.name;
     save();
     backupSoon();
     updateStats();
     return true;
+  };
+  // Keep a valid edit when a player goes straight to history or sign-in.
+  $('#pName').onchange = () => {
+    if ($('#pName').value !== p.name && saveName()) {
+      $('#pName').value = p.name;
+      $('.pb.on').lastChild.textContent = p.name;
+      $('#pNote').nextElementSibling.textContent = p.name + ' \u00b7 My record';
+    }
   };
   $('#pName').onkeydown = e => {
     if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('#pSave').click(); }

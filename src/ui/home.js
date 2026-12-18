@@ -1,9 +1,9 @@
 import { $, esc } from './dom.js';
-import { hideModal, showModal } from './sheets.js';
+import { showModal } from './sheets.js';
 import { showSetup } from './setup.js';
 import { openDaily } from './dailyshow.js';
 import { showPrimer } from './welcome.js';
-import { startLearn } from './tour.js';
+
 
 import { isSaved } from './saveprogress.js';
 import { displayCard } from './cards.js';
@@ -22,7 +22,7 @@ function dailyDetail(p) {
 }
 
 export function showHome() {
-  const p = prof(), ready = p.g > 0 || !!p.ach.tour;
+  const p = prof();
   const opponents = Math.max(2, Math.min(5, store.settings.players | 0)) - 1;
   const key = 'cpu-' + (store.settings.cpu[0] || 'normal');
   const score = p.h2h[key];
@@ -30,7 +30,7 @@ export function showHome() {
     score ? 'You ' + Number(score.w) + ' – ' + Number(score.l) + ' ' + esc(keyName(key)) : 'You against the computer · ' + esc(keyName(key).slice(4));
   const fan = [[],[],[],['Q','H'],['10','D'],['2','S'],['J','S'],['K','H'],['A','D']].map((card,i) =>
     `<i style="--col:${i%3-1};--tilt:${i<6?0:(i-7)*13}deg">${displayCard(...card)}</i>`).join('');
-  const choice = (id,title,detail) => `<button class="btn big${id === (ready ? 'hQuick' : 'hLearn') ? ' primary' : ''}" id="${id}">${title}<small>${detail}</small></button>`;
+  const choice = (id,title,detail) => `<button class="btn big${id === 'hQuick' ? ' primary' : ''}" id="${id}">${title}<small>${detail}</small></button>`;
   showModal(`<div class="club">
     <div class="homeDeck">
     <h2 aria-label="Shiphead">${$('.brand .word').outerHTML}</h2>
@@ -41,19 +41,18 @@ export function showHome() {
     <div class="spread formation" aria-hidden="true">${fan}</div>
     </div>
     <div class="homeBtns">
-      ${ready ? choice('hQuick','Quick play',solo) : choice('hLearn','Learn by playing','Swap cards and play a guided hand')}
-      ${choice('hOnline','Play online','Invite friends or join a table')}
+      ${choice('hQuick','Quick game',solo)}
+      ${choice('hDaily','Daily Deal',dailyDetail(p))}
       <div class="homeExtras">
-        ${choice('hDaily','Daily Deal',dailyDetail(p))}
-        ${choice('hPlay',ready ? 'Game setup' : 'Play a game',ready ? 'House rules' : 'Vs computer')}
+        ${choice('hOnline','Play online','Host or join')}
+        ${choice('hPlay','Game setup','House rules')}
       </div>
     </div>
-    <div class="homeHelp">${ready ? '<button class="lnk" id="hLearn">Guided hand</button>' : ''}<button class="lnk" id="hHow">How to play</button></div>
+    <div class="homeHelp"><button class="lnk" id="hHow">How to play</button></div>
   </div>`);
   $('.club').dataset.day = dayKey();
   $('.club').style.setProperty('--backimg', getComputedStyle($('#table')).getPropertyValue('--backimg'));
-  $('#hLearn').onclick = () => { hideModal(); startLearn(); };
-  if (ready) $('#hQuick').onclick = quickGame;
+  $('#hQuick').onclick = quickGame;
   $('#hOnline').onclick = () => showOnline({back:showHome});
   $('#hDaily').onclick = () => openDaily(showHome);
   $('#hPlay').onclick = () => showSetup('game',showHome);
@@ -69,7 +68,7 @@ function quickGame() {
     `<h3 id="${id}Title">${title}</h3><div id="${id}" class="seg" role="group" aria-labelledby="${id}Title">` +
     values.map(([value, label]) => `<button data-value="${value}" class="${selected === value ? 'on' : ''}">${label}</button>`).join('') + '</div>';
   showModal(`<div class="quickGame">
-    <h2>Quick play</h2>
+    <h2>Quick game</h2>
     ${choices('qCount','Computer opponents', [1,2,3,4].map(n => [n,n]), count)}
     ${choices('qLevel','Difficulty', [['easy','Easy'],['normal','Medium'],['hard','Hard']], level)}
     <div class="btns"><button class="btn" id="qBack">Back</button><button class="btn primary" id="qDeal">Deal</button></div>

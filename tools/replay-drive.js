@@ -65,7 +65,8 @@ const url = require('node:url').pathToFileURL(path.resolve(process.argv[2] || 'd
         Object.assign(g,{phase:'play',turn:1-pi,turns:60,online:true,seats:['local-a','local-b'],
           openingRank:null,pile:[42,6,45,7,39].map(take),draw:[],follow:null});
         g.meta.online = true;
-        g.replayName=win?'Teeta':'Matt boom';
+        g.replayName='Old nickname';
+        __ms.prof().name=win?'Teeta':'Matt boom';
         g.players[1].name=win?'Matt boom':'Teeta';
         __ms.setSettings({sound:true});
         const run=long ? [[8],[19,32],[21],[47]] : [];
@@ -108,7 +109,7 @@ const url = require('node:url').pathToFileURL(path.resolve(process.argv[2] || 'd
         await new Promise((resolve,reject)=>{v.onended=resolve;v.onerror=reject;setTimeout(()=>reject(Error('timeout')),45000);});
         const seen=value=>window.labels.find(([label])=>label===value)?.[1];
         return {format:sent.type,size:sent.size,width:v.videoWidth,height:v.videoHeight,
-          win:seen('WINS'),lose:seen('LOSES'),name:seen(__ms.game().replayName),
+          win:seen('WINS'),lose:seen('LOSES'),name:seen(__ms.prof().name),old:seen('Old nickname'),
           lead:window.labels.find(([label])=>label.includes('played A'))?.[1],
           land:window.labels.find(([label])=>label.includes('flipped A'))?.[1],end:v.currentTime};
       });
@@ -116,6 +117,7 @@ const url = require('node:url').pathToFileURL(path.resolve(process.argv[2] || 'd
       assert.equal(result.width,780);
       assert.equal(result.height,1688);
       assert.ok(result.name>0);
+      assert.equal(result.old,undefined);
       assert.equal(result[win?'win':'lose'],result.name);
       assert.equal(result[win?'lose':'win'],undefined);
       const extra=long?5.2:0;

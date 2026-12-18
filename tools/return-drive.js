@@ -34,8 +34,21 @@ const url = require('node:url').pathToFileURL(path.resolve(process.argv[2] || 'd
   await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
   await size(390,844);
   await page.goto(url);
-  await visible('#hLearn.primary');
+  await visible('#hQuick.primary');
   await shot('first');
+  assert.deepEqual(await ev(()=>Array.from(document.querySelectorAll('.homeBtns button,.homeHelp button'),b=>b.id)),
+    ['hQuick','hDaily','hOnline','hPlay','hHow']);
+  await page.tap('#hPlay');await visible('#rClose');
+  await page.tap('[data-format="extreme"]');
+  assert.match(await page.$eval('.formatInfo',el=>el.textContent),/Two Jokers/);
+  assert.equal(await page.$eval('#pickRules',el=>el.getBoundingClientRect().height),0);
+  await shot('extreme');
+  await page.tap('[data-format="house"]');await visible('#pickRules');
+  await page.tap('#rClose');await visible('#hProfile');
+  await page.tap('#hProfile');await visible('#pName');
+  await page.$eval('#pName',el=>{el.value='Willow';el.dispatchEvent(new Event('change',{bubbles:true}));});
+  await page.tap('#pClose');await visible('#hQuick');
+  assert.equal(await ev(()=>window.__ms.prof().name),'Willow');
   await onlineAndBack();
   await page.tap('#hOnline');await visible('#olEdit');await page.tap('#olEdit');
   await page.$eval('#olName',el=>el.select());await page.type('#olName','Marlow');
@@ -45,7 +58,7 @@ const url = require('node:url').pathToFileURL(path.resolve(process.argv[2] || 'd
   console.log('PASS online name saved on Done without creating a room, persists across reload');
   await page.tap('#olClose');
   await page.keyboard.press('Escape');
-  await visible('#hLearn.primary');
+  await visible('#hQuick.primary');
   await ev(()=>{
    const p=window.__ms.prof();
    p.ach.tour=Date.now();
@@ -53,7 +66,7 @@ const url = require('node:url').pathToFileURL(path.resolve(process.argv[2] || 'd
   });
   await page.reload();
   await visible('#hQuick.primary');
-  console.log('PASS new player sees lesson, Escape retains home, completed lesson offers Quick play');
+  console.log('PASS Quick game stays first across profile milestones');
   await ev(()=>{
    const p=window.__ms.prof();
    p.g=9;

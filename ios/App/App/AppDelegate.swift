@@ -62,6 +62,7 @@ public class ShipNativePlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "ShipNativePlugin"
     public let jsName = "ShipNative"
     public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "shareInvite", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "shareReplay", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "playEffect", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stopEffects", returnType: CAPPluginReturnPromise),
@@ -109,6 +110,30 @@ public class ShipNativePlugin: CAPPlugin, CAPBridgedPlugin {
             self?.players.values.forEach { pool in pool.forEach { $0.stop() } }
             self?.players.removeAll()
             call.resolve()
+        }
+    }
+
+    @objc func shareInvite(_ call: CAPPluginCall) {
+        guard let text = call.getString("text"), text.count <= 240 else {
+            call.reject("Invalid invite")
+            return
+        }
+        DispatchQueue.main.async { [weak self] in
+            guard let host = self?.bridge?.viewController, host.presentedViewController == nil else {
+                call.reject("Share sheet unavailable")
+                return
+            }
+            let sheet = UIActivityViewController(activityItems: [text], applicationActivities: nil)
+            if let popover = sheet.popoverPresentationController {
+                popover.sourceView = host.view
+                popover.sourceRect = CGRect(x: host.view.bounds.midX, y: host.view.bounds.midY, width: 1, height: 1)
+                popover.permittedArrowDirections = []
+            }
+            sheet.completionWithItemsHandler = { _, completed, _, error in
+                if let error = error { call.reject(error.localizedDescription) }
+                else { call.resolve(["shared": completed]) }
+            }
+            host.present(sheet, animated: true)
         }
     }
 

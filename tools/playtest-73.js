@@ -19,7 +19,7 @@ const wait = ms => new Promise(r=>setTimeout(r,ms));
       if(audio) return r.respond({contentType:'audio/mpeg',body:fs.readFileSync('dist-ios/sfx/'+audio[1])});
       return r.respond(r.isNavigationRequest()?{contentType:'text/html',body:html}:{status:204});
     });
-    const goto = () => page.goto('http://localhost/').then(()=>page.waitForSelector('#hLearn',{visible:true}));
+    const goto = () => page.goto('http://localhost/').then(()=>page.waitForSelector('#hQuick',{visible:true}));
     const shot = name => page.screenshot({path:out+'/'+name+'.png'});
     const ev = (fn,...args)=>page.evaluate(fn,...args);
     const tap = s=>page.tap(s);
@@ -49,7 +49,7 @@ const wait = ms => new Promise(r=>setTimeout(r,ms));
     await page.waitForSelector('#boot',{hidden:true});
     if(old){
       await wait(3500);
-      assert.match(await page.$eval('#hLearn',e=>e.textContent),/Learn in 30 s/);
+      assert.match(await page.$eval('#hQuick',e=>e.textContent),/Quick game/);
       assert.ok(await ev(()=>!!document.querySelector('#trules')));
       await stinger('19');
       await shot('19-home');
@@ -116,7 +116,7 @@ const wait = ms => new Promise(r=>setTimeout(r,ms));
         const style=await page.addStyleTag({content:large?
           '.guide{font-size:24px!important}.club .homeBtns button{font-size:29px!important}.club small{font-size:19px!important}.club{padding-block:47px 34px!important}':'/* default */'});
         for(const view of ['home','guide']){
-          await page.waitForSelector(view==='home'?'#hLearn':'#pmWatch',{visible:true});
+          await page.waitForSelector(view==='home'?'#hQuick':'#pmWatch',{visible:true});
           const layout=await ev(()=>{
             const sh=document.querySelector('#modal .sheet');
             return [sh.scrollWidth<=sh.clientWidth+1,document.querySelectorAll('#modal:not(.hidden) .sheet,#trules,#coach').length,
@@ -146,7 +146,7 @@ const wait = ms => new Promise(r=>setTimeout(r,ms));
     await tap('.card[data-id="'+pair.dest+'"]');
     await page.waitForFunction(id=>window.__ms.game().players[0].up.some(c=>c.id===id),{timeout:2000},pair.id);
     await tap('#capSkip');
-    await page.waitForSelector('#hLearn',{visible:true});
+    await page.waitForSelector('#hQuick',{visible:true});
     await goto();
     assert.deepEqual(await ev(()=>[window.__ms.prof().name,window.__ms.settings().players,window.__ms.settings().sound,window.__ms.settings().transparentOn]),[name,4,false,true]);
     console.log('PASS upgrade, manual swap, skip and saved preferences');

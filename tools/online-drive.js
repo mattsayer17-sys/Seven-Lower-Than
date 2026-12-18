@@ -143,15 +143,26 @@ function decide(g, seen) {
     assert.ok(me.name.length > 1 && me.editHidden && me.make, JSON.stringify(me));
     ok(label + ': online sheet opens ready to go as "' + me.name + '", name editor folded away');
     await ev(() => { document.querySelector('#olName').value = 'Matt'; });
+    if(process.argv.includes('--races')) await ev(()=>{
+      window.Capacitor={isNativePlatform:()=>true,Plugins:{ShipNative:{shareInvite:async ({text})=>{window.invite=text;}}}};
+    });
     await click('#olMake');
     await until(() => /Table [A-Z2-9]{5}/.test(document.querySelector('.sheet h2').textContent), 'waiting room');
     const code = (await text('.sheet h2')).replace('Table ', '').trim();
     assert.equal(await ev(() => document.querySelector('#olStart').disabled), true);
     ok(label + ': table ' + code + ' made, Start locked while alone');
     const inv = await ev(() => ({ wa: document.querySelector('#olWa').getAttribute('href'), copy: !!document.querySelector('#olCopy') }));
+    if(process.argv.includes('--races')){
+      assert.equal(inv.wa,null);
+      await click('#olWa');
+      assert.ok((await ev(()=>window.invite)).includes('?join='+code));
+      await ev(()=>{delete window.Capacitor;});
+      ok('Native invite opens share sheet without leaving the lobby');
+    } else {
     assert.match(decodeURIComponent(inv.wa), new RegExp('\\?join=' + code));
     assert.ok(inv.copy);
     assert.ok(decodeURIComponent(await ev(()=>document.querySelector('#olSms').getAttribute('href'))).includes('?join='+code));
+    }
     await click('#olQr');
     assert.equal(await ev(() => !!document.querySelector('#olQrBox svg')), true);
     await click('#olQr');
@@ -228,6 +239,16 @@ function decide(g, seen) {
         assert.equal(row.state.turn,1);
         ok('Immediate second 9 from '+(held?'hand before first reply':'refill'));
       }
+      await fixture([[],[]],[['9H','9D','5S'],['4H','JS']]);
+      holdBlind=new Promise(resolve=>release=resolve);
+      await tap(0);
+      await tap(1);
+      await tap(2);
+      release();holdBlind=null;
+      await settled();
+      assert.equal(blindCalls,2);
+      assert.equal(row.state.players[0].down[0].id,2);
+      ok('One quick second blind tap across delayed acknowledgement, no third tap');
       const next=await fixture([[],[]],[['4H','JS'],['9H','9D']]);
       next.turn=1;
       await handle(db,bots[0].uid,{op:'act',code,version:row.version,action:{type:'blind',id:2}});
@@ -288,6 +309,11 @@ function decide(g, seen) {
     assert.equal((await handle(db, bots[0].uid, { op: 'react', code, text: '😂' })).status, 200);
     await until(() => [...document.querySelectorAll('#fx .bubble')].some(b => b.textContent === '😂' && !b.classList.contains('me')), 'bot reaction bubble');
     assert.match(await text('#reactionStatus'), /Bot1/);
+    assert.ok(await ev(()=>{
+      const b=document.querySelector('#fx .bubble:not(.me)').getBoundingClientRect();
+      const t=document.querySelector('#fx').getBoundingClientRect();
+      return b.top>=t.top && b.bottom<=t.bottom && b.left>=t.left && b.right<=t.right;
+    }),'opponent reaction fits inside visible table');
     assert.equal(await ev(() => !!document.querySelector('#chatBadge, #chatlog, #chatBtn.unread')), false);
     await click('#chatBtn');
     assert.equal(await ev(() => document.querySelector('#chatTextRow').classList.contains('hidden')), true);

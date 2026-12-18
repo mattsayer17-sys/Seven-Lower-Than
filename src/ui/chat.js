@@ -34,7 +34,10 @@ function bubble(i, text) {
   b.dataset.seat = i;
   b.textContent = text;
   b.style.left = Math.min(tr.width - 70, Math.max(70, r.left - tr.left + r.width / 2)) + 'px';
-  b.style.top = (r.top - tr.top) + 'px';
+  // The top seat sits against the clipped edge of #fx. Put its bubble below the label.
+  const below = r.top - tr.top < 64;
+  b.classList.toggle('below', below);
+  b.style.top = (below ? r.bottom - tr.top : r.top - tr.top) + 'px';
   $('#fx').appendChild(b);
   setTimeout(() => b.remove(), 2800);
 }

@@ -96,11 +96,11 @@ function buildCard(c) {
     pressed = null;
     if (store.ui.suppress) return;
     if (e.detail && start && (start.game !== store.game || start.id !== d.dataset.id ||
-        start.event !== store.game.lastEvent || start.version !== store.game.version)) return;
+        start.event !== store.game.lastEvent || (start.version !== store.game.version && !start.pending))) return;
     humanTap(+d.dataset.id);
   });
   d.addEventListener('pointerdown', e => {
-    pressed = { game: store.game, id: d.dataset.id, event: store.game.lastEvent, version: store.game.version };
+    pressed = { pending: store.game.pending, game: store.game, id: d.dataset.id, event: store.game.lastEvent, version: store.game.version };
     onDown(e, +d.dataset.id);
   });
   d.addEventListener('pointercancel', () => { pressed = null; });

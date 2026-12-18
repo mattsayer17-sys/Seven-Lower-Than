@@ -34,17 +34,17 @@ window.addEventListener('load', async () => {
     // WebKit can relaunch during simulator startup. The second launch
     // legitimately offers backup before the title animation finishes.
     await wait(() => !document.querySelector('#boot') &&
-      (visible('#hLearn') || (visible('#svBack') && visible('#svSwitch') && visible('#svMail'))), 'startup');
-    if (!visible('#hLearn')) {
+      (visible('#hQuick') || (visible('#svBack') && visible('#svSwitch') && visible('#svMail'))), 'startup');
+    if (!visible('#hQuick')) {
       if (document.querySelector('#svBack').textContent.trim() !== 'Not now') throw Error('Unexpected login prompt');
       await screen('offer', ['#svMail','#svApple','#svGoogle','#svBack']);
       click('#svBack');
     }
-    await wait(() => visible('#hLearn'), 'home');
+    await wait(() => visible('#hQuick'), 'home');
     if (window.Capacitor?.isNativePlatform() && !window.Capacitor.isPluginAvailable('ShipNative')) {
       throw Error('Missing ShipNative heartbeat plugin');
     }
-    await screen('home', ['#hLearn','#hPlay','#hHow','#hProfile']);
+    await screen('home', ['#hQuick','#hPlay','#hHow','#hProfile']);
     if (visible('#trules') || visible('#trules-gone')) throw Error('Rules visible behind home');
     click('#hProfile');
     click('#svExisting');
@@ -73,9 +73,9 @@ window.addEventListener('load', async () => {
     await wait(() => visible('#dDeal'), 'daily');
     await screen('daily', ['#dDeal','#dBack','#dX']);
     click('#dBack');
-    await wait(() => visible('#hLearn'), 'return from daily');
+    await wait(() => visible('#hQuick'), 'return from daily');
     report('starting lesson');
-    click('#hLearn');
+    click('#hHow'); click('#pmWatch');
     report('waiting for lesson deal');
     await wait(() => visible('#capNext') && !document.querySelector('#capNext').disabled, 'deal');
     click('#capNext');

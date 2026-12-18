@@ -15,7 +15,7 @@ const CHROME = process.env.CHROME || process.env.CHROME_PATH || ['/usr/bin/googl
 // Each shot: how to set the table, what to tap, how long to wait, and the headline that frames it.
 const SHOTS = [
   { k: 'deal', head: 'First out wins', sub: 'Play your hand, then your face-up cards. The last three are blind.', prep: async p => {
-    await p.click('#hLearn');
+    await p.click('#hHow'); await p.click('#pmWatch');
     await p.waitForSelector('#capNext:enabled', {visible:true});
     await p.click('#capNext');
     await sleep(900);

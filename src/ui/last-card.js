@@ -88,7 +88,8 @@ export function lastCard(g, profileName) {
   const moment = lost ? state?.end : state?.mine;
   if (!moment) return null;
   const place = g.finished.indexOf(0) + 1;
-  const name = g.replayName || profileName || g.players[0].name;
+  const name = profileName && !/^(you|player 1)$/i.test(profileName)
+    ? profileName : g.replayName || profileName || g.players[0].name;
   const you = !name || name === 'You';
   return { ...moment, name:you?'YOU':name,
     seats:g.players.map((p,i)=>i ? p.name : 'You'),

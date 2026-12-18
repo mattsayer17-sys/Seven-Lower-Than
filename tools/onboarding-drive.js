@@ -32,22 +32,22 @@ let steps0 = [];
 
   // 1. a new player's first screen is home, with "New to Shiphead?" as the first choice (Matt, 14 Dec)
   await page.goto(url);
-  await until(() => !!document.querySelector('#hLearn'), 'home on first launch', 400);
+  await until(() => !!document.querySelector('#hQuick'), 'home on first launch', 400);
   assert.equal(await modalOpen(), true, 'home is the first screen');
   assert.equal(await ev(() => !!document.querySelector('#coach')), false, 'no card over the table');
-  assert.match(await text('#hLearn'), /Learn by playing/);
-  assert.match(await text('#hDaily'), /Daily Deal/); assert.match(await text('#hPlay'), /Play a game/);
+  assert.match(await text('#hQuick'), /Quick game/);
+  assert.match(await text('#hDaily'), /Daily Deal/); assert.match(await text('#hPlay'), /Game setup/);
   const order = await ev(() => [...document.querySelectorAll('#modal .homeBtns button')].map(b => b.id));
-  assert.deepEqual(order, ['hLearn', 'hOnline', 'hDaily', 'hPlay'], 'learn first, then direct online play');
-  ok('first launch: lesson, online, Daily Deal and Play a game');
+  assert.deepEqual(order, ['hQuick', 'hDaily', 'hOnline', 'hPlay'], 'same menu for all profiles');
+  ok('first launch: lesson, online, Daily Deal and Game setup');
 
   // 2. Skip returns home without completing the guided hand.
-  await click('#hLearn');
+  await click('#hHow'); await click('#pmWatch');
   await until(() => !!document.querySelector('#capNext:enabled') && document.querySelector('#capT').innerText.includes('First out wins'), 'lesson starts', 400);
   await click('#capSkip');
   await until(() => !!document.querySelector('#hDaily') && document.querySelector('#cap').classList.contains('hidden') && !document.querySelector('#modal').classList.contains('hidden'), 'home after the lesson', 1500);
 
-  assert.match(await text('#hDaily'), /Daily Deal/); assert.match(await text('#hPlay'), /Play a game/);
+  assert.match(await text('#hDaily'), /Daily Deal/); assert.match(await text('#hPlay'), /Game setup/);
   ok('Skip lesson returns to the home choices');
 
   // 3. after a reload the first-launch step is not repeated: the saved flag stays set, and home is not re-offered as a first screen

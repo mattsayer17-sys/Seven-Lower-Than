@@ -345,6 +345,10 @@ html[data-fx=off] .card.stinging .inner{animation:none;filter:drop-shadow(0 0 2p
 .crow.qp .q:active{background:#1e3466}
 .bubble{position:absolute;transform:translate(-50%,-100%);margin-top:-8px;background:#f6f1e4;color:#1a1814;border-radius:14px;padding:6px 11px;font-size:15px;font-weight:600;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.4);animation:bubble 2.8s ease-out forwards;z-index:5}
 .bubble::after{content:"";position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:#f6f1e4}
+.bubble.below{transform:translateX(-50%);margin-top:9px}
+.bubble.below::after{bottom:100%;transform:rotate(180deg)}
+.bubble:not(.me){font-size:21px;max-width:90%;white-space:normal}
+.invite button.wa{grid-column:1/-1}
 .bubble.me{background:var(--brass2)}.bubble.me::after{border-top-color:var(--brass2)}
 @keyframes bubble{0%{opacity:0;scale:.6}8%{opacity:1;scale:1.08}14%{scale:1}85%{opacity:1}100%{opacity:0;translate:0 -6px}}
 
@@ -904,9 +908,9 @@ body:has(#modal:not(.hidden)) #toast{visibility:hidden}
 .homeHelp{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:6px}
 .club .homeHelp .lnk,.club .homeHelp #hHow{color:#f1d8a7;padding:0 10px;min-height:46px;margin:0;font-size:14px}
 .club .homeHelp #hHow:before,.club .homeHelp #hHow:after{display:none}
-.homeHelp:before{content:"";height:14px;border-left:1px solid #e3c58e77;order:1}
+
 .homeHelp #hHow{order:2}
-.club #hOnline{background:linear-gradient(#175951,#0d3939);border-color:#60a99b}
+.club #hDaily{background:linear-gradient(#175951,#0d3939);border-color:#60a99b}
 .club .homeBtns .btn.big{min-height:clamp(58px,9dvh,76px);padding-block:8px}
 .sheet .resultActions.stick{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}
 .resultActions #again,.resultActions #again+#setup{grid-column:1/-1}

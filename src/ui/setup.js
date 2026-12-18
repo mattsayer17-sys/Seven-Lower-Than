@@ -60,6 +60,7 @@ function showSetup(tab, back) {
   const drawFormats = () => {
     document.querySelectorAll('[data-format]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.format===store.settings.format)));
     $('.formatInfo').innerHTML=formatInfo(store.settings);
+    $('#pickRules').classList.toggle('hidden',store.settings.format !== 'house');
   };
   const choose = format => {
     store.settings.format=format;

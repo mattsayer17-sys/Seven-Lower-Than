@@ -59,7 +59,7 @@
     const auth = async () => ({ apikey: cfg.key, Authorization: 'Bearer ' + (await token()), 'Content-Type': 'application/json' });
 
     async function rest(path) {
-      const r = await fetch(base + '/rest/v1/' + path, { headers: await auth() });
+      const r = await fetch(base + '/rest/v1/' + path, { headers: await auth(), cache:'no-store' });
       if (!r.ok) throw new Error('Could not reach the table');
       return r.json();
     }

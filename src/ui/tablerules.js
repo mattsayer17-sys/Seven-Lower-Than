@@ -27,24 +27,26 @@ export function showTableRules(force) {
   if (!force && (profile?.flags.tableRulesSeen || profile?.g > 0 || g.phase !== 'swap')) return;
   const std = Meta.isStandard(g.rules);
   const title = g.rules.format==='extreme' ? 'Extreme rules' : g.rules.format==='house' || !std ? 'House rules at this table' : 'Classic rules';
+  const extreme = !force && !!g.rules.ranks.Joker;
   const quick = std && !force;
   const brief = {2:'Reset, pile stays', 7:'Same or lower', 8:'Skip next', 10:'Burn, go again'};
-  const rows = Shed.actionRanks(g.rules).map(k => {
+  const highlights = {Joker:'Play red next',3:'Stinger. Follow with a 3 or 4',4:'Invisible. Look underneath'};
+  const rows = (extreme ? ['Joker','3','4'] : Shed.actionRanks(g.rules)).map(k => {
     const e = g.rules.ranks[k].effect;
-    return '<li><span class="rl-sym ' + e + '">' + (RSYM[e] || '') + '</span><b>' + esc(k) + '</b> ' + esc(quick && brief[k] || Meta.effectText(g.rules, k)) + '</li>';
+    return '<li><span class="rl-sym ' + e + '">' + (RSYM[e] || '') + '</span><b>' + esc(k) + '</b> ' + esc(extreme ? highlights[k] : quick && brief[k] || Meta.effectText(g.rules, k)) + '</li>';
   });
   // the standard rules that are not a card's job are listed too: ace high, and four of a kind burning (Matt, 13 Dec)
-  rows.push('<li><span class="rl-sym" style="visibility:hidden"></span><b>Ace</b> is high' + (std ? ', 3 is low' : '') + '</li>');
-  if (g.rules.fourOfAKindBurns) rows.push('<li><span class="rl-sym quad">' + RSYM.quad + '</span><b>4×</b> four of a kind burns</li>');
+  if (!extreme) rows.push('<li><span class="rl-sym" style="visibility:hidden"></span><b>Ace</b> is high' + (std ? ', 3 is low' : '') + '</li>');
+  if (!extreme && g.rules.fourOfAKindBurns) rows.push('<li><span class="rl-sym quad">' + RSYM.quad + '</span><b>4×</b> four of a kind burns</li>');
   // house changes that are not a card's job, e.g. "Four of a kind does not burn"
-  const extra = Meta.houseLines(g.rules).filter(l => ! / = /.test(l) && (!g.rules.ranks.Joker || l!==Meta.effectText(g.rules,'Joker')));
+  const extra = extreme ? [] : Meta.houseLines(g.rules).filter(l => ! / = /.test(l) && (!g.rules.ranks.Joker || l!==Meta.effectText(g.rules,'Joker')));
   const c = document.createElement('section');
   c.id = 'trules';
   if (!force) c.className = quick ? 'dealt quick' : 'dealt';
   c.setAttribute('role', 'region');
   c.setAttribute('aria-label', title);
   c.innerHTML = '<button class="x" id="trX" aria-label="Close">×</button><b>' + title + '</b>' +
-    '<small>' + (quick ? 'Swap hand and face-up cards before you lock in.' : 'Each symbol on a card is what it does.') + '</small>' +
+    '<small>' + (extreme ? 'Two Jokers in the deck. These cards change Classic play.' : quick ? 'Swap hand and face-up cards before you lock in.' : 'Each symbol on a card is what it does.') + '</small>' +
     (rows.length ? '<ul class="trl">' + rows.join('') + '</ul>' : '<p class="trnone">No action cards on this table.</p>') +
     (extra.length ? '<small class="trx">' + esc(extra.join('. ')) + '.</small>' : '') +
     '<div class="cbtns"><button class="btn sm primary" id="trOk">Got it</button><span class="trnote">Find these any time under ⓘ</span></div>';

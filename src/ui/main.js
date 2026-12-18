@@ -89,7 +89,7 @@ initShowcase();
     else {
       showHome();
       if (offerOnOpen) setTimeout(() => {
-        if (!store.remote && store.game?.meta?.lobby && document.querySelector('#modal:not(.hidden) #hLearn')) offerBackup(showHome);
+        if (!store.remote && store.game?.meta?.lobby && document.querySelector('#modal:not(.hidden) #hQuick')) offerBackup(showHome);
       }, 4100);
     }
   }
@@ -98,7 +98,7 @@ initShowcase();
 // the iPhone app: invite links and notification taps open the table
 function openPlayLink(mode) {
   // A link must never abandon a match, a friend's lobby or an active lesson.
-  if (store.demo || store.remote || !store.game?.meta?.lobby || !document.querySelector('#modal:not(.hidden) #hLearn')) return;
+  if (store.demo || store.remote || !store.game?.meta?.lobby || !document.querySelector('#modal:not(.hidden) #hQuick')) return;
   document.getElementById('boot')?.remove();
   if (mode === 'learn') startDemo();
 }

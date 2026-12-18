@@ -34,7 +34,7 @@ async function check(browser,[width,height,top,bottom,deviceScaleFactor]) {
     }).map(n=>[n.id||n.dataset.id,n.getBoundingClientRect().toJSON()]),top,bottom);
     assert.deepEqual(bad,[],width+' '+selector+' '+JSON.stringify(bad));
   };
-  await visible('#hLearn');
+  await visible('#hQuick');
   await page.waitForSelector('#boot',{hidden:true});
   assert.deepEqual(await page.evaluate(()=>[innerWidth,innerHeight,...['paddingTop','paddingBottom'].map(k=>parseFloat(getComputedStyle(document.querySelector('#app'))[k]))]),[width,height,top,bottom]);
   await fit('.club button');
@@ -52,7 +52,7 @@ async function check(browser,[width,height,top,bottom,deviceScaleFactor]) {
   await fit('#dDeal,#dBack,#dX');
   await shot('daily');
   await tap('#dBack');
-  await tap('#hLearn');
+  await tap('#hHow'); await tap('#pmWatch');
   await page.waitForFunction(()=>document.querySelector('#capNext')?.offsetWidth && !document.querySelector('#capNext').disabled,{timeout:25000});
   await tap('#capNext');
   await page.waitForFunction(()=>document.querySelector('#capT')?.innerText.includes('Your nine cards'),{timeout:25000});

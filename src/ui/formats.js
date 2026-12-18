@@ -5,7 +5,7 @@ import { RSYM } from './cards.js';
 
 export const formats = {
   classic:['Classic','The original Shiphead experience.'],
-  extreme:['Extreme','More action cards. More strategy. More chaos.'],
+  extreme:['Extreme','Two Jokers in play. After a Joker, play a heart or diamond.'],
   house:['House Rules','Your game, your rules.']
 };
 
