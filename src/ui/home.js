@@ -5,9 +5,9 @@ import { openDaily } from './dailyshow.js';
 import { showPrimer } from './welcome.js';
 
 
-import { isSaved } from './saveprogress.js';
+import { signedIn } from './saveprogress.js';
 import { displayCard } from './cards.js';
-import { keyName, prof, showProfile } from './profile.js';
+import { keyName, prof, scoreName, showProfile } from './profile.js';
 import { dailyStreak, dailyTried, dayKey } from './daily.js';
 import { newGame } from './flow.js';
 import { save, store } from './state.js';
@@ -27,7 +27,7 @@ export function showHome() {
   const key = 'cpu-' + (store.settings.cpu[0] || 'normal');
   const score = p.h2h[key];
   const solo = opponents > 1 ? 'You against ' + opponents + ' computer players' :
-    score ? 'You ' + Number(score.w) + ' – ' + Number(score.l) + ' ' + esc(keyName(key)) : 'You against the computer · ' + esc(keyName(key).slice(4));
+    score ? esc(scoreName()) + ' ' + Number(score.w) + ' – ' + Number(score.l) + ' ' + esc(keyName(key)) : 'You against the computer · ' + esc(keyName(key).slice(4));
   const fan = [[],[],[],['Q','H'],['10','D'],['2','S'],['J','S'],['K','H'],['A','D']].map((card,i) =>
     `<i style="--col:${i%3-1};--tilt:${i<6?0:(i-7)*13}deg">${displayCard(...card)}</i>`).join('');
   const choice = (id,title,detail) => `<button class="btn big${id === 'hQuick' ? ' primary' : ''}" id="${id}">${title}<small>${detail}</small></button>`;
@@ -36,7 +36,7 @@ export function showHome() {
     <h2 aria-label="Shiphead">${$('.brand .word').outerHTML}</h2>
     <button id="hProfile" class="accountBar">
       <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 5 0 0 1 16 0v2"/></svg>
-      My account <span>${isSaved() ? 'Game history' : 'Sign in or sign up'}</span>
+      My account <span>${signedIn() ? 'Game history' : 'Sign in or sign up'}</span>
     </button>
     <div class="spread formation" aria-hidden="true">${fan}</div>
     </div>

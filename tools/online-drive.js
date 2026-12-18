@@ -323,7 +323,7 @@ function decide(g, seen) {
     assert.equal(db.t.shed_chat.length, before + 2);
     await wait(200);
     assert.equal(await ev(() => document.querySelectorAll('#fx .bubble.me').length), 1);
-    ok(label + ': reactions relayed both ways (bot 😂 bubble over its seat, my 👍 stored once), preset-only panel');
+    ok(label + ': reactions relayed both ways (bot 😂 bubble beside receiving hand, my 👍 stored once), preset-only panel');
     await page.screenshot({ path: shots + '/online-start-' + nBots + '.png' });
     if (nBots === 1) {
       // press and hold an opponent's name: block and report sheet (App Store 1.2). Report with block ticked reaches the server.
@@ -399,10 +399,10 @@ function decide(g, seen) {
     if (nBots === 1) {
       const tally = await text('#modal .rival');
       assert.doesNotMatch(tally, /🪨|draw level|lead by/);
-      assert.match(tally, /^Head-to-head winsYou \d+ – \d+ Bot1/);
+      assert.match(tally, /^Head-to-head winsMatt \d+ – \d+ Bot1/);
       const myUid = await ev(() => window.__MS_TRANSPORT.uid);
       const truth = (await handle(db, myUid, { op: 'h2h', with: [bots[0].uid] })).body.h2h[bots[0].uid];
-      await until(t => new RegExp('^Head-to-head winsYou ' + t.w + ' – ' + t.l + ' Bot1').test((document.querySelector('#modal .rival') || {}).textContent || ''), 'tally matches the server', truth);
+      await until(t => new RegExp('^Head-to-head winsMatt ' + t.w + ' – ' + t.l + ' Bot1').test((document.querySelector('#modal .rival') || {}).textContent || ''), 'tally matches the server', truth);
       ok(label + ': game-over sheet shows the running tally: ' + tally.replace(/\s+/g, ' ') + ', the same as the server');
     }
     if (nBots === 1 && !label.includes('follow')) {
@@ -426,10 +426,12 @@ function decide(g, seen) {
       // a wrong count on the device is put right by the server when the profile opens
       const myUid = await ev(() => window.__MS_TRANSPORT.uid);
       const truth = (await handle(db, myUid, { op: 'h2h', with: [bots[0].uid] })).body.h2h[bots[0].uid];
+      await handle(db, bots[0].uid, { op:'profile', name:'Matty boom-boom' });
       await ev(u => { window.__ms.prof().h2h['h:' + u].w = 77; }, bots[0].uid);
       await click('#bProf');
       await until(t => [...document.querySelectorAll('#pH2h .row b')].some(b => b.textContent === t.w + ' – ' + t.l), 'profile tally from the server', truth);
       assert.equal(await ev(u => window.__ms.prof().h2h['h:' + u].w, bots[0].uid), truth.w);
+      assert.match(await text('#pH2h'), /Matty boom-boom/);
       ok(label + ': a tampered device count (77 wins) was replaced by the server\'s ' + truth.w + ' – ' + truth.l + ' in the profile');
       await click('#pClose');
     }

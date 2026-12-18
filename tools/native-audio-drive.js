@@ -35,6 +35,7 @@ const url = require('node:url').pathToFileURL(require('node:path').resolve(proce
     await page.waitForFunction(()=>document.querySelector('#hQuick') && !document.querySelector('#boot'));
     assert.equal(await page.evaluate(()=>localStorage.getItem('ms.backupLaunch')),'offered');
     assert.equal(await page.$('#svBack'),null);
+    assert.equal(await page.$eval('#hQuick',b=>b.textContent.includes('Quick game')),true);
     await page.tap('#hPlay');
     await page.waitForSelector('#rSnd');
     const events = await page.evaluate(()=>{
@@ -49,6 +50,29 @@ const url = require('node:url').pathToFileURL(require('node:path').resolve(proce
       return audioLog;
     });
     assert.deepEqual(events.slice(-6),['activate','play','stop','activate','play','activate']);
+    await page.evaluate(()=>{
+      localStorage.setItem('ms.backupLaunch','first');
+      localStorage.setItem('ms.signinRequest',JSON.stringify({provider:'google',linking:true,verifier:'test',at:Date.now()}));
+    });
+    await page.goto(url+'?error=access_denied&error_code=identity_already_exists');
+    await page.waitForSelector('#svRestore',{visible:true,timeout:10000});
+    await page.waitForSelector('#boot',{hidden:true});
+    await page.evaluate(()=>{
+      window.__MS_TRANSPORT.oauthUrl=async (provider,url,link)=>{window.attempt=[provider,link];return 'https://example.invalid';};
+      window.Capacitor.Plugins.Browser={open:async()=>{}};
+    });
+    await page.tap('#svRestore');
+    await page.waitForFunction(()=>window.attempt);
+    assert.deepEqual(await page.evaluate(()=>window.attempt),['google',false]);
+    await page.evaluateOnNewDocument(()=>{window.__MS_TRANSPORT={uid:'linked',linked:true,account:async()=>({anon:false,providers:['Google']})};});
+    await page.reload();
+    await page.waitForSelector('#hQuick');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('ms.backupLaunch')),'first');
+    await page.waitForSelector('#boot',{hidden:true});
+    await page.tap('#hProfile');
+    await page.waitForSelector('#saveRetry',{visible:true,timeout:5000});
+    assert.equal(await page.$('#saveGo2'),null);
+    console.log('PASS duplicate Google link offers direct sign-in and returning linked account skips signup');
     assert.deepEqual(errors,[]);
     console.log('PASS optional sign-in on second open, guest dismissal, test sound, mute, unmute and resume');
   } finally {await browser.close();}

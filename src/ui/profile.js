@@ -42,6 +42,10 @@ const mkProfile = (id, name, old) => ({
 
 const prof = () => store.P.list.find(p => p.id === store.P.cur);
 
+export const scoreName = () => {
+  const name = prof()?.name;
+  return name && name !== 'Player 1' ? name : 'You';
+};
 export const keyName = k => k.indexOf('cpu-') === 0 ? 'CPU ' + ({
   online: 'Online',
   easy: 'Easy',
@@ -399,6 +403,7 @@ function applyRivals(map) {
   let changed = false;
   for (const uid of Object.keys(map)) {
     const s = map[uid], k = 'h:' + uid, h = p.h2h[k] = p.h2h[k] || { w: 0, l: 0 };
+    if (s.name && h.n !== s.name) { h.n = s.name; changed = true; }
     for (const f of ['w', 'l']) if ((h[f] || 0) !== (s[f] || 0)) { h[f] = s[f] || 0; changed = true; }
   }
   if (changed) { save(); backupSoon(); }
@@ -552,7 +557,13 @@ function showProfile() {
   const saveName = () => {
     const nc = Names.check($('#pName').value);
     if (!nc.ok) { $('#pNote').textContent = nc.error; return; }
+    const renamed = p.name !== nc.name;
     p.name = nc.name;
+    const t = getTransport();
+    if (renamed && t.uid) {
+      // Send only explicit edits. Opening an old local profile must not undo a rename.
+      t.call({ op:'profile', name:p.name, avatar:p.av }).catch(() => {});
+    }
     if (store.game?.online) store.game.replayName = nc.name;
     save();
     backupSoon();
@@ -633,8 +644,8 @@ function rivalryHTML(g) {
     if (g.bots?.includes(j + 1)) return '';
     const h = p.h2h['h:' + uid];
     if (!h) return '';
-    return '<div class="rival"><small>Head-to-head wins</small><span>You <b>' +
-      h.w + ' – ' + h.l + '</b> ' + esc(g.players[j + 1].name) + '</span></div>';
+    return '<div class="rival"><small>Head-to-head wins</small><span>' + esc(scoreName()) + ' <b>' +
+      h.w + ' – ' + h.l + '</b> ' + esc(h.n || g.players[j + 1].name) + '</span></div>';
   }).join('');
   return lines ? '<div class="rivals" id="rivals">' + lines + '</div>' : '';
 }

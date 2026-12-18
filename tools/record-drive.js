@@ -42,7 +42,7 @@ const db=new FakeDb();
   });
   await a.page.waitForSelector('#saveNudge');
   if(process.env.SHOTS) await a.page.screenshot({path:process.env.SHOTS+'/save-offer.png'});
-  await a.tap('#saveGo');await a.email();
+  await a.tap('#saveGo');assert.equal(await a.page.$eval('#modal h2',e=>e.textContent),'Sign in');await a.tap('#svSwitch');await a.email();
   await a.page.waitForSelector('#svRetry');
   assert.equal(db.t.shed_saves.length,0);
   assert.equal(await a.page.evaluate(()=>window.codeType),'email_change');

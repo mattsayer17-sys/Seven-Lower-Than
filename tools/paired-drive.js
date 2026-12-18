@@ -31,13 +31,13 @@ async function tap(p,s){
 }
 async function send(from,to,icon){
   await tap(from,'#chatBtn');
-  await tap(from,'#chatPanel .e[data-e="'+icon+'"]');
+  await tap(from,'#chatPanel [data-e="'+icon+'"]');
   await to.bringToFront();
   await to.waitForFunction(icon=>{
     const b=document.querySelector('#fx .bubble:not(.me)');
     if(!b||b.textContent!==icon||Number(getComputedStyle(b).opacity)<.8)return false;
     const r=b.getBoundingClientRect(),t=document.querySelector('#fx').getBoundingClientRect();
-    return r.top>=t.top&&r.bottom<=t.bottom&&r.left>=t.left&&r.right<=t.right;
+    return r.top>t.top+t.height*.5 && r.top>=t.top&&r.bottom<=t.bottom&&r.left>=t.left&&r.right<=t.right;
   },{timeout:5000},icon);
   if(process.env.SHOTS)await to.screenshot({path:path.join(process.env.SHOTS,'reaction-'+to.viewport().width+'.png')});
 }
@@ -69,7 +69,10 @@ async function send(from,to,icon){
     }
     await send(a,b,'\u{1F602}');
     await send(b,a,'\u{1F44D}');
-    assert.equal(db.t.shed_chat.length,2);
+    await new Promise(resolve=>setTimeout(resolve,1300));
+    await send(a,b,'Nice one');
+    await send(b,a,'Your go!');
+    assert.equal(db.t.shed_chat.length,4);
     assert.deepEqual(errors,[]);
     console.log('PASS visible reactions both directions with 60s clock difference');
   } finally{await browser.close();}

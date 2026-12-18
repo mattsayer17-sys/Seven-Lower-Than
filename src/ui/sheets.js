@@ -9,7 +9,7 @@ import { render } from './render.js';
 import { SFX, setSound } from './audio.js';
 import { RSYM } from './cards.js';
 import { newGame } from './flow.js';
-import { keyName, prof, recordGame, rivalryHTML, syncRivals } from './profile.js';
+import { keyName, prof, scoreName, recordGame, rivalryHTML, syncRivals } from './profile.js';
 import { saveNudgeHTML, wireSaveNudge } from './saveprogress.js';
 import { headerDot, resultHTML, submitDaily, wireResult } from './dailyshow.js';
 import { showHome } from './home.js';
@@ -115,7 +115,7 @@ function showOver() {
   const me = g.players[0];
   const sub = youMouse ? lossDetail(me.hand.length + me.up.length + me.down.length) :
     (meIdx === 0 ? 'You were first out. ' : '') + g.players[g.loser].name + ' is the Shiphead.';
-  const rows = g.finished.map((id, i) => '<div class="place' + (id === 0 ? ' me' : '') + '"><span>' + (i === g.finished.length - 1 ? 'Last' : ordinal(i + 1)) + '</span><b>' + esc(g.players[id].name) + '</b></div>').join('');
+  const rows = g.finished.map((id, i) => '<div class="place' + (id === 0 ? ' me' : '') + '"><span>' + (i === g.finished.length - 1 ? 'Last' : ordinal(i + 1)) + '</span><b>' + esc(id === 0 ? scoreName() : g.players[id].name) + '</b></div>').join('');
   later(() => {
     const dh = g.meta && g.meta.daily ? resultHTML(g.meta.daily, g.meta.counted) : '';
     // fairness, after a solo game: see the cards the computer players were holding (decision 6 Dec)
@@ -129,7 +129,7 @@ function showOver() {
     const practice = '<p class="dkick">Practice</p>' + banner;
     const key = !g.online && !dh && g.players.length === 2 && g.meta?.keys?.[0];
     const score = key && prof().h2h[key];
-    const record = score ? '<div class="soloScore"><small>Head-to-head wins</small><span>You <b>' +
+    const record = score ? '<div class="soloScore"><small>Head-to-head wins</small><span>' + esc(scoreName()) + ' <b>' +
       Number(score.w) + ' – ' + Number(score.l) + '</b> ' + esc(keyName(key)) + '</span></div>' : rows;
     const body = dh ? (g.meta.counted ? '' : practice) + dh + hands : banner + recap + record + hands + rivalryHTML(g);
     // askHTML records a prompt, so only call it when the player will see it.

@@ -349,6 +349,8 @@ html[data-fx=off] .card.stinging .inner{animation:none;filter:drop-shadow(0 0 2p
 .bubble.below::after{bottom:100%;transform:rotate(180deg)}
 .bubble:not(.me){font-size:21px;max-width:90%;white-space:normal}
 .invite button.wa{grid-column:1/-1}
+.bubble.incoming{pointer-events:none;max-width:68%;text-align:center;overflow-wrap:anywhere;margin-top:0}
+.bubble.incoming[data-sender]::before{content:attr(data-sender);display:block;font-size:12px}
 .bubble.me{background:var(--brass2)}.bubble.me::after{border-top-color:var(--brass2)}
 @keyframes bubble{0%{opacity:0;scale:.6}8%{opacity:1;scale:1.08}14%{scale:1}85%{opacity:1}100%{opacity:0;translate:0 -6px}}
 
@@ -842,7 +844,7 @@ body:has(#modal:not(.hidden)) #toast{visibility:hidden}
 .recap span+span{border-left:1px solid #394a68}
 .recap b{display:block;color:#f6dcac;font-size:22px}
 .soloScore{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:4px 0 14px}
-.soloScore small{font-size:14px;color:#cad6ea}
+.soloScore span{overflow-wrap:anywhere}.soloScore small{font-size:14px;color:#cad6ea}
 .soloScore b{color:#f6dcac;padding:0 4px;font-variant-numeric:tabular-nums}
 .sheet:has(.primer) .btns{gap:8px}
 .sheet:has(.primer) .btns button{font-size:15px}

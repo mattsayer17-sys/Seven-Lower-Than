@@ -200,6 +200,12 @@ async function handle(db, uid, b, ip, ctx) {
       if (mine.data.length < H2H_PAGE) break;
       after = mine.data[mine.data.length - 1].code;
     }
+    // Only reveal current display names for opponents with a shared result.
+    const ids = Object.keys(out);
+    if (ids.length) {
+      const profiles = await db.from('shed_profiles').select('id,name').in('id', ids);
+      for (const p of profiles.data || []) if (p.name && out[p.id]) out[p.id].name = p.name;
+    }
     return reply({ ok: true, h2h: out });
   }
   // Save your progress (6 Dec): the phone's profiles, records, streaks and achievements, kept with the account so they
@@ -425,7 +431,13 @@ async function handle(db, uid, b, ip, ctx) {
       return reply({ error: 'The table changed. Choose again' }, 409);
     }
     const finalFlip = ['blind','race'].includes(b.action?.type) && T.finalFlipOn(g,me,b.action.id);
+    // Build 34 can show only Pick up when its only legal move is a newly allowed Joker.
+    // Check that request with its old rules, never persist them or change a blind flip.
+    const rules = g.rules;
+    if (b.v === 2 && b.action?.type === 'pickup' && rules.ranks.Joker)
+      g.rules = { ...rules, players:g.players.length, legacyJokerPickup:true };
     const r = T.applyAction(g, uid, b.action);
+    g.rules = rules;
     if (!r.ok) return reply({ error: r.err || 'Not allowed' }, 400);
     if (finalFlip && g.phase==='play' && b.v>=2) g.revealUntil=Date.now()+(db.revealMs ?? 3000);
     if (g.hold) delete g.hold;

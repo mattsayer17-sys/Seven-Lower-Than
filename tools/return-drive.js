@@ -162,6 +162,10 @@ const url = require('node:url').pathToFileURL(path.resolve(process.argv[2] || 'd
   assert.equal(tally,'You 1 – 0 CPU Medium');
   await page.tap('#endHome');await visible('#hQuick');
   assert.equal(await page.$eval('#hQuick small',e=>e.textContent),tally);
+  await page.tap('#hProfile');await visible('#pName');
+  await page.$eval('#pName',el=>{el.value='Matty boom-boom';el.dispatchEvent(new Event('change',{bubbles:true}));});
+  await page.tap('#pClose');await visible('#hQuick');
+  assert.equal(await page.$eval('#hQuick small',e=>e.textContent),'Matty boom-boom 1 – 0 CPU Medium');
   assert.deepEqual(errors,[]);
   console.log('PASS completed game and home show identical record, no page errors',tally);
  } finally { await browser.close(); }

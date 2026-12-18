@@ -30,7 +30,7 @@ export function showTableRules(force) {
   const extreme = !force && !!g.rules.ranks.Joker;
   const quick = std && !force;
   const brief = {2:'Reset, pile stays', 7:'Same or lower', 8:'Skip next', 10:'Burn, go again'};
-  const highlights = {Joker:'Play red next',3:'Stinger. Follow with a 3 or 4',4:'Invisible. Look underneath'};
+  const highlights = {Joker:'Next play red or another Joker',3:'Stinger. Follow with a 3 or 4',4:'Invisible. Look underneath'};
   const rows = (extreme ? ['Joker','3','4'] : Shed.actionRanks(g.rules)).map(k => {
     const e = g.rules.ranks[k].effect;
     return '<li><span class="rl-sym ' + e + '">' + (RSYM[e] || '') + '</span><b>' + esc(k) + '</b> ' + esc(extreme ? highlights[k] : quick && brief[k] || Meta.effectText(g.rules, k)) + '</li>';
@@ -46,7 +46,7 @@ export function showTableRules(force) {
   c.setAttribute('role', 'region');
   c.setAttribute('aria-label', title);
   c.innerHTML = '<button class="x" id="trX" aria-label="Close">×</button><b>' + title + '</b>' +
-    '<small>' + (extreme ? 'Two Jokers in the deck. These cards change Classic play.' : quick ? 'Swap hand and face-up cards before you lock in.' : 'Each symbol on a card is what it does.') + '</small>' +
+    '<small>' + (extreme ? 'Two Jokers. Play them on anything except 3 or 7.' : quick ? 'Swap hand and face-up cards before you lock in.' : 'Each symbol on a card is what it does.') + '</small>' +
     (rows.length ? '<ul class="trl">' + rows.join('') + '</ul>' : '<p class="trnone">No action cards on this table.</p>') +
     (extra.length ? '<small class="trx">' + esc(extra.join('. ')) + '.</small>' : '') +
     '<div class="cbtns"><button class="btn sm primary" id="trOk">Got it</button><span class="trnote">Find these any time under ⓘ</span></div>';

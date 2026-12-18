@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
   const browser = await puppeteer.launch({executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome',args:['--no-sandbox','--disable-gpu']});
   try {
     const page = await browser.newPage();
-    const url = process.env.AUDIT_URL || 'http://localhost:3000/';
+    const url = process.env.AUDIT_URL || (process.argv[2] ? require('node:url').pathToFileURL(process.argv[2]).href : 'http://localhost:3000/');
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.setRequestInterception(true);

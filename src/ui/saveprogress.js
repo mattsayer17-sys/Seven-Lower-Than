@@ -18,16 +18,18 @@ const set = (key, value) => {
 const SAVED = 'ms.saved', OWNER = 'ms.backupOwner', REV = 'ms.backupRevision';
 const DIRTY = 'ms.backupPending', OFFER = 'ms.saveNudgeOff', AUTH = 'ms.signinRequest';
 export const isSaved = () => get(SAVED) === '1';
+export const signedIn = () => isSaved() || !!getTransport().linked;
+const needsCheck = () => !!get(DIRTY) || (!isSaved() && signedIn());
 // Count cold launches only. A link, sign-in callback or first-run tutorial takes priority.
 export function secondOpen() {
-  if (!isNative() || !CFG.saveProgress || isSaved()) return false;
+  if (!isNative() || !CFG.saveProgress || signedIn() || needsCheck()) return false;
   const key = 'ms.backupLaunch', previous = get(key);
   if (previous === 'offered') return false;
   return set(key, previous ? 'offered' : 'first') && previous === 'first';
 }
 
 export function offerBackup(back) {
-  if (!isSaved()) showSaveFlow('save', back);
+  if (!signedIn() && !needsCheck()) showSaveFlow('signin', back);
 }
 const snapshot = () => SaveFields.portable(Object.fromEntries(SaveFields.keys.map(k => [k, get(k)])));
 function valid(data) {
@@ -82,19 +84,19 @@ export function backupSoon() {
 }
 
 export function saveNudgeHTML(p) {
-  if (!CFG.saveProgress || isSaved() || get(OFFER) || !p?.g) return '';
+  if (!CFG.saveProgress || signedIn() || needsCheck() || get(OFFER) || !p?.g) return '';
   return '<div class="savenudge" id="saveNudge"><span><b>Keep your record</b><small>Back up wins against friends and the computer.</small></span><button class="btn" id="saveGo">Sign in</button></div>';
 }
 export function wireSaveNudge(back) {
   const go = $('#saveNudge #saveGo');
   if (!go) return;
   set(OFFER, '1');
-  go.onclick = () => showSaveFlow('save', back);
+  go.onclick = () => showSaveFlow('signin', back);
 }
 
 export function saveCardHTML() {
   if (!CFG.saveProgress) return '';
-  const saved = isSaved(), pending = get(DIRTY) || (saved && !get(OWNER));
+  const saved = isSaved(), pending = needsCheck() || (saved && !get(OWNER));
   const title = pending ? 'Check your backup' : saved ? 'Record backed up' : 'Guest player';
   const detail = pending ? 'Your latest results are on this phone.' : saved ? 'Wins against friends and the computer' : 'Back up your games or restore a previous record.';
   return '<div class="savecard" id="saveCard"><span><b>' + title + '</b><small id="saveWho">' + detail +
@@ -108,7 +110,7 @@ export function wireSaveCard(back) {
   if (retry) retry.onclick = async () => {
     retry.disabled = true;
     const t = getTransport();
-    if (await resumeBackup()) return back();
+    if (isSaved() && await resumeBackup()) return back();
     const a = await t.account().catch(() => null);
     if (!retry.isConnected) return;
     if (!a || a.anon || (isSaved() && get(OWNER) && t.uid !== get(OWNER))) return showSaveFlow('signin', back);
@@ -339,12 +341,19 @@ async function social(provider, linking, done) {
   group.inert = true;
   const redirect = native ? 'com.playshiphead.app://callback' : location.origin + location.pathname;
   try {
+    // A linked login can exist before a player has chosen a cloud backup.
+    if (t.linked && t.uid && !isSaved()) {
+      const account = await t.account().catch(() => null);
+      if (!group.isConnected) return;
+      if (account && !account.anon) return afterSignIn(done);
+      linking = false;
+    }
     const verifier = Array.from(crypto.getRandomValues(new Uint8Array(32)), v => v.toString(16).padStart(2, '0')).join('');
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
     const challenge = btoa(String.fromCharCode(...new Uint8Array(digest))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/, '');
     const url = await t.oauthUrl(provider, redirect, linking, challenge);
     if (!group.isConnected) return;
-    if (!url || !set(AUTH, JSON.stringify({ verifier, at: Date.now() }))) throw Error();
+    if (!url || !set(AUTH, JSON.stringify({ verifier, provider, linking, at: Date.now() }))) throw Error();
     if (native) await plugin('Browser').open({ url, presentationStyle: 'popover' });
     else location.href = url;
   } catch (error) {
@@ -365,13 +374,18 @@ export async function finishSocialReturn(url, done) {
   set(AUTH, null);
   const response = new URL(url);
   const code = response.searchParams.get('code');
-  const failure = response.searchParams.get('error_code') || response.searchParams.get('error') ||
+  const failure = response.searchParams.get('error_code') || new URLSearchParams(response.hash.slice(1)).get('error_code') || response.searchParams.get('error') ||
     new URLSearchParams(response.hash.slice(1)).get('error');
   if (!code && failure) {
     const linked = failure === 'identity_already_exists' || failure === 'email_exists';
-    return message(linked ? 'Account already linked' : 'Sign-in incomplete', linked ?
-      'Choose Sign in and use the same provider to restore your saved record.' :
-      'The provider did not finish sign-in. Your games are still on this device. Try again or use an email code.',done);
+    if (linked && request.linking && ['google','apple'].includes(request.provider) && Date.now()-request.at < 900000) {
+      const label = request.provider === 'google' ? 'Google' : 'Apple';
+      showModal('<h2>Welcome back</h2><p>You already have a Shiphead account. Sign in to review both records before choosing one. Your games on this phone are unchanged.</p><div class="saveChoices"><button class="btn primary" id="svRestore">Sign in with ' + label + '</button><button class="lnk" id="svBack">Not now</button></div>');
+      $('#svRestore').onclick = () => social(request.provider, false, done);
+      $('#svBack').onclick = done;
+      return;
+    }
+    return message('Sign-in incomplete','Your games are still on this device. Try again or use an email code.',done);
   }
   const t = getTransport();
   const r = code && Date.now() - request.at < 900000 &&

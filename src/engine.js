@@ -137,9 +137,9 @@
     if (!top) return true;
     const ce = effect(rules, card);
     const te = effect(rules, top);
+    if (ce === 'joker' && rules.legacyJokerPickup && (te === 'joker' || (te === 'skip' && rules.players === 2))) return false;
+    if (ce === 'joker') return te !== 'lower' && te !== 'stinger';
     if (te === 'joker') return !!RED[card.suit];
-    if (ce === 'joker') return te !== 'lower' && te !== 'stinger' &&
-      !(te === 'skip' && (rules.players || 2) === 2);
     // Colour demand: the next card must be that colour, any rank. Only an invisible card plays round it (the demand stays in force underneath).
     if (te === 'redNext' || te === 'blackNext') return ce === 'transparent' || !!RED[card.suit] === (te === 'redNext');
     // Stinger: only the same rank goes on it. An invisible card is the one exception, and the stinger stays in force underneath it.

@@ -7,7 +7,7 @@
   // Every placeholder gets an id nobody else has had, so a card element can follow it around the table.
   let nextHidden = 0;
   // version of the online protocol and rules this client plays; the server refuses older ones with an update message
-  const PROTO = 2;
+  const PROTO = 3;
   const hiddenCard = () => ({ id: --nextHidden, rank: '?', suit: '?', hidden: true });
 
   // a face-down card of mine that I have turned over for myself

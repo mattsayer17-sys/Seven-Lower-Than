@@ -65,6 +65,7 @@
     }
 
     return {
+      get linked() { return !!session?.linked; },
       get uid() { return session && session.uid; },
       // Live updates: a Supabase Realtime channel on my own view rows. onChange(code) fires when a table I sit at moves on;
       // onState(true|false) says whether the channel is up. Plain WebSocket, Phoenix protocol, reconnects with backoff.
@@ -103,6 +104,8 @@
         const r = await fetch(base + '/auth/v1/user', { headers: await auth() });
         if (!r.ok) return null;
         const u = await r.json();
+        if (u.id && u.id === session?.uid && !u.is_anonymous && u.email && !session.linked)
+          save({ ...session, linked:true });
         return { providers: (u.identities || []).map(i => ({ google: 'Google', apple: 'Apple', email: 'Email code' })[i.provider]).filter(Boolean), email: u.email || null, pending: u.new_email || null, anon: !!u.is_anonymous };
       },
       async addEmail(email) {
@@ -172,7 +175,7 @@
       async oauthUrl(provider, redirectTo, linking, challenge) {
         const q = 'provider=' + encodeURIComponent(provider) + '&redirect_to=' + encodeURIComponent(redirectTo) +
           (challenge ? '&code_challenge_method=s256&code_challenge=' + encodeURIComponent(challenge) : '');
-        if (!linking || !session) return base + '/auth/v1/authorize?' + q;
+        if (!linking || !session || protectedSession()) return base + '/auth/v1/authorize?' + q;
         const r = await fetch(base + '/auth/v1/user/identities/authorize?' + q + '&skip_http_redirect=true', { headers: await auth() });
         let j = {};
         try { j = await r.json(); } catch (e) {}

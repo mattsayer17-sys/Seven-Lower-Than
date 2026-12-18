@@ -508,7 +508,7 @@ function statusText() {
   if (!store.settings.tips && g.phase !== 'over' && !(g.phase === 'play' && g.players[0].out)) return g.phase === 'play' ? (g.turn !== 0 ? g.players[g.turn].name + '…' : 'Your turn') : '';
   if (g.phase === 'swap') {
     if (store.ui.busy) return '';
-    if (store.ui.swapSel == null && g.rules.ranks.Joker) return 'Extreme \u00b7 Play red after a Joker';
+    if (store.ui.swapSel == null && g.rules.ranks.Joker) return 'Extreme \u00b7 Joker needs red or another Joker';
     if (store.ui.swapSel == null) return 'Tap either row to swap or lock in';
     return g.players[0].up.some(c => c.id === store.ui.swapSel) ? 'Choose a hand card to swap' : 'Choose a face-up card to swap';
   }
@@ -533,7 +533,7 @@ function statusText() {
   const me = g.players[0],
     z = Shed.zone(g, me);
   if (z === 'up' && g.pile.length && !Shed.canAnyPlay(g,0)) return 'Tap a face-up card to take with the pile';
-  if (Shed.effectiveTop(g.rules,g.pile)?.rank==='Joker') return 'Red card required';
+  if (Shed.effectiveTop(g.rules,g.pile)?.rank==='Joker') return 'Play red or another Joker';
   if (g.follow && g.follow.pi === 0) return 'Another ' + g.follow.rank + '? Try a face-down card';
   if (g.openingRank) return 'Your turn. Open with ' + g.openingRank;
   if (z === 'down') return 'Pick a hidden card';

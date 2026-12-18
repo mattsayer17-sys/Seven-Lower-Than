@@ -23,10 +23,22 @@ test('fixed formats and Joker matrix, two through five seats',()=>{
     assert.deepEqual(S.actionRanks(rules),['2','3','4','7','8','10','Joker']);
     const joker=card('Joker',52,'X');
     for(const rank of S.RANK_LIST){
-      assert.equal(S.canPlayCard(rules,joker,[card(rank)]),!['3','7'].includes(rank) && !(rank==='8'&&n===2),rank);
+      assert.equal(S.canPlayCard(rules,joker,[card(rank)]),!['3','7'].includes(rank),rank);
       for(const suit of S.SUITS)assert.equal(S.canPlayCard(rules,card(rank,2,suit),[joker]),'HD'.includes(suit),rank+suit);
     }
-    assert.equal(S.canPlayCard(rules,joker,[joker]),false);
+    assert.equal(S.canPlayCard(rules,joker,[card('Joker',53,'X')]),true);
+  }
+});
+test('Extreme accepts 8 and Joker from every zone and carries the demand forward',()=>{
+  for(const rank of ['8','Joker']) for(const zone of ['hand','up','down']){
+    const g=end();
+    g.pile=[card(rank,rank==='8'?6:53,rank==='8'?'C':'X')];
+    g.players[0][zone]=[card('Joker',52,'X'),card('5',8)];
+    const r=T.applyAction(g,'a',zone==='down'?{type:'blind',id:52}:{type:'play',ids:[52]});
+    assert.ok(r.ok,r.err);
+    assert.equal(g.pile.at(-1)?.rank,'Joker');
+    assert.equal(S.canPlayCard(g.rules,card('K',7,'C'),g.pile),false);
+    assert.equal(S.canPlayCard(g.rules,card('K',7,'H'),g.pile),true);
   }
 });
 test('private black Stinger on Joker retained, next player learns no face',()=>{

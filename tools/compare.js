@@ -1,5 +1,7 @@
 'use strict';
-// Replay the handover sessions, or run both sides live with an explicit HTML baseline.
+// Default transcripts were captured from ios-1.0-b34 (66371a8) with tools/drive.js.
+// They include the face-up pickup rule. Compare every step without text overrides.
+// --historical preserves the previous adjusted comparison, --handover the original.
 //   node tools/compare.js [baseline.html] [seed ...]
 // Same transcript and zero page errors in the current build = no behaviour change.
 const { spawnSync } = require('child_process');
@@ -7,7 +9,8 @@ const path = require('path');
 const root = path.join(__dirname, '..');
 const args = process.argv.slice(2);
 const handover = args[0] === '--handover';
-if (handover) args.shift();
+const historical = args[0] === '--historical';
+if (handover || historical) args.shift();
 const baseline = args[0]?.endsWith('.html') ? args.shift() : null;
 const legacy = baseline && path.resolve(root, baseline) === path.resolve(root, 'src/reference.html');
 const seeds = args.length ? args : ['42', '7', '2026'];
@@ -77,13 +80,14 @@ const unProfile = t => String(t)
   .replace(/Add a player Add player/g, 'Add profile Done')
   .replace(/(?:Achievements \d+\/31|ACHIEVEMENTS #) .*?(?= Add profile)/g, 'ACHIEVEMENTS # ');
 const reword = t => REWORD.reduce((s, [a, b]) => typeof a === 'string' ? s.split(a).join(b) : s.replace(a, b), String(t));
-console.log('Comparison baseline:', baseline || (handover ? 'c108b1a' : 'c108b1a with reviewed repeated-lead changes'));
+const fixture = handover || historical ? 'c108b1a' : 'ios-1.0-b34';
+console.log('Comparison baseline:', baseline || fixture);
 let bad = 0;
 for (const seed of seeds) {
-  const a = baseline ? run(baseline, seed) : require('../test/fixtures/c108b1a/' + seed + '.json');
+  const a = baseline ? run(baseline, seed) : require('../test/fixtures/' + fixture + '/' + seed + '.json');
   // Two scripted players used to force endless pickups. Keep the original
   // recordings intact and check every changed step against its exact new value.
-  const update = !baseline && !handover && require('../test/fixtures/repeated-leads.json')[seed];
+  const update = !baseline && historical && require('../test/fixtures/repeated-leads.json')[seed];
   const expected = a.transcript.slice();
   if (update) {
     const { start, lines } = update;
@@ -93,7 +97,7 @@ for (const seed of seeds) {
   }
   // This fixture uses a table with blind follow disabled. Preserve every
   // move and the original transcripts, and check the revised help text exactly.
-  if (!baseline && !handover) {
+  if (!baseline && historical) {
     // A second click during a blind flip used to preselect that same card
     // after a pickup. Require a fresh Play and the identical resulting table.
     const unqueued = {7:[140,'26','35.9.26','9010|4330'],2026:[134,'32','30.32','4020|0330']}[seed];

@@ -23,7 +23,8 @@ const pick = a => a[rnd() * a.length | 0];
 
 // A speech bubble over a player's seat, gone after a few seconds.
 function bubble(i, text) {
-  const seat = i === 0 ? $('#lblMe') : $('#lblP' + i),
+  const incoming = i > 0 && online();
+  const seat = i === 0 || incoming ? $('#lblMe') : $('#lblP' + i),
     t = $('#table');
   if (!seat || !t) return;
   const r = seat.getBoundingClientRect(),
@@ -34,6 +35,17 @@ function bubble(i, text) {
   b.dataset.seat = i;
   b.textContent = text;
   b.style.left = Math.min(tr.width - 70, Math.max(70, r.left - tr.left + r.width / 2)) + 'px';
+  if (incoming) {
+    // Keep incoming messages in the gap beside the recipient's hand.
+    t.querySelector('.bubble.incoming')?.remove();
+    b.classList.add('incoming');
+    b.style.left = tr.width / 2 + 'px';
+    b.style.top = Math.max(tr.height * .6, Math.min(tr.height * .86, r.bottom - tr.top + 22)) + 'px';
+    if (store.game.players.length > 2) b.dataset.sender = store.game.players[i].name;
+    $('#fx').appendChild(b);
+    setTimeout(() => b.remove(), 2800);
+    return;
+  }
   // The top seat sits against the clipped edge of #fx. Put its bubble below the label.
   const below = r.top - tr.top < 64;
   b.classList.toggle('below', below);
@@ -143,7 +155,7 @@ function chatSend(t) {
   else if (store.remote && store.remote.react) store.remote.react(t);
 }
 
-// A reaction from another player at an online table: a bubble over their seat.
+// A reaction from another player at an online table: a bubble next to my hand.
 function chatFrom(i, name, text) {
   if (!chatOn()) return;
   bubble(i, text);

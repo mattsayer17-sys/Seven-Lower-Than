@@ -835,8 +835,8 @@ test('three games and a fourth a week later survive a rename for both accounts',
   }
   assert.equal(db.t.shed_profiles.find(x=>x.id==='tali').name,'NewName');
   const score=async (uid,id)=>(await handle(db,uid,{op:'h2h',with:[id]})).body.h2h[id];
-  assert.deepEqual(await score('matt','tali'),{n:4,w:3,l:1,meRb:1,theyRb:3});
-  assert.deepEqual(await score('tali','matt'),{n:4,w:1,l:3,meRb:3,theyRb:1});
+  assert.deepEqual(await score('matt','tali'),{name:'NewName',n:4,w:3,l:1,meRb:1,theyRb:3});
+  assert.deepEqual(await score('tali','matt'),{name:'matt',n:4,w:1,l:3,meRb:3,theyRb:1});
 });
 
 test('first-place highlights use the actual cards at the winning move', () => {

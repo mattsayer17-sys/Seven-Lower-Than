@@ -77,6 +77,19 @@ test('refresh only returns something when the game moved', async () => {
   assert.equal(await cs[0].refresh(), null);
 });
 
+test('Build 34 can still take a forced pickup when only a new Joker play is available',async()=>{
+  for (const rank of ['8','Joker']) {
+    const {db,code}=await setup(2,{format:'extreme'});
+    const row=db.t.shed_games[0],g=row.state;
+    Object.assign(g,{phase:'play',turn:0,openingRank:null,pile:[{id:53,rank,suit:'X'}]});
+    g.players[0].hand=[{id:52,rank:'Joker',suit:'X'}];
+    const pickup=v=>handle(db,g.seats[0],{v,op:'act',code,version:row.version,action:{type:'pickup'}});
+    assert.equal((await pickup(3)).status,400);
+    const r=await pickup(2);
+    assert.equal(r.status,200,r.body.error);
+    assert.equal(db.t.shed_games[0].state.rules.legacyJokerPickup,undefined);
+  }
+});
 test('errors from the server surface as messages', async () => {
   const { cs } = await setup(2);
   await assert.rejects(() => cs[0].act({ type: 'pickup' }), /./);
