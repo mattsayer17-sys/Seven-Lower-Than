@@ -73,7 +73,7 @@ fs.mkdirSync(out,{recursive:true});
     const deal=async()=>{
       await click('#rNew');
       await page.waitForSelector('#bReady',{visible:true,timeout:10000});
-      assert.equal(await page.$('#trOk'),null);
+      if (await page.$('#trOk')) await click('#trOk');
       await settle();
     };
     await settle();

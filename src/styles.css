@@ -1032,7 +1032,22 @@ body:has(#modal:not(.hidden)) #toast{visibility:hidden}
 .jokerFace>svg{width:100%;height:100%;display:block}
 .card.big:not(.ok):not(.no) .rsym{visibility:hidden}
 
-#trules:not(.quick){max-height:calc(100% - 16px);overflow-y:auto;touch-action:pan-y}
+.ruleColour{display:inline-block;border-radius:9px;padding:6px 12px;font-size:15px;font-weight:750;color:#101c35}
+.ruleColour.standard{background:#9ce2cd}
+.ruleColour.extreme{background:#ffab96}
+.ruleColour.house{background:#d3c1ff}
+#dealLabel{position:absolute;top:34%;left:50%;transform:translateX(-50%);z-index:40;white-space:nowrap;pointer-events:none;box-shadow:0 3px 14px #02091766;animation:dealLabel 2.3s both}
+@keyframes dealLabel{0%,100%{opacity:0}10%,78%{opacity:1}}
+#trules.dealt,#trules-gone.dealt{width:min(408px,calc(100% - 20px));max-height:calc(100% - 16px);padding:12px;overflow-y:auto;touch-action:pan-y}
+#trules.dealt ul.trl,#trules-gone.dealt ul.trl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));list-style:none;padding:0;gap:4px;margin:7px 0}
+#trules.dealt li,#trules-gone.dealt li{display:flex;align-items:center;gap:5px;background:#ffffff0d;border-radius:8px;padding:3px;font-size:13px;line-height:1.15}
+#trules.dealt li b{font-size:14px}
+#trules.dealt p,#trules-gone.dealt p{font-size:13px;line-height:1.35;margin:0;color:#f3eddf}
+#trules.dealt .cbtns{border-top:1px solid #ffffff25;padding-top:8px}
+#trules.dealt #trOk{min-height:44px}
+#trules.dealt.dense li{padding:2px;font-size:12px}
+@media(max-width:360px){#trules.dealt li{font-size:12px;padding:3px;gap:3px}#trules.dealt ul.trl .rl-sym{width:20px;height:20px}}
+@media(max-height:520px) and (min-width:540px){#trules.dealt{width:95%}#trules.dealt ul.trl{grid-template-columns:repeat(4,minmax(0,1fr));margin:5px 0}#trules.dealt .cbtns{display:none}}
 
 @media (max-height:600px) and (orientation:portrait){.homeDeck .formation{--cw:min(15vw,6.6dvh);margin:4px 0 7px}}
 

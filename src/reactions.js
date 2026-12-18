@@ -2,7 +2,7 @@
 // The only things anyone can say at an online table. Fixed on purpose: no free text means nothing to moderate.
 // Shared by the server (which refuses anything else) and the client (which only shows what is on this list).
 (function (root) {
-  const EMOJI = ['👍', '😂', '😬', '🔥', '🪨'];
+  const EMOJI = ['👍', '😂', '😬', '🔥', '👏'];
   const PHRASES = ['Nice one', 'Unlucky!', 'Ouch', 'Too slow', 'Your go!'];
   const LIST = EMOJI.concat(PHRASES);
   const GAP_MS = 1200; // one reaction per player per this long

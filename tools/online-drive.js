@@ -269,6 +269,18 @@ function decide(g, seen) {
       assert.deepEqual(row.state.pile.map(c=>c.rank),['8','A']);
       assert.equal(row.state.follow.rank,'A');
       ok('Quick second tap after a skip is a new turn, not an attempted match');
+      await fixture([[],[]],[['4H','3S'],['9H','JS']]);
+      holdBlind=new Promise(resolve=>release=resolve);
+      await tap(0);
+      await tap(1);
+      release();holdBlind=null;
+      await settled();
+      assert.deepEqual(row.state.pile.map(c=>c.rank),['4']);
+      assert.deepEqual(row.state.players[0].hand.map(c=>c.rank),['3']);
+      assert.equal(row.state.turn,1);
+      assert.deepEqual(await ev(()=>window.__ms.game().players[0].hand.map(c=>c.rank)),['3']);
+      assert.deepEqual(await ev(()=>window.__ms.game().pile.map(c=>c.rank)),['4']);
+      ok('Final 3 tried after 4 goes to hand, leaving 4 in both client and server piles');
       const next=await fixture([[],[]],[['4H','JS'],['9H','9D']]);
       next.turn=1;
       await handle(db,bots[0].uid,{op:'act',code,version:row.version,action:{type:'blind',id:2}});

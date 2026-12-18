@@ -125,6 +125,7 @@ const url = require('node:url').pathToFileURL(path.resolve(process.argv[2] || 'd
     assert.equal(await page.$eval('#qLevel .on',el=>el.dataset.value),level);
   }
   await page.tap('#qDeal');await visible('#bReady');
+  await visible('#trX');await page.tap('#trX');
   assert.equal(await page.$('#trules'),null);
   assert.deepEqual(await ev(()=>window.__ms.game().players.slice(1).map(p=>p.rp)),[.4,.4,.4]);
   await page.tap('#bReady');await page.waitForFunction(()=>window.__ms.game().phase==='play');await visible('#bHome');await page.tap('#bHome');await visible('#goHome');

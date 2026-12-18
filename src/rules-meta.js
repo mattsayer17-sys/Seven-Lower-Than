@@ -134,7 +134,7 @@ function summarise(opts) {
   const out = [];
   for (const k of Shed.actionRanks(r)) out.push(k + ': ' + effectText(r, k));
   if (r.fourOfAKindBurns) out.push('Four of a kind in a row burns the pile');
-  if (r.blindFollow) out.push('Race a matching blind card before the next player plays. Keep a miss privately. A final miss takes the pile.');
+  if (r.blindFollow) out.push('Race a matching blind card before the next player plays. Miss a match and keep only that card, even on your last flip.');
   return out;
 }
 

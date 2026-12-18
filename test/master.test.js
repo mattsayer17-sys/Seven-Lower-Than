@@ -64,7 +64,7 @@ test('Joker plays from all three zones and AI chooses only red after it',()=>{
     assert.ok(S.play(g,1,[9]).ok);
   }
 });
-test('either seat can win the race, final mismatch is public and takes pile',()=>{
+test('either seat can win the race, final mismatch is public and keeps only that card',()=>{
   for(const next of [0,1]){
     const g=end(3);
     g.players[1].hand=[card('6',3)];
@@ -76,12 +76,51 @@ test('either seat can win the race, final mismatch is public and takes pile',()=
       assert.equal(g.players[0].down.length,1);
     }else{
       const ev=S.playBlind(g,0,2).event;
-      assert.equal(ev.success,false);
-      assert.equal(T.projectView(g,1).lastEvent.cards[0].rank,'6');
-      assert.equal(g.players[0].hand.length,2);
+      assert.equal(ev.type,'follow');
+      assert.equal(ev.matched,false);
+      assert.equal(T.projectView(g,1).lastEvent.card.rank,'6');
+      assert.deepEqual(g.players[0].hand.map(c=>c.rank),['6']);
+      assert.deepEqual(g.pile.map(c=>c.rank),['5']);
       assert.equal(g.turn,1);
     }
   }
+});
+
+test('Extreme: a final Stinger tried after a 4 goes to hand and leaves the pile intact',()=>{
+  for (const zone of ['hand','up','down']) {
+    const g=end(), p=g.players[0], four=card('4',51), three=card('3',52), nine=card('9',53);
+    g.pile=[nine];
+    p.down=[three];
+    p[zone].unshift(four);
+    const move=zone==='down'?{type:'blind',id:51}:{type:'play',ids:[51]};
+    assert.ok(T.applyAction(g,'a',move).ok);
+    assert.equal(g.follow.rank,'4');
+    const result=T.applyAction(g,'a',{type:'blind',id:52});
+    assert.equal(result.event.matched,false);
+    assert.equal(result.event.picked,undefined);
+    assert.deepEqual(p.hand,[three]);
+    assert.deepEqual(p.down,[]);
+    assert.deepEqual(g.pile,[nine,four]);
+    assert.equal(S.effectiveTop(g.rules,g.pile),nine);
+    assert.equal(g.turn,1);
+    assert.equal(g.follow,null);
+    assert.equal(g.phase,'play');
+    assert.equal(T.projectView(g,1).lastEvent.card.rank,'3');
+    assert.deepEqual(T.projectView(g,1).players[0].hand,[null]);
+  }
+});
+
+test('final 4 matches to win, but an illegal first flip still collects the pile',()=>{
+  const g=end();
+  g.players[0].down=[card('4',1),card('4',2,'D')];
+  S.playBlind(g,0,1);
+  assert.ok(S.playBlind(g,0,2).event.matched);
+  assert.equal(g.winner,0);
+  const h=end();
+  h.pile=[card('9',3),card('4',4)];
+  h.players[0].down=[card('5',1)];
+  assert.equal(S.playBlind(h,0,1).event.picked,3);
+  assert.equal(h.pile.length,0);
 });
 
 test('a held pickup returning to blind cards lets either seat act until a move commits',()=>{

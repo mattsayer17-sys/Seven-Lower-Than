@@ -1,10 +1,4 @@
-// This table's rules, without stopping play (Matt, 6 Dec; once per profile).
-// 1. At the deal, a small card on the felt lists every action card with its symbol, the same symbols the cards wear
-//    and the This table sheet uses. House changes are added under it. Closing it (or your first move) shrinks it into
-//    the ⓘ at the top right, so players know where it lives.
-// 2. The first time a action card lands in a game, one short caption with its symbol shows by the pile for about
-//    two seconds. It never needs a tap, never takes a tap (pointer-events: none) and shows once per rank per game.
-// Neither ever sits over the player's own cards.
+// Deal summary and first-use pile hints share the symbols printed on the cards.
 import Shed from '../engine.js';
 import Meta from '../rules-meta.js';
 import { $, esc } from './dom.js';
@@ -14,51 +8,81 @@ import { RSYM } from './cards.js';
 
 let keys = null;
 
-// force: the lesson shows the rule card on its own felt (14 Dec), so the tutorial checks are skipped
-export function showTableRules(force) {
+const short = {
+  reset:'Reset, pile stays', lower:'Same or lower', skip:'Skip next', burn:'Burn, go again',
+  transparent:'Invisible', stinger:'Stinger', reverse:'Reverse', again:'Go again',
+  pickup:'Next takes pile', redNext:'Red next', blackNext:'Black next', joker:'Red or Joker'
+};
+
+export function startReminder() {
   const g = store.game;
-  if (!g || !g.rules || g.meta?.lobby || !$('#modal').classList.contains('hidden') || $('#coach')) return;
-  // the lesson's own card replaces a standard card left on screen behind the home sheet (14 Dec)
-  if (force) hideTableRules(true);
-  if ($('#trules')) return;
-  if (!force && (store.tour || store.demo)) return;
-  if (!force && !(g.phase === 'swap' || g.turns === 0)) return; // a fresh deal only, not a reconnect mid-game
-  const profile = prof();
-  if (!force && (profile?.flags.tableRulesSeen || profile?.g > 0 || g.phase !== 'swap')) return;
-  const std = Meta.isStandard(g.rules);
-  const title = g.rules.format==='extreme' ? 'Extreme rules' : g.rules.format==='house' || !std ? 'House rules at this table' : 'Classic rules';
-  const extreme = !force && !!g.rules.ranks.Joker;
-  const quick = std && !force;
-  const brief = {2:'Reset, pile stays', 7:'Same or lower', 8:'Skip next', 10:'Burn, go again'};
-  const highlights = {Joker:'Next play red or another Joker',3:'Stinger. Follow with a 3 or 4',4:'Invisible. Look underneath'};
-  const rows = (extreme ? ['Joker','3','4'] : Shed.actionRanks(g.rules)).map(k => {
-    const e = g.rules.ranks[k].effect;
-    return '<li><span class="rl-sym ' + e + '">' + (RSYM[e] || '') + '</span><b>' + esc(k) + '</b> ' + esc(extreme ? highlights[k] : quick && brief[k] || Meta.effectText(g.rules, k)) + '</li>';
-  });
-  // the standard rules that are not a card's job are listed too: ace high, and four of a kind burning (Matt, 13 Dec)
-  if (!extreme) rows.push('<li><span class="rl-sym" style="visibility:hidden"></span><b>Ace</b> is high' + (std ? ', 3 is low' : '') + '</li>');
-  if (!extreme && g.rules.fourOfAKindBurns) rows.push('<li><span class="rl-sym quad">' + RSYM.quad + '</span><b>4×</b> four of a kind burns</li>');
-  // house changes that are not a card's job, e.g. "Four of a kind does not burn"
-  const extra = extreme ? [] : Meta.houseLines(g.rules).filter(l => ! / = /.test(l) && (!g.rules.ranks.Joker || l!==Meta.effectText(g.rules,'Joker')));
+  if (!g || g.phase !== 'swap' || g.players[0].ready || g.meta?.lobby || g.meta?.tour || store.demo) return;
+  const r = g.rules;
+  const kind = r.ranks.Joker ? 'extreme' : r.format === 'house' || !Meta.isStandard(r) ? 'house' : 'standard';
+  const title = {standard:'Standard rules', extreme:'Extreme rules', house:'House rules'}[kind];
+  // Exclude seat count, difficulty and preset names. Match the active cards.
+  const key = [kind,+r.blindFollow,+r.fourOfAKindBurns,r.handSize,...Shed.RANK_LIST.map(k =>
+    r.ranks[k].power + (r.ranks[k].effect || ''))].join('|');
+  const brief = prof()?.flags?.rulePlays?.[key] >= 2;
+  store.ui.reminder = {kind,title,key,brief};
+  if (!brief) return;
+  const chip = document.createElement('div');
+  chip.id = 'dealLabel';
+  chip.className = 'ruleColour ' + kind;
+  chip.setAttribute('role','status');
+  chip.textContent = title;
+  $('#table').appendChild(chip);
+  setTimeout(() => chip.remove(), 2300);
+}
+
+// Count one committed deal. Viewing the summary or cancelling setup never counts.
+export function countRules(ui = store.ui) {
+  const data = ui.reminder, p = prof();
+  if (!p || !data || data.counted || data.brief || ui !== store.ui) return;
+  data.counted = true;
+  p.flags ||= {};
+  const counts = p.flags.rulePlays ||= {};
+  counts[data.key] = Math.min(2,(counts[data.key] || 0) + 1);
+  save();
+}
+
+export function showTableRules() {
+  const data = store.ui.reminder, r = store.game.rules;
+  if (!data || data.brief || data.counted || $('#trules') || !$('#modal').classList.contains('hidden')) return;
+  const {kind,title} = data;
+  const normal = Shed.makeRuleset();
+  const rows = [];
+  const add = (k,e,text) => rows.push('<li><span class="rl-sym ' + e + '" aria-hidden="true">' +
+    (RSYM[e] || '') + '</span><b>' + esc(k) + '</b><span>' + esc(text) + '</span></li>');
+  for (const k of [...Shed.RANK_LIST,'Joker']) {
+    const card = r.ranks[k];
+    if (!card) continue;
+    const e = card.effect;
+    const power = normal.ranks[k] && card.power !== normal.ranks[k].power ? 'Value ' + card.power : '';
+    if (e || power) add(k,e || 'plain',[short[e],power].filter(Boolean).join(' · '));
+  }
+  if (r.fourOfAKindBurns) add('4×','quad','Same rank burns');
+  const effects = Shed.actionRanks(r).map(k => r.ranks[k].effect);
+  const notes = [];
+  if (effects.includes('transparent')) notes.push('Invisible? Use the card underneath.');
+  if (effects.includes('stinger')) notes.push('Match a Stinger' + (effects.includes('transparent') ? ' or play invisible' : '') + '.');
+  if (r.ranks.Joker) notes.push('No Joker on 3 or 7.');
+  if (!r.fourOfAKindBurns) notes.push('Four of a kind stays in play.');
+  notes.push(r.blindFollow ? 'Try a blind match before the next play. Keep only the missed card.' : 'One blind flip per turn.');
   const c = document.createElement('section');
   c.id = 'trules';
-  if (!force) c.className = quick ? 'dealt quick' : 'dealt';
-  c.setAttribute('role', 'region');
-  c.setAttribute('aria-label', title);
-  c.innerHTML = '<button class="x" id="trX" aria-label="Close">×</button><b>' + title + '</b>' +
-    '<small>' + (extreme ? 'Two Jokers. Play them on anything except 3 or 7.' : quick ? 'Swap hand and face-up cards before you lock in.' : 'Each symbol on a card is what it does.') + '</small>' +
-    (rows.length ? '<ul class="trl">' + rows.join('') + '</ul>' : '<p class="trnone">No action cards on this table.</p>') +
-    (extra.length ? '<small class="trx">' + esc(extra.join('. ')) + '.</small>' : '') +
-    '<div class="cbtns"><button class="btn sm primary" id="trOk">Got it</button><span class="trnote">Find these any time under ⓘ</span></div>';
+  c.className = 'dealt' + (rows.length > 8 ? ' dense' : '');
+  c.setAttribute('role','region');
+  c.setAttribute('aria-label',title);
+  c.innerHTML = '<button class="x" id="trX" aria-label="Close rules">×</button>' +
+    '<strong class="ruleColour ' + kind + '">' + title + '</strong>' +
+    '<small>' + (kind==='standard' ? 'Classic · ' : '') + 'Hand → face up → face down</small>' +
+    '<ul class="trl">' + rows.join('') + '</ul><p>' + esc(notes.join(' ')) + '</p>' +
+    '<div class="cbtns"><button class="btn sm primary" id="trOk">Got it</button><span class="trnote">Full rules under ⓘ</span></div>';
   $('#table').appendChild(c);
-  if (!force && profile) {
-    profile.flags.tableRulesSeen = true;
-    save();
-  }
   void c.offsetWidth;
   c.classList.add('on');
-  $('#trX').onclick = () => hideTableRules();
-  $('#trOk').onclick = () => hideTableRules();
+  $('#trX').onclick = $('#trOk').onclick = () => hideTableRules();
   keys = e => { if (e.key === 'Escape' && $('#modal').classList.contains('hidden')) hideTableRules(); };
   document.addEventListener('keydown', keys);
 }
@@ -66,6 +90,7 @@ export function showTableRules(force) {
 // Shrink into the ⓘ and give it a short glow, so the eye follows the card to where it lives.
 export function hideTableRules(immediate = false) {
   if (immediate) document.querySelectorAll('#trules-gone').forEach(el => el.remove());
+  $('#dealLabel')?.remove();
   const c = $('#trules');
   if (!c) return;
   if (keys) document.removeEventListener('keydown', keys);

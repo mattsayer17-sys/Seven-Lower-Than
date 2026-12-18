@@ -55,7 +55,7 @@ fs.mkdirSync(out,{recursive:true});
  });
  await new Promise(r=>setTimeout(r,800));
  await shot('joker');
- assert.match(await p.$eval('#status',e=>e.textContent),/Play red or another Joker/);
+ assert.match(await p.$eval('#status',e=>e.textContent),/Red only, even Stingers, or another Joker/);
  assert.deepEqual(errors,[]);
  console.log('PASS formats, persistence, deck, Joker prompt');
  } finally {await b.close()}

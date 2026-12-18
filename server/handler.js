@@ -97,7 +97,10 @@ async function saveGame(db, code, g, prev) {
   // Preserve public moves between polls, starting at the last opposing play.
   // Never include private misses, hands, or unplayed cards in this stream.
   const e=g.lastEvent;
-  if (e && (e.forced || e.type==='pickup' || e.type==='blind' && !e.success)) delete g.trail;
+  // A final failed match is visible during the reveal, but the card is now in
+  // a hand. Never carry its face into subsequent public replay snapshots.
+  if (e && (e.forced || e.type==='pickup' || e.type==='blind' && !e.success ||
+      e.type==='follow' && e.matched===false && !e.hidden)) delete g.trail;
   else if (!g.draw.length && e && !e.hidden && ['play','blind','follow'].includes(e.type)) {
     const trail=g.trail || [];
     const last=trail.findLastIndex(x=>x.played);

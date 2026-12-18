@@ -14,7 +14,7 @@ import { burnAway, fxForEvent, fxOn } from './fx.js';
 import { rigTour } from './tour.js';
 import { chatReset, chatSync, reactTo } from './chat.js';
 import { hideWelcome } from './welcome.js';
-import { hideTableRules, ruleHint, showTableRules } from './tablerules.js';
+import { hideTableRules, ruleHint, startReminder, showTableRules } from './tablerules.js';
 import { hideModal, showOver } from './sheets.js';
 import { finalFlip, isFinalFlip } from './reveal.js';
 import { rememberPlay } from './last-card.js';
@@ -147,6 +147,7 @@ function newGame(o) {
     if (animate) store.ui.deal = { ...timing, order };
     store.ui.intro = null;
     render();
+    startReminder();
     const game = store.game, generation = store.gen;
     const span = animate ? (order.size-1)*timing.interval + timing.duration : 0;
     if (animate) {

@@ -222,7 +222,9 @@ test('competing versioned taps commit once, failed last card holds the next acti
   const saved=db.t.shed_games[0];
   assert.equal(saved.version,3);
   if(saved.state.lastEvent.pi===0){
-    assert.equal(saved.state.players[0].hand.length,2);
+    assert.deepEqual(saved.state.players[0].hand.map(c=>c.rank),['6']);
+    assert.deepEqual(saved.state.pile.map(c=>c.rank),['5']);
+    assert.equal(saved.state.trail,undefined);
     await assert.rejects(actor(1).act({type:'play',ids:[7]},3),/Final card/);
     saved.state.revealUntil=0;
     await actor(1).act({type:'play',ids:[7]},3);

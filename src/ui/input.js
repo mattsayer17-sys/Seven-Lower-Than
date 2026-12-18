@@ -1,7 +1,7 @@
 import Shed from '../engine.js';
 import { $, table } from './dom.js';
 import { later, store, who } from './state.js';
-import { hideTableRules } from './tablerules.js';
+import { countRules, hideTableRules } from './tablerules.js';
 import { SFX, buzz } from './audio.js';
 import { findCard } from './cards.js';
 import { hint, humanLegal, render, setMsg } from './render.js';
@@ -339,6 +339,7 @@ $('#bReady').onclick = () => {
     later(() => {
       store.ui.locked = false;
       Shed.startPlay(g);
+      countRules();
       setMsg(who(g.turn) + (g.turn === 0 ? ' go' : ' goes') + ' first (lowest card)');
       render();
       later(advance, 900);

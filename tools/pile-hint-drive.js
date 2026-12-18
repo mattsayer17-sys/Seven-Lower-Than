@@ -12,11 +12,14 @@ const url = require('node:url').pathToFileURL(require('node:path').resolve(proce
       await page.setOfflineMode(true);
       await page.evaluateOnNewDocument(()=>{window.__MS_FAST=true;});
       await page.goto(url);
-      await page.waitForFunction(()=>window.__ms?.game() && document.querySelector('#lblP1'));
+      await page.waitForSelector('#trX',{visible:true});
+      await page.tap('#trX');
+      await page.waitForFunction(()=>!window.__ms.ui().busy && !document.querySelector('#trules'));
       const nine = await page.evaluate(()=>{
         const m=window.__ms, g=m.game(), u=m.ui();
         m.setSettings({oneTap:false, ruleHints:true});
         Object.assign(g,{phase:'play',turn:0,openingRank:null,follow:null});
+        g.players[1].human=true; // hold the other seat so it cannot burn or take the 9 before the assertion
         g.rules.ranks['8'].effect='skip';
         Object.assign(u,{intro:false,busy:false,locked:false,sel:[]});
         const [eight,two,card]=g.players[0].hand;

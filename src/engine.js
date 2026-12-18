@@ -498,8 +498,8 @@
     }
     p.hand.push(c);
     sortHand(g.rules, p.hand);
-    // a miss goes into the tapper's hand, hidden from everyone else (Matt, 12 Dec). The server strips `card` for other seats.
-    const ev = { type: 'follow', pi, card: c, matched: false, hidden: true, count: f.count };
+    // A miss costs only this card. Preserve the public final reveal and keep earlier misses private.
+    const ev = { type: 'follow', pi, card: c, matched: false, hidden: p.down.length > 0, count: f.count };
     g.lastEvent = ev;
     closeFollow(g, pi, false, ev);
     return { ok: true, event: ev, over: g.phase === 'over' };
@@ -523,18 +523,15 @@
     if (!canAct(g, pi)) return { ok: false, err: 'not your turn' };
     const p = g.players[pi];
     if (zone(g, p) !== 'down') return { ok: false, err: 'bad zone' };
-    const follow = followOpen(g, pi) && g.follow;
-    if (follow && p.down.length !== 1) return followFlip(g, pi, cardId);
+    // The type of turn, not the number of remaining cards, determines the penalty.
+    if (followOpen(g, pi)) return followFlip(g, pi, cardId);
     const c = p.down.find(x => x.id === cardId);
     if (!c) return { ok: false, err: 'no card' };
-    if (follow && c.rank === follow.rank && canPlayCard(g.rules,c,g.pile)) return followFlip(g,pi,cardId);
-    // The last remaining blind card is public. A failed optional match takes the pile.
-    if (follow) g.follow = null;
     takeTurn(g, pi);
     p.down = p.down.filter(y => y.id !== c.id);
     if (p.known) p.known = p.known.filter(id => id !== c.id);
     g.turns++;
-    if (!follow && canPlayCard(g.rules, c, g.pile)) {
+    if (canPlayCard(g.rules, c, g.pile)) {
       const burned = applyPlayedCards(g, pi, [c]);
       const ev = { type: 'blind', pi, cards: [c], burned, success: true };
       g.lastEvent = ev;
@@ -551,7 +548,7 @@
     }
     const stung = stungTop(g);
     const t = takePile(g, p, [c]);
-    const ev = { type: 'blind', pi, cards: [c], ...(p.down.length ? {hidden:true} : {}), ...(follow?{matched:false}:{}), success: false, picked: t.taken.length, stung, stingers: t.stingers };
+    const ev = { type: 'blind', pi, cards: [c], ...(p.down.length ? {hidden:true} : {}), success: false, picked: t.taken.length, stung, stingers: t.stingers };
     g.lastEvent = ev;
     nextTurn(g);
     trackLead(g);
@@ -643,8 +640,8 @@
   function cpuChoose(g, pi) {
     const p = g.players[pi], r = g.rules, z = zone(g, p);
     if (followOpen(g, pi)) {
-      // A last-card mismatch takes the whole pile. Hard waits for its normal
-      // turn instead of betting on an exact match. Never inspect the blind rank.
+      // Waiting keeps the last card secret and lets a future turn use any
+      // legal rank. Never inspect the blind rank when deciding whether to try.
       const wait = p.rp != null && (p.rp <= 0.02 || (p.rp < 0.3 && g.pile.length >= 6));
       if (wait && p.down.length === 1 && g.players.some((_,i) => i !== pi && canAct(g,i))) return { kind: 'done' };
       if (p.down.length) return { kind: 'blind', id: p.down[Math.floor(g.rng() * p.down.length)].id };

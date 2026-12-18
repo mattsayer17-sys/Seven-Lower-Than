@@ -63,15 +63,15 @@ async function send(from,to,icon){
     for(const p of [a,b]){
       await p.bringToFront();
       await p.waitForSelector('#trOk',{visible:true});
-      assert.equal(await p.$$eval('#trules li',els=>els.length),3);
+      assert.deepEqual(await p.$$eval('#trules li b',els=>els.map(el=>el.textContent)),['2','3','4','7','8','10','Joker','4×']);
       if(process.env.SHOTS)await p.screenshot({path:path.join(process.env.SHOTS,'extreme-deal.png')});
       await tap(p,'#trOk');
     }
     await send(a,b,'\u{1F602}');
     await send(b,a,'\u{1F44D}');
     await new Promise(resolve=>setTimeout(resolve,1300));
-    await send(a,b,'Nice one');
-    await send(b,a,'Your go!');
+    await send(a,b,'👏');
+    await send(b,a,'👏');
     assert.equal(db.t.shed_chat.length,4);
     assert.deepEqual(errors,[]);
     console.log('PASS visible reactions both directions with 60s clock difference');

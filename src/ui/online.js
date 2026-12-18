@@ -16,6 +16,7 @@ import { FAST, later, save, store, who } from './state.js';
 import { AVATARS, avHTML, prof, unlock, updateStats } from './profile.js';
 import { hideModal, showModal } from './sheets.js';
 import { showHome } from './home.js';
+import { countRules } from './tablerules.js';
 import { hideWelcome } from './welcome.js';
 import { advance, afterAction, newGame } from './flow.js';
 import { hint, refreshStatus, render, setMsg } from './render.js';
@@ -233,7 +234,12 @@ function makeRemote(client, code) {
     const game = g();
     if (action.type === 'swap' || action.type === 'ready') {
       r.inflight++;
-      r.chain = r.chain.then(() => client.act(action)).then(() => { r.inflight--; pollSoon(); }, fail);
+      const ui = store.ui;
+      r.chain = r.chain.then(() => client.act(action)).then(() => {
+        if (action.type === 'ready') countRules(ui);
+        r.inflight--;
+        pollSoon();
+      }, fail);
       return;
     }
     // Dispatch immediately, even when adding a held match before the first reply.
@@ -383,7 +389,7 @@ function makeRemote(client, code) {
     }
     // someone else turned over their last face-down card: show everyone the card turning before anything moves
     const lev = res.view.lastEvent, me = res.view.me, n = res.view.players.length;
-    if (lev && !lev.hidden && (lev.type === 'blind' || (lev.type==='follow' && lev.matched)) && res.version === (game.version || 0) + 1 && !r.flipping) {
+    if (lev && !lev.hidden && (lev.type === 'blind' || (lev.type==='follow' && lev.card)) && res.version === (game.version || 0) + 1 && !r.flipping) {
       const pi = (lev.pi - me + n) % n, p = game.players[pi], slot = p && p.down.length === 1 ? p.down[0] : null;
       if (pi !== 0 && slot && slot.hidden && isFinalFlip(game, pi, slot.id)) {
         const card = lev.card || lev.cards[0];

@@ -233,7 +233,7 @@ async function formatLesson(g) {
   }
   await explain('Blind cards','Check privately. Play a legal card or keep it and take the pile.'+(g.rules.blindFollow?' Race a match before they play. Keep a miss privately.':''));
   const c=example('2',true);
-  await explain('The final flip','Everyone watches the last card turn. A miss takes the pile.');
+  await explain('The final flip','Everyone watches the last card turn. On a new turn, a failed flip takes the pile.');
   revealBlind(c);
   await until(()=>g.phase==='over');
 }
