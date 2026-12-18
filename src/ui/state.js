@@ -100,7 +100,9 @@ const SKILL = {
 
 const applySkill = () => {
   if (store.game) store.game.players.slice(1).forEach((p, i) => {
-    p.rp = SKILL[store.settings.cpu[i]];
+    const meta = store.game.meta;
+    if (meta?.online) return;
+    p.rp = meta?.daily || meta?.tour ? SKILL.normal : SKILL[store.settings.cpu[i]];
   });
 };
 

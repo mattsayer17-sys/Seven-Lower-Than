@@ -118,7 +118,12 @@ const url = require('node:url').pathToFileURL(path.resolve(process.argv[2] || 'd
   }
   await page.tap('#bHome');await visible('#hQuick');
   await page.tap('#hQuick');await visible('#qDeal');
-  await page.tap('#qCount [data-value="3"]');await page.tap('#qLevel [data-value="easy"]');
+  await page.tap('#qCount [data-value="3"]');
+  for (const [level, hint] of [['hard','extra turns'],['normal','big piles'],['easy','one swap']]) {
+    await page.tap('#qLevel [data-value="'+level+'"]');
+    assert.ok(await page.$eval('#qTip',(el,s)=>el.textContent.includes(s),hint));
+    assert.equal(await page.$eval('#qLevel .on',el=>el.dataset.value),level);
+  }
   await page.tap('#qDeal');await visible('#bReady');
   assert.equal(await page.$('#trules'),null);
   assert.deepEqual(await ev(()=>window.__ms.game().players.slice(1).map(p=>p.rp)),[.4,.4,.4]);

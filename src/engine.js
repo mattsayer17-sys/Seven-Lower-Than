@@ -199,11 +199,14 @@
   // CPU swap: strongest keepers go face up, weakest stay in hand.
   function cpuSwap(g, pi) {
     const p = g.players[pi], r = g.rules;
-    for (let guard = 0; guard < 9; guard++) {
+    // Easy spots one useful swap. Other levels optimise the whole row.
+    const swaps = p.rp >= 0.3 ? 1 : 9;
+    const value = c => cardValue(r,c);
+    for (let guard = 0; guard < swaps; guard++) {
       let bestHand = null, worstUp = null;
-      for (const c of p.hand) if (!bestHand || cardValue(r, c) > cardValue(r, bestHand)) bestHand = c;
-      for (const c of p.up) if (!worstUp || cardValue(r, c) < cardValue(r, worstUp)) worstUp = c;
-      if (bestHand && worstUp && cardValue(r, bestHand) > cardValue(r, worstUp) + 1) swap(g, pi, bestHand.id, worstUp.id); else break;
+      for (const c of p.hand) if (!bestHand || value(c) > value(bestHand)) bestHand = c;
+      for (const c of p.up) if (!worstUp || value(c) < value(worstUp)) worstUp = c;
+      if (bestHand && worstUp && value(bestHand) > value(worstUp) + 1) swap(g, pi, bestHand.id, worstUp.id); else break;
     }
   }
 
@@ -501,7 +504,7 @@
     closeFollow(g, pi, false, ev);
     return { ok: true, event: ev, over: g.phase === 'over' };
   }
-  // Matt (12 Dec): no Done button. The chain runs until a try misses. Kept only so old saved games and tests still load.
+  // No Done button. A CPU can decline the optional match, as a human can by waiting.
   function followDone(g, pi) {
     if (g.phase !== 'play' || g.turn !== pi || !followOpen(g, pi)) return { ok: false, err: 'nothing to finish' };
     const ev = { type: 'follow', pi, done: true, count: g.follow.count };
@@ -597,10 +600,53 @@
   }
 
   // ---------- CPU ----------
+  // Compare legal leads using only our visible cards, public rows and counts.
+  function hardLead(g, pi, sorted, rivals) {
+    const p = g.players[pi], r = g.rules;
+    const late = !g.draw.length;
+    const threat = late && rivals.some(q => q.hand.length + q.up.length + q.down.length <= 3);
+    let best = sorted[0], high = -Infinity;
+    for (const group of sorted) {
+      const c = group[0], e = effect(r, c), pile = g.pile.concat(group);
+      const four = topFourOfAKind({rules:r, pile});
+      const burn = four || e === 'burn';
+      const again = burn || e === 'again' || (e === 'skip' && group.length >= rivals.length) ||
+        (rivals.length === 1 && (e === 'reverse' || e === 'pickup'));
+      const hand = p.hand.filter(x => !group.includes(x));
+      const next = hand.length ? hand : p.up.filter(x => !group.includes(x));
+      if (late && !next.length && !p.down.length) return group;
+      const canLead = again && (burn || e === 'pickup' || next.some(x => canPlayCard(r,x,pile)));
+      // Lead a skip into a playable finish, never into a forced pickup if avoidable.
+      if (late && canLead && next.length && !p.down.length &&
+          next.every(x => x.rank === next[0].rank && (burn || e === 'pickup' || canPlayCard(r,x,pile)))) return group;
+      let score = 9 * (group.length - 1) - power(r,c);
+      if (four) score += 100;
+      else if (again && !canLead && late && next.length) score -= 100;
+      else if (e === 'pickup') score += 50;
+      else if (e === 'burn') score += late && !next.length ? 70 : -45;
+      else if (e === 'reset') score -= 40;
+      else if (again) score += late && canLead ? 24 : -18;
+      else if (e === 'stinger' || e === 'joker') score += threat ? 45 : -25;
+      else if (e) score -= 8;
+      if (late && !again && e !== 'pickup') {
+        const preview = { ...g, follow:null, turn:pi, pile };
+        afterPlay(preview, pi, c, false, {}, group.length);
+        const q = g.players[preview.turn];
+        if (!q.hand.length && q.up.length && !q.up.some(x => canPlayCard(r,x,pile))) score += 90;
+        if (late && !e && (threat || !q.hand.length || !p.hand.length)) score += 2 * power(r,c);
+      }
+      if (score > high) { high = score; best = group; }
+    }
+    return best;
+  }
+
   function cpuChoose(g, pi) {
     const p = g.players[pi], r = g.rules, z = zone(g, p);
     if (followOpen(g, pi)) {
-      // no Done (Matt, 12 Dec): the computer keeps trying while it has face-down cards
+      // A last-card mismatch takes the whole pile. Hard waits for its normal
+      // turn instead of betting on an exact match. Never inspect the blind rank.
+      const wait = p.rp != null && (p.rp <= 0.02 || (p.rp < 0.3 && g.pile.length >= 6));
+      if (wait && p.down.length === 1 && g.players.some((_,i) => i !== pi && canAct(g,i))) return { kind: 'done' };
       if (p.down.length) return { kind: 'blind', id: p.down[Math.floor(g.rng() * p.down.length)].id };
       return { kind: 'done' };
     }
@@ -615,25 +661,25 @@
     if (!groups.length) return { kind: 'pickup' };
     const rankVal = grp => cardValue(r, grp[0]);
     const sorted = groups.slice().sort((a, b) => rankVal(a) - rankVal(b));
-    let pick = sorted[0];
-    if (sorted.length > 1 && g.rng() < (p.rp != null ? p.rp : 0.12)) pick = sorted[Math.floor(g.rng() * sorted.length)];
-    const opps = g.players.filter((q, i) => i !== pi && !q.out).map(q => q.hand.length + q.up.length + q.down.length);
-    const oppMin = opps.length ? Math.min(...opps) : 99;
-    const bigPile = g.pile.length >= 6;
-    const burner = sorted.find(grp => effect(r, grp[0]) === 'burn');
-    const tactical = p.rp == null || p.rp < 0.3;
-    if (tactical && burner && (bigPile || oppMin <= 3) && sorted.length > 1) pick = burner;
-    // 14 Dec (Hard): keep the 2 (reset) back for the endgame, unless an opponent is close to going out
+    const rivals = g.players.filter((q,i) => i !== pi && !q.out);
     const hard = p.rp != null && p.rp <= 0.02;
-    if (hard && oppMin > 3 && sorted.length > 1 && effect(r, pick[0]) === 'reset') {
-      const other = sorted.find(grp => effect(r, grp[0]) !== 'reset');
-      if (other) pick = other;
+    let pick = sorted[0];
+    if (hard) {
+      if (sorted.length > 1) pick = hardLead(g, pi, sorted, rivals);
+      // Spend one 10 at a time while drawing. Keep the other for a later escape.
+      if (g.draw.length && pick.length > 1 && effect(r,pick[0]) === 'burn') pick = pick.slice(0,1);
+    } else {
+      if (sorted.length > 1 && g.rng() < (p.rp != null ? p.rp : 0.12)) pick = sorted[Math.floor(g.rng() * sorted.length)];
+      const oppMin = Math.min(...rivals.map(q => q.hand.length + q.up.length + q.down.length));
+      const bigPile = g.pile.length >= 6;
+      const burner = sorted.find(grp => effect(r, grp[0]) === 'burn');
+      const tactical = p.rp == null || p.rp < 0.3;
+      if (tactical && burner && (bigPile || oppMin <= 3) && sorted.length > 1) pick = burner;
+      const joker = sorted.find(grp => effect(r,grp[0])==='joker');
+      if (joker && tactical && oppMin<=2 && !burner) pick=joker;
+      const weapon = sorted.find(grp => effect(r, grp[0]) === 'pickup');
+      if (weapon && (g.draw.length < 10 || (tactical && bigPile))) pick = weapon;
     }
-    // Use forced pickups before the endgame to avoid trading the same cards back and forth.
-    const joker = sorted.find(grp => effect(r,grp[0])==='joker');
-    if (joker && tactical && oppMin<=2 && !burner) pick=joker;
-    const weapon = sorted.find(grp => effect(r, grp[0]) === 'pickup');
-    if (weapon && (g.draw.length < 10 || (tactical && bigPile))) pick = weapon;
     // Try another legal lead when hands repeat. Singles can also
     // break a cycle when the only playable group is a pair or triple.
     if (g.turns - g.progressTurn >= 60) {

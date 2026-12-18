@@ -3,7 +3,7 @@ import { backupSoon } from './saveprogress.js';
 import { trackStart } from './feedback.js';
 import Shed from '../engine.js';
 import { $, cardsEl, table } from './dom.js';
-import { SKILL, applyCB, applyFelt, applySkill, label, later, ordinal, save, store, who } from './state.js';
+import { applyCB, applyFelt, applySkill, label, later, ordinal, save, store, who } from './state.js';
 import { SFX } from './audio.js';
 import { allCards, buildCard } from './cards.js';
 import { hint, render, setMsg } from './render.js';
@@ -87,9 +87,6 @@ function newGame(o) {
   } // the daily has fixed rules: its card says so, as every game's does (Matt, 12 Dec)
   chatSync();
   if (!o.remote) applySkill();
-  if (o.daily || o.tour) store.game.players.slice(1).forEach(p => {
-    p.rp = SKILL.normal;
-  });
   if (o.tour) rigTour(store.game);
   store.game.dealOrder = [];
   for (let k = 0; k < 9; k++) store.game.players.forEach(p => {

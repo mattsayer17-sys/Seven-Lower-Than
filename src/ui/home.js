@@ -64,6 +64,11 @@ function quickGame() {
   const settings = store.settings;
   let count = Math.min(4, Math.max(1, settings.players - 1));
   let level = settings.cpu[0];
+  const tips = {
+    easy: 'Makes one swap at most and takes more chances.',
+    normal: 'Plans swaps and plays cautiously on big piles.',
+    hard: 'Plans extra turns and blocks your face-up cards.'
+  };
   const choices = (id, title, values, selected) =>
     `<h3 id="${id}Title">${title}</h3><div id="${id}" class="seg" role="group" aria-labelledby="${id}Title">` +
     values.map(([value, label]) => `<button data-value="${value}" class="${selected === value ? 'on' : ''}">${label}</button>`).join('') + '</div>';
@@ -71,13 +76,17 @@ function quickGame() {
     <h2>Quick game</h2>
     ${choices('qCount','Computer opponents', [1,2,3,4].map(n => [n,n]), count)}
     ${choices('qLevel','Difficulty', [['easy','Easy'],['normal','Medium'],['hard','Hard']], level)}
+    <p id="qTip" aria-live="polite">${tips[level]}</p>
     <div class="btns"><button class="btn" id="qBack">Back</button><button class="btn primary" id="qDeal">Deal</button></div>
   </div>`);
   document.querySelectorAll('.quickGame .seg button').forEach(button => {
     button.onclick = () => {
       const group = button.parentElement;
       if (group.id === 'qCount') count = Number(button.dataset.value);
-      else level = button.dataset.value;
+      else {
+        level = button.dataset.value;
+        $('#qTip').textContent = tips[level];
+      }
       for (const other of group.children) {
         other.classList.toggle('on', other === button);
         other.setAttribute('aria-pressed', String(other === button));
