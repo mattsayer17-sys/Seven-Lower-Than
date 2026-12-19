@@ -46,7 +46,13 @@ const url = require('node:url').pathToFileURL(path.resolve(process.argv[2] || 'd
   await page.tap('[data-format="house"]');await visible('#pickRules');
   await page.tap('#rClose');await visible('#hProfile');
   await page.tap('#hProfile');await visible('#pName');
-  await page.$eval('#pName',el=>{el.value='Willow';el.dispatchEvent(new Event('change',{bubbles:true}));});
+  await page.tap('#pName');
+  await page.waitForFunction(()=>{const f=document.querySelector('#pName');return f.selectionStart===0 && f.selectionEnd===f.value.length;});
+  assert.ok(await page.$eval('#pName',e=>parseFloat(getComputedStyle(e).fontSize)>=16));
+  await page.keyboard.type('Willow');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.$eval('#pNote',e=>e.textContent),'Name saved');
+  assert.ok(await ev(()=>document.activeElement.id!=='pName'));
   await page.tap('#pClose');await visible('#hQuick');
   assert.equal(await ev(()=>window.__ms.prof().name),'Willow');
   await onlineAndBack();
@@ -172,6 +178,20 @@ const url = require('node:url').pathToFileURL(path.resolve(process.argv[2] || 'd
   await page.$eval('#pName',el=>{el.value='Matty boom-boom';el.dispatchEvent(new Event('change',{bubbles:true}));});
   await page.tap('#pClose');await visible('#hQuick');
   assert.equal(await page.$eval('#hQuick small',e=>e.textContent),'Matty boom-boom 1 – 0 CPU Medium');
+  for (const [w,h] of [[320,568],[375,667],[390,844],[430,932],[1024,1366]]) {
+    await size(w,h);
+    await page.tap('#hProfile');await visible('#pName');
+    await page.tap('#pName');
+    await page.waitForFunction(()=>{const f=document.querySelector('#pName');return f.selectionEnd===f.value.length && !f.selectionStart;});
+    await page.keyboard.type('WWWWWWWWWWWWWWWW');
+    await page.tap('#pSave');await page.tap('#pClose');await visible('#hQuick');
+    assert.ok(await ev(()=>{
+      const sheet=document.querySelector('#modal .sheet');
+      sheet.scrollLeft=200;
+      const r=document.querySelector('#hQuick').getBoundingClientRect();
+      return !sheet.scrollLeft && !scrollX && Math.abs(r.left+r.right-innerWidth)<2 && r.left>=0;
+    }),'home centred at '+w);
+  }
   assert.deepEqual(errors,[]);
   console.log('PASS completed game and home show identical record, no page errors',tally);
  } finally { await browser.close(); }

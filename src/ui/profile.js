@@ -575,19 +575,36 @@ function showProfile() {
     updateStats();
     return true;
   };
-  // Keep a valid edit when a player goes straight to history or sign-in.
-  $('#pName').onchange = () => {
-    if ($('#pName').value !== p.name && saveName()) {
-      $('#pName').value = p.name;
-      $('.pb.on').lastChild.textContent = p.name;
-      $('#recordName').textContent = p.name + ' \u00b7 My record';
-    }
+  const field = $('#pName'), note = $('#pNote');
+  field.enterKeyHint = 'done';
+  field.autocomplete = 'off';
+  field.setAttribute('autocorrect', 'off');
+  field.spellcheck = false;
+  // Select once on entry. Subsequent taps can position the cursor.
+  field.onfocus = () => requestAnimationFrame(() => {
+    if (document.activeElement === field) field.select();
+  });
+  field.oninput = () => {
+    note.classList.remove('saved');
+    note.textContent = '';
   };
-  $('#pName').onkeydown = e => {
+  function commitName() {
+    if (field.value !== p.name && !saveName()) return false;
+    field.value = p.name;
+    $('.pb.on').lastChild.textContent = p.name;
+    $('#recordName').textContent = p.name + ' · My record';
+    note.classList.add('saved');
+    note.textContent = 'Name saved';
+    return true;
+  }
+  // Keep a valid edit when a player goes straight to history or sign-in.
+  field.onchange = commitName;
+  field.onkeydown = e => {
     if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('#pSave').click(); }
   };
   $('#pSave').onclick = () => {
-    if (saveName()) showProfile();
+    if (commitName()) field.blur();
+    else field.focus({preventScroll:true});
   };
   $('#pAdd').onclick = () => {
     const nc = Names.check($('#pNew').value);

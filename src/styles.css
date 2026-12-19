@@ -164,7 +164,12 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#c9a56a;flex:none;margi
 .tick{display:flex;align-items:center;gap:8px;font-size:13px;color:#cfc9b9;margin:10px 0 0}
 [id^="lblP"]{-webkit-touch-callout:none}
 .inp{display:flex;gap:8px;margin-top:6px}
-.inp input,.inp select{flex:1;min-width:0;background:#0d1836;border:1px solid #34508f;color:var(--bone);border-radius:10px;padding:10px 11px;font:inherit;font-size:14px}
+.inp input,.inp select{flex:1;min-width:0;background:#0d1836;border:1px solid #34508f;color:var(--bone);border-radius:10px;padding:10px 11px;font:inherit;font-size:16px}
+/* Small fields trigger iPhone focus zoom, which can survive closing the keyboard. */
+#modal input:not([type=checkbox]):not([type=radio]),#modal textarea{font-size:max(16px,1rem)}
+#pName,#pSave,#olName,#olEdit{min-height:44px}
+#pSave{flex:none}
+#pNote.saved{color:#a8efc8}
 .inp .btn{padding:8px 14px;min-height:0;font-size:13px;flex:none}
 .note{font-size:12px;color:#b9b5a8;margin:6px 0 0;min-height:16px}
 .note.err{color:#e58b7a}
@@ -785,7 +790,7 @@ html.land #app{max-width:none}
 /* The same deck carries through from the lobby to the last trick. */
 .royal{position:absolute;left:30%;width:40%;top:10%;height:80%;border:1px solid currentColor;border-radius:4%}
 #modal:has(.club){background:radial-gradient(ellipse at 50% 36%,#226f5b,#104739 42%,#0b2330 74%,#09142b);padding:0}
-#modal .sheet:has(.club){background:transparent;border:none;box-shadow:none;padding:0;max-width:460px;height:100%}
+#modal .sheet:has(.club){background:transparent;border:none;box-shadow:none;padding:0;max-width:460px;height:100%;overflow-x:hidden;overscroll-behavior-x:none;touch-action:pan-y pinch-zoom}
 .club{display:flex;flex-direction:column;align-items:center;min-height:100%;padding:max(18px,env(safe-area-inset-top)) 22px max(6px,env(safe-area-inset-bottom));text-align:center}
 .homeDeck{display:flex;flex-direction:column;align-items:center;width:100%;flex:1 0 auto;justify-content:center}
 .sheet .club h2{color:#fff6e3;margin:0;width:79%}

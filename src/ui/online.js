@@ -633,6 +633,8 @@ function wireIdent(onValid) {
       updateStats();
     }
   };
+  $('#olName').enterKeyHint = 'done';
+  $('#olName').setAttribute('autocorrect','off');
   $('#olName').onchange = () => persist(check());
   $('#olName').onkeydown = e => {
     if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('#olEdit').click(); }
@@ -643,6 +645,7 @@ function wireIdent(onValid) {
       if (!nc.ok) { $('#olNameNote').textContent = nc.error; $('#olName').focus(); return; }
       persist(nc);
       $('#olName').value = nc.name;
+      $('#olName').blur();
     }
     const box = $('#olEditBox'), open = box.classList.toggle('hidden') === false;
     $('#olEdit').setAttribute('aria-expanded', String(open));
