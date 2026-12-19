@@ -60,7 +60,24 @@ const file = require('path').resolve(process.argv[2] || 'dist/index.html');
     if(format){
       const ranks=await page.evaluate(()=>Shed.actionRanks(__ms.game().rules));
       assert.equal(ranks.length,format==='extreme'?7:3);
-      for(const title of [...ranks,'Blind cards','The final flip']) await advance(title);
+      for(const rank of ranks) {
+        await caption(rank+' on ');
+        await ready();
+        const inspect=()=>page.evaluate(()=>{
+          const g=__ms.game(), cards=[...g.draw,...g.pile,...g.burned,...g.players.flatMap(p=>[...p.hand,...p.up,...p.down])];
+          return [g.pile.length,g.draw.length,new Set(cards.map(c=>c.id)).size,
+            document.querySelector('#table').classList.contains('beating'),g.players[0].hand.length];
+        });
+        const before=await inspect();
+        assert.deepEqual(before,[2,format==='extreme'?34:32,format==='extreme'?54:52,false,3]);
+        await next();
+        await ready();
+        assert.match(await page.$eval('#capT',e=>e.innerText),/^(You|They) play /);
+        const after=await inspect();
+        assert.deepEqual(after,[(rank==='10'?1:4),before[1]-2,before[2],false,3]);
+        await next();
+      }
+      for(const title of ['Blind cards','The final flip']) await advance(title);
       await caption('You');
       await page.waitForFunction(()=>__ms.game().phase==='over');
       await next();

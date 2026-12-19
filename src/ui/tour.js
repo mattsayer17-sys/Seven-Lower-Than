@@ -204,38 +204,105 @@ async function finishExample(g) {
   await explain('Ace beats 9', 'Your Ace plays. No cards left in your hand, face up or face down.');
 }
 
-// A fixed Classic script cannot assume a 3 or a 4 is ordinary at a custom table.
-// Demonstrate each selected action on an empty pile with the shared engine.
+// The normal tutorial follows the saved rules. Build each example from real
+// cards and check both moves against those rules, including custom powers.
 async function formatLesson(g) {
-  const [me,cpu]=g.players;
-  const deck=allCards(g);
-  store.tour.ending=true;
-  store.tour.swaps=null;
-  store.ui.busy=true;
-  function example(rank,final=false) {
-    const rest=deck.slice();
-    const take=r=>rest.splice(rest.findIndex(c=>c.rank===r),1)[0];
-    const card=take(rank);
-    Object.assign(me,{down:final?[card]:[take('5')],hand:final?[]:[card],up:[],out:false});
-    Object.assign(cpu,{down:[take('6')],hand:[take('Q')],up:[],out:false});
-    Object.assign(g,{pile:[],draw:[],turn:0,phase:'play',openingRank:null,follow:null,dir:1,lastEvent:null,lastBurn:null,burned:rest,finished:[],winner:null,loser:null});
-    store.ui.hold=null;
+  const [me, cpu] = g.players;
+  const deck = allCards(g);
+  const rules = g.rules;
+  const tour = store.tour;
+  tour.ending = true;
+  tour.swaps = null;
+  store.ui.busy = true;
+
+  function deal(rank, final = false) {
+    const rest = deck.slice();
+    for (const c of rest) { delete c._slot; delete c._uslot; }
+    function take(card) {
+      if (!card) throw Error('Missing example for ' + rank);
+      return rest.splice(rest.indexOf(card), 1)[0];
+    }
+    function choose(preferred, legal, fallback = '2') {
+      const options = rest.filter(c => !Shed.effect(rules, c) && legal(c));
+      for (const r of preferred) {
+        const match = options.find(c => c.rank === r);
+        if (match) return take(match);
+      }
+      return take(options[0] || rest.find(c => c.rank === fallback && legal(c)));
+    }
+    const card = take(rest.find(c => c.rank === rank));
+    const effect = Shed.effect(rules, card);
+    const high = ['reset','burn','transparent','stinger','joker'].includes(effect);
+    const top = choose(high ? ['Q','J','9'] : ['6','5','3'], c => Shed.canPlayCard(rules, card, [c]));
+    const under = choose(['5','6','3'], c => Shed.canPlayCard(rules, top, [c]));
+    const again = ['burn','pickup','skip','reverse','again'].includes(effect);
+    const after = ['burn','pickup'].includes(effect) ? [] : [under, top, card];
+    const reply = final ? null : choose(again ? ['9','J','K'] : ['5','6','K','A'],
+      c => Shed.canPlayCard(rules, c, after), effect === 'stinger' ? rank : '2');
+    for (const p of g.players) {
+      p.out = false;
+      if (final && p === me) {
+        p.hand = [];
+        p.up = [];
+        p.down = [card];
+      } else {
+        p.hand = p === me ? [card] : [];
+        if (reply && p === (again ? me : cpu)) p.hand.push(reply);
+        while (p.hand.length < 3) p.hand.push(rest.pop());
+        p.up = rest.splice(-3);
+        p.down = rest.splice(-3);
+      }
+      p.up.forEach((c,i) => { c._uslot = i; });
+      p.down.forEach((c,i) => { c._slot = i; });
+    }
+    Object.assign(g, {pile:[under, top], draw:final ? [] : rest, burned:final ? rest : [], turn:0,
+      phase:'play', openingRank:null, follow:null, dir:1, lastEvent:null, lastBurn:null,
+      finished:[], winner:null, loser:null});
+    store.ui.hold = null;
+    tour.glow = card.id;
     render();
-    return card;
+    return {card, top, effect, reply};
   }
-  for (const rank of Shed.actionRanks(g.rules)) {
-    const c=example(rank);
-    await explain(rank,Meta.effectText(g.rules,rank));
-    const r=Shed.play(g,0,[c.id]);
-    if (!r.ok) throw Error(r.err);
-    afterAction(r);
-    await sleep(750);
+
+  async function play(card) {
+    tour.glow = null;
+    const result = Shed.play(g, g.turn, [card.id]);
+    if (!result.ok) throw Error(result.err);
+    afterAction(result);
+    await sleep(result.event.burned || result.event.forced ? 2300 : Shed.effect(rules, card) === 'transparent' ? 2500 : 950);
   }
-  await explain('Blind cards','Check privately. Play a legal card or keep it and take the pile.'+(g.rules.blindFollow?' Race a match before they play. Keep a miss privately.':''));
-  const c=example('2',true);
-  await explain('The final flip','Everyone watches the last card turn. On a new turn, a failed flip takes the pile.');
-  revealBlind(c);
-  await until(()=>g.phase==='over');
+
+  for (const rank of Shed.actionRanks(rules)) {
+    const {card, top, effect, reply} = deal(rank);
+    const value = reply.rank + ({H:'♥', D:'♦', C:'♣', S:'♠'}[reply.suit] || '');
+    const reason = {
+      reset: 'The pile stays. They can play any card now.',
+      burn: 'The pile burns. You start a fresh pile.',
+      lower: 'They must match the 7 or go lower. A 10 cannot burn it.',
+      transparent: 'Your card is invisible. The ' + top.rank + ' underneath still counts.',
+      skip: 'They miss a turn. You play again.',
+      reverse: 'Play reverses. With two players, you go again.',
+      again: 'You get another turn.',
+      pickup: 'They take the whole pile. You lead again.',
+      stinger: 'They match your stinger. A 2 or 10 would not work.',
+      redNext: 'They need a red card or an invisible card.',
+      blackNext: 'They need a black card or an invisible card.',
+      joker: 'They need a heart, a diamond or another Joker.'
+    }[effect];
+    const title = rank + ' on ' + top.rank;
+    await explain(title, Meta.effectText(rules, rank));
+    capShow(title, reason);
+    await play(card);
+    capShow((g.turn === 0 ? 'You play ' : 'They play ') + value, reason);
+    await play(reply);
+    await proceed();
+  }
+  const {card, top} = deal('2', true);
+  await explain('Blind cards', 'Your hand and face-up cards are gone. If your hidden card cannot play, take the pile.');
+  await explain('The final flip', 'A ' + top.rank + ' is showing. Watch your hidden 2 reset the pile and win the game.');
+  tour.glow = null;
+  revealBlind(card);
+  await until(() => g.phase === 'over');
 }
 
 // The opening deal. Hands, face-up and face-down rows, the pile, and the draw order are all fixed.
