@@ -12,7 +12,7 @@ const url = require('node:url').pathToFileURL(require('node:path').resolve('dist
       page.on('request',req=>/^https?:/.test(req.url()) ? req.abort() : req.continue());
       const errors = [];
       page.on('pageerror',e=>errors.push(e.message));
-      await page.setViewport({width:320,height:568,hasTouch:true});
+      await page.setViewport(mode==='login' ? {width:390,height:844,hasTouch:true,isMobile:true} : {width:320,height:568,hasTouch:true});
       await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
       await page.evaluateOnNewDocument(()=>{
         window.ops=[];
@@ -42,7 +42,9 @@ const url = require('node:url').pathToFileURL(require('node:path').resolve('dist
       }).map(el=>el.id));
       assert.deepEqual(bounds,[]);
       if(process.env.SHOTS && mode==='create')await page.screenshot({path:process.env.SHOTS+'/account-home.png'});
-      await tap('#hProfile');await tap(mode==='create'?'#saveGo2':'#svExisting');await tap('#svPassword');
+      await tap('#hProfile');
+      assert.equal(await page.$('#signOutHere'),null);
+      await tap(mode==='create'?'#saveGo2':'#svExisting');await tap('#svPassword');
       if(mode!=='create')await type('#passEmail','a@example.com');
       if(mode==='reset')await tap('#passForgot');
       if(mode!=='login'){
@@ -64,8 +66,36 @@ const url = require('node:url').pathToFileURL(require('node:path').resolve('dist
       if(mode!=='login')await tap('#svDone');
       await tap('#svDone');
       assert.deepEqual(await page.evaluate(()=>window.ops),mode==='login'?['login']:[mode==='reset'?'email':'email_change','set','set']);
-      await wait('#signOutHere');
+      await wait('#saveCard #signOutHere');
       assert.match(await page.$eval('#saveWho',n=>n.textContent),/a@example.com/);
+      if(mode==='login'){
+        await page.evaluate(()=>{
+          window.__MS_TRANSPORT.account=async()=>({anon:false,email:'example@example.com',providers:['Email code','Google']});
+          const g=__ms.game();g.meta.lobby=false;g.phase='play';
+        });
+        await tap('#signOutHere');await tap('#outBack');
+        await wait('#saveCard #signOutHere');
+        assert.ok(await page.evaluate(()=>!__ms.game().meta.lobby));
+        if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/sign-out.png'});
+        await tap('#signOutHere');await tap('#outLeave');await wait('#outConfirm');
+        assert.ok(await page.evaluate(()=>__ms.game().meta.lobby));
+        await page.evaluate(()=>{
+          const t=window.__MS_TRANSPORT;
+          t.normalCall=t.call;
+          t.call=async()=>({status:503});
+          t.account=async()=>{throw Error('offline')};
+          t.signOutHere=async()=>{window.logoutCalled=true;return true};
+          localStorage.setItem('ms.dailyResume.test','example');
+        });
+        await tap('#outBack');await tap('#signOutHere');
+        assert.match(await page.$eval('.sheet',el=>el.innerText),/unfinished Daily Deal/);
+        await tap('#outConfirm');
+        await page.waitForFunction(()=>document.querySelector('#outNote')?.textContent.includes('still here'));
+        assert.ok(await page.evaluate(()=>!window.logoutCalled && localStorage.getItem('ms.dailyResume.test')==='example'));
+        await tap('#outBack');await wait('#saveCard #signOutHere');
+        await page.evaluate(()=>{const t=window.__MS_TRANSPORT;t.call=t.normalCall;});
+        await tap('#saveRetry');await wait('#saveCard #signOutHere');
+      }
       await tap('#gamesOpen');await wait('.gameRow');
       for(let i=0;i<5;i++)await tap('#gamesMore');
       assert.equal(await page.$$eval('.gameRow',all=>all.length),102);

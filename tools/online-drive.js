@@ -375,6 +375,27 @@ function decide(g, seen) {
       await handle(db, 'ui', { op: 'unblock', user: bots[0].uid }); // the rest of the drive plays Bot1 again
       ok(label + ': hold a name, report it (block ticked): report and block stored, back to the game');
     }
+    if (process.argv.includes('--sign-out')) {
+      await ev(()=>{
+        localStorage.setItem('ms.saved','1');
+        localStorage.setItem('ms.backupOwner','ui');
+        window.__MS_TRANSPORT.account=async()=>({anon:false,providers:['Google']});
+      });
+      await click('#bProf');
+      await click('#saveCard #signOutHere');
+      assert.equal(await text('#outLeave'),'Leave for now');
+      await click('#outBack');
+      assert.ok(await ev(()=>__ms.game().online));
+      await click('#signOutHere');
+      await click('#outLeave');
+      await until(()=>!!document.querySelector('#outConfirm'),'sign-out confirmation after leaving online');
+      assert.ok(await ev(()=>__ms.game().meta.lobby && localStorage.getItem('ms.saved')==='1'));
+      await click('#outBack');
+      await click('#pClose');
+      await until(()=>!!document.querySelector('#hProfile'),'home after cancelling sign-out');
+      ok('Sign out visible online, leave for now and cancel preserve the account');
+      return;
+    }
     // play it out
     let shot = false;
     let reloaded = false, moves = 0;
@@ -470,6 +491,13 @@ function decide(g, seen) {
     }
   }
 
+  if (process.argv.includes('--sign-out')) {
+    try {
+      await scenario('Online account',1,{players:2});
+      assert.deepEqual(errors,[]);
+    } finally { await browser.close(); }
+    return;
+  }
   if (process.argv.includes('--races')) {
     try {
       await scenario('Two-seat race',1,{players:2,oneTap:true});

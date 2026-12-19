@@ -5,6 +5,7 @@ import { showModal } from './sheets.js';
 import { getTransport, syncRecordOwnership } from './online.js';
 import CFG from '../online-config.js';
 import { plugin, isNative } from './native.js';
+import { returnToLobby } from './flow.js';
 
 const canSignOut = () => !store.remote && (store.game?.meta?.lobby || store.game?.phase === 'over');
 const get = key => { try { return localStorage.getItem(key); } catch { return null; } };
@@ -101,10 +102,13 @@ export function saveCardHTML() {
   const detail = pending ? 'Your latest results are on this phone.' : saved ? 'Wins against friends and the computer' : 'Back up your games or restore a previous record.';
   return '<div class="savecard" id="saveCard"><span><b>' + title + '</b><small id="saveWho">' + detail +
     '</small></span>' + (pending ? '<button class="btn" id="saveRetry">Check</button>' :
-    saved ? '' : '<div class="accountActions"><button class="btn primary" id="saveGo2">Sign up</button><button class="btn" id="svExisting">Sign in</button></div>') + '</div>';
+    saved ? '' : '<div class="accountActions"><button class="btn primary" id="saveGo2">Sign up</button><button class="btn" id="svExisting">Sign in</button></div>') +
+    (signedIn() ? '<button class="btn" id="signOutHere">Sign out</button>' : '') + '</div>';
 }
 export function wireSaveCard(back) {
   const go = $('#saveGo2'), retry = $('#saveRetry');
+  const out = $('#signOutHere');
+  if (out) out.onclick = () => signOutHere(back);
   if ($('#svExisting')) $('#svExisting').onclick = () => showSaveFlow('signin', back);
   if (go) go.onclick = () => showSaveFlow('save', back);
   if (retry) retry.onclick = async () => {
@@ -121,14 +125,6 @@ export function wireSaveCard(back) {
     getTransport().account().then(a => {
       if (!who?.isConnected) return;
       if (a && !a.anon) {
-        if (!retry && canSignOut()) {
-          const out = document.createElement('button');
-          out.className = 'linkbtn';
-          out.id = 'signOutHere';
-          out.textContent = 'Sign out';
-          out.onclick = () => signOutHere(back);
-          who.closest('.savecard').after(out);
-        }
         if (a.email && !retry) {
           const change = document.createElement('button');
           change.className = 'linkbtn';
@@ -147,7 +143,9 @@ export function wireSaveCard(back) {
           who.closest('.savecard').append(button);
         }
       }
-    }).catch(() => {});
+    }).catch(() => {
+      if (who?.isConnected) who.textContent = 'Connect to the internet to check your account.';
+    });
   }
 }
 function message(title, text, done) {
@@ -157,7 +155,29 @@ function message(title, text, done) {
 
 async function signOutHere(back) {
   const t = getTransport(), owner = get(OWNER);
-  showModal('<h2>Sign out on this device?</h2><p>We’ll back up your profiles first, then remove the local copy from this device. Your account stays active. Sign in again to restore your games.</p><p class="note err" role="status" id="outNote"></p><div class="btns"><button class="btn" id="outBack">Cancel</button><button class="btn primary" id="outConfirm">Sign out</button></div>');
+  if (!isSaved() || !owner || owner !== t.uid || get(DIRTY) === 'conflict') {
+    return message('Check your backup first', 'Open My account and check your backup or sign in again before signing out. Your games are still on this device.', back);
+  }
+  const game = store.game;
+  if (!canSignOut()) {
+    const online = !!store.remote, finished = game?.phase === 'over';
+    const detail = finished ? 'Return home before signing out.' : online ?
+      'You can rejoin from Play online under Your tables. The computer may play your turns while you’re away.' :
+      game?.meta?.counted ? 'Signing out will clear your unfinished Daily Deal. Finish it first if you want it to count.' :
+      'Returning home ends your current game. You’ll confirm sign-out separately.';
+    const label = finished ? 'Return home' : online ? 'Leave for now' : game?.meta?.counted ? 'Return home' : 'End game';
+    showModal('<h2>Leave the table first?</h2><p>' + detail + '</p><div class="btns"><button class="btn" id="outBack">Cancel</button><button class="btn primary" id="outLeave">' + label + '</button></div>');
+    $('#outBack').onclick = back;
+    $('#outLeave').onclick = () => {
+      if (store.game !== game) return back();
+      returnToLobby();
+      signOutHere(back);
+    };
+    return;
+  }
+  const daily = Object.keys(localStorage).some(k => k.startsWith('ms.dailyResume.')) ?
+    '<p>Any unfinished Daily Deal on this device will be lost.</p>' : '';
+  showModal('<h2>Sign out on this device?</h2><p>We’ll back up your profiles first, then remove the local copy from this device. Your account stays active. Sign in again to restore your games.</p>' + daily + '<p class="note err" role="status" id="outNote"></p><div class="btns"><button class="btn" id="outBack">Cancel</button><button class="btn primary" id="outConfirm">Sign out</button></div>');
   $('#outBack').onclick = back;
   $('#outConfirm').onclick = async () => {
     const note = $('#outNote');
@@ -165,7 +185,7 @@ async function signOutHere(back) {
     note.textContent = 'Checking backup…';
     try {
       if (!canSignOut() || !owner || owner !== t.uid || !await backupSoon() || get(DIRTY) ||
-          !note.isConnected || !await t.signOutHere(owner)) throw Error();
+          !note.isConnected || !canSignOut() || !await t.signOutHere(owner)) throw Error();
       set('ms.signedOutHere', '1');
       for (const key of Object.keys(localStorage)) if (key.startsWith('ms.dailyResume.')) set(key, null);
       for (const key of [...SaveFields.keys, OWNER, REV, SAVED, AUTH, DIRTY, 'ms.online.session', 'ms.fb']) set(key, null);

@@ -1,7 +1,6 @@
 import { $, esc } from './dom.js';
 import { showHome } from './home.js';
-import { newGame } from './flow.js';
-import { trackStart } from './feedback.js';
+import { returnToLobby } from './flow.js';
 import { save, store } from './state.js';
 import { SFX, setSound, wakeSound } from './audio.js';
 import { render } from './render.js';
@@ -67,8 +66,7 @@ $('#bRules').onclick = () => {
 };
 // Mid online game, New would quietly walk out on the others. Ask first, and say how to get back.
 const goHome = () => {
-  if (!store.game?.meta?.lobby) trackStart(null, store.game);
-  newGame({ lobby: true });
+  returnToLobby();
   showHome();
 };
 $('#bHome').onclick = () => {

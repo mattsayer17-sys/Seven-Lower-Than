@@ -19,6 +19,11 @@ import { hideModal, showOver } from './sheets.js';
 import { finalFlip, isFinalFlip } from './reveal.js';
 import { rememberPlay } from './last-card.js';
 
+export function returnToLobby() {
+  if (!store.game?.meta?.lobby) trackStart(null, store.game);
+  newGame({ lobby: true });
+}
+
 // ---------- new game: blank felt, then the deck, then the deal ----------
 function newGame(o) {
   o = o && o.type ? {} : o || {};
