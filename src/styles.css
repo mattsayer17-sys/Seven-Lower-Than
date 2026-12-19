@@ -163,6 +163,12 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#c9a56a;flex:none;margi
 .chip.on{border-color:var(--brass);color:var(--brass2);background:#2c2818}
 .tick{display:flex;align-items:center;gap:8px;font-size:13px;color:#cfc9b9;margin:10px 0 0}
 [id^="lblP"]{-webkit-touch-callout:none}
+.lbl.cpu.playerActions{pointer-events:auto;cursor:pointer;touch-action:manipulation;z-index:12;max-width:calc(100% - 24px);font-family:inherit}
+.playerActions::after{content:"Report / Block";color:var(--brass2);flex:none}
+.playerActions.c::after{content:"•••"}
+.playerActions::before{content:"";position:absolute;inset:-7px 0}
+.localPlayer{margin-top:12px}
+.localPlayer summary{cursor:pointer;color:var(--brass2);padding:10px 0}
 .inp{display:flex;gap:8px;margin-top:6px}
 .inp input,.inp select{flex:1;min-width:0;background:#0d1836;border:1px solid #34508f;color:var(--bone);border-radius:10px;padding:10px 11px;font:inherit;font-size:16px}
 /* Small fields trigger iPhone focus zoom, which can survive closing the keyboard. */

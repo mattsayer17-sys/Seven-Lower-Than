@@ -31,6 +31,35 @@ const assert = require('node:assert/strict');
     await ev(() => (document.querySelector('#dDeal') || document.querySelector('#dPractise')).click());
     await until(() => { const g = window.__ms.game(); return g && g.meta && g.meta.daily; }, 'daily game');
     const deal = await ev(() => window.__ms.game().players.map(p => p.hand.concat(p.up, p.down).map(c => c.rank + c.suit).join(',')).join('|'));
+    if (await ev(() => window.__ms.game().meta.counted)) {
+      const snapshot = () => ev(() => {
+        const g = window.__ms.game();
+        return JSON.stringify([g.phase,g.turn,g.players,g.draw,g.pile,g.burned,g.turns,g.meta.picked,g.rng.state(),g.follow]);
+      });
+      const resume = async reload => {
+        const before = await snapshot();
+        await ev(() => document.querySelector('#bHome').click());
+        assert.match(await ev(() => document.querySelector('#hDaily').innerText), /Resume/);
+        if (reload) await page.reload();
+        await openSetup();
+        await ev(() => document.querySelector('#dPlay').click());
+        assert.match(await ev(() => document.querySelector('#dDeal').innerText), /Resume/);
+        await ev(() => document.querySelector('#dDeal').click());
+        assert.equal(await snapshot(), before, 'daily state changed on resume');
+        assert.ok(await ev(() => window.__ms.game().meta.counted));
+      };
+      await until(() => !window.__ms.ui().busy, 'ready to swap');
+      const original = await snapshot();
+      await ev(() => {
+        const p = window.__ms.game().players[0];
+        for (const c of [p.hand[0], p.up[0]]) document.querySelector('.card[data-id="'+c.id+'"]').click();
+      });
+      assert.notEqual(await snapshot(), original);
+      await resume(false);
+      await ev(() => document.querySelector('#bReady').click());
+      await until(() => {const g = window.__ms.game(); return g.phase === 'play' && !g.turn && !window.__ms.ui().busy;}, 'my move');
+      await resume(true);
+    }
     await ev(() => { const g = window.__ms.game(); g.players[0].human = false; if (g.phase === 'swap') { const b = document.querySelector('#bReady'); if (b) b.click(); } });
     await until(() => { const g = window.__ms.game(); if (g.phase === 'swap') { const b = document.querySelector('#bReady'); if (b) b.click(); } else if (g.turn === 0 && !window.__ms.ui().busy) window.__ms.advance(); return g.phase === 'over' && document.querySelector('#again'); }, 'game over');
     await wait(300);

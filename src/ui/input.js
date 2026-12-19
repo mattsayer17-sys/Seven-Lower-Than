@@ -1,3 +1,4 @@
+import { checkpointDaily } from './daily.js';
 import Shed from '../engine.js';
 import { $, table } from './dom.js';
 import { later, store, who } from './state.js';
@@ -70,6 +71,7 @@ function humanTap(id) {
       }
       store.ui.swapSel = null;
       Shed.sortHand(g.rules, me.hand);
+      checkpointDaily(g);
     }
     return render();
   }
@@ -249,6 +251,7 @@ function endDrag(e, cancel) {
         if (store.remote) store.remote.send({ type: 'swap', hand: h, up: u });
       }
       Shed.sortHand(g.rules, me.hand);
+      checkpointDaily(g);
       store.ui.swapSel = null;
     }
     render();
@@ -339,6 +342,7 @@ $('#bReady').onclick = () => {
     later(() => {
       store.ui.locked = false;
       Shed.startPlay(g);
+      checkpointDaily(g);
       countRules();
       setMsg(who(g.turn) + (g.turn === 0 ? ' go' : ' goes') + ' first (lowest card)');
       render();

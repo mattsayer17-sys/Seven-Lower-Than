@@ -2,7 +2,7 @@ import { store } from './state.js';
 import SaveFields from '../savefields.js';
 import { $, esc } from './dom.js';
 import { showModal } from './sheets.js';
-import { getTransport } from './online.js';
+import { getTransport, syncRecordOwnership } from './online.js';
 import CFG from '../online-config.js';
 import { plugin, isNative } from './native.js';
 
@@ -166,7 +166,8 @@ async function signOutHere(back) {
     try {
       if (!canSignOut() || !owner || owner !== t.uid || !await backupSoon() || get(DIRTY) ||
           !note.isConnected || !await t.signOutHere(owner)) throw Error();
-      for (const key of [...SaveFields.keys, OWNER, REV, SAVED, AUTH, DIRTY, 'ms.online.session']) set(key, null);
+      for (const key of Object.keys(localStorage)) if (key.startsWith('ms.dailyResume.')) set(key, null);
+      for (const key of [...SaveFields.keys, OWNER, REV, SAVED, AUTH, DIRTY, 'ms.online.session', 'ms.fb']) set(key, null);
       location.reload();
     } catch {
       if (!note.isConnected) return;
@@ -297,6 +298,7 @@ function emailStep(signin, back, email = '', purpose = '', initial = '', done = 
 
 async function afterSignIn(done) {
   const t = getTransport(), uid = t.uid;
+  syncRecordOwnership().catch(() => {});
   set(SAVED, null);
   set(DIRTY, 'check');
   showModal('<h2>Checking your record</h2><p role="status">Looking for an existing backup…</p>');
@@ -394,7 +396,7 @@ export async function finishSocialReturn(url, done) {
   }
   const t = getTransport();
   const r = code && Date.now() - request.at < 900000 &&
-    await t.finishOAuth(code, request.verifier).catch(() => null);
+    await t.finishOAuth(code, request.verifier, request.provider).catch(() => null);
   if (!r?.ok) return message('Could not sign in', 'Try again or choose Sign in if you already have an account.', done);
   await afterSignIn(done);
 }

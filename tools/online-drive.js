@@ -358,8 +358,8 @@ function decide(g, seen) {
     ok(label + ': reactions relayed both ways (bot 😂 bubble beside receiving hand, my 👍 stored once), preset-only panel');
     await page.screenshot({ path: shots + '/online-start-' + nBots + '.png' });
     if (nBots === 1) {
-      // press and hold an opponent's name: block and report sheet (App Store 1.2). Report with block ticked reaches the server.
-      await ev(() => document.querySelector('#lblP1').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
+      // Tap an opponent's name: block and report sheet (App Store 1.2). Report with block ticked reaches the server.
+      await page.tap('#lblP1 .nm');
       await until(() => !!document.querySelector('#psSend'), 'report sheet');
       assert.match(await text('.sheet h2'), /Bot1/);
       await wait(700);

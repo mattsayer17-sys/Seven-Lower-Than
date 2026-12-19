@@ -442,21 +442,55 @@ function wireLegal() {
 }
 function confirmDelete() {
   const owner = getTransport().uid;
-  const scope = owner ? 'This permanently removes your current online account and all profiles, results and settings on this device.' :
-    'This removes all local profiles, results and settings. To delete an online account, sign in to it first.';
-  showModal('<h2>Delete your data?</h2><p>' + scope + '</p><p>Separate Daily scores, play counts and feedback remain. See the <a href="https://playshiphead.com/privacy" target="_blank" rel="noopener">privacy policy</a> for help removing them.</p><div class="note err" id="dNote" role="status"></div><div class="btns"><button class="btn" id="dNo">Keep it</button><button class="btn danger" id="dYes">Delete</button></div>');
-  $('#dNo').onclick = showProfile;
-  $('#dYes').onclick = async () => {
-    $('#dYes').disabled = true;
-    $('#dNote').textContent = '';
-    const ok = owner === getTransport().uid && await deleteOnline();
-    if (!ok) { $('#dNote').textContent = "Deletion could not be confirmed. Check your connection and sign in again if needed."; $('#dYes').disabled = false; return; }
-    try { Object.keys(localStorage).filter(k => k.indexOf('ms.') === 0).forEach(k => localStorage.removeItem(k)); } catch (e) { /* storage blocked: nothing saved */ }
-    const message = owner ? '<p>Your current account and local game data have been removed.</p><p>If you used Sign in with Apple, disconnect Shiphead in Settings under your name, then Sign in with Apple. Select Shiphead, tap Delete and confirm Stop Using.</p>' :
-      '<p>Local game data removed. No online account was deleted.</p>';
-    showModal('<h2>Deleted</h2>' + message + '<div class="btns"><button class="btn primary" id="dDone">OK</button></div>');
-    $('#dDone').onclick = () => location.reload();
-  };
+  const scope = owner ? 'Delete your current online account, backup and online results? This also removes every local profile, result and setting on this device.' :
+    'Delete all profiles, results and settings on this device? To delete a saved account, sign in to it first.';
+  const appleHelp = '<p>Open Settings, tap your name, then Sign in with Apple. Select Shiphead, tap Delete and confirm Stop Using.</p>';
+  showModal('<h2>Delete your data?</h2><p>' + scope + '</p><p>This also removes linked Daily Deal scores, play counts and feedback. This cannot be undone. You need an internet connection.</p><div class="note err" id="dNote" role="status"></div><div class="btns"><button class="btn" id="dNo">Keep it</button><button class="btn danger" id="dYes">Delete</button></div>');
+  const yes = $('#dYes'), no = $('#dNo'), note = $('#dNote');
+  no.onclick = showProfile;
+  async function erase(manual = false) {
+    if (yes.disabled) return;
+    yes.disabled = no.disabled = true;
+    $('#dManual')?.remove();
+    note.textContent = 'Deleting your data…';
+    const result = owner === getTransport().uid && await deleteOnline(manual);
+    if (result?.apple === 'retry') {
+      note.textContent = 'Apple could not confirm disconnection. Your account has not been deleted. Retry or delete now and disconnect in Settings.';
+      yes.textContent = 'Retry';
+      yes.disabled = no.disabled = false;
+      const fallback = document.createElement('button');
+      fallback.id = 'dManual';
+      fallback.className = 'btn danger';
+      fallback.textContent = 'Delete and disconnect manually';
+      yes.parentElement.after(fallback);
+      fallback.onclick = () => erase(true);
+      return;
+    }
+    if (!result?.ok) {
+      note.textContent = 'Deletion could not be confirmed. Check your connection and sign in again if needed.';
+      yes.disabled = no.disabled = false;
+      return;
+    }
+    store.erased = true;
+    const clear = () => {
+      try {
+        for (const key of Object.keys(localStorage)) if (key.startsWith('ms.')) localStorage.removeItem(key);
+        return !Object.keys(localStorage).some(k => k.startsWith('ms.'));
+      } catch { return false; }
+    };
+    let message = owner ? '<p>Your online account has been deleted.</p>' : '<p>No online account was deleted.</p>';
+    if (owner && result.apple === 'revoked') message += '<p>Sign in with Apple has been disconnected.</p>';
+    else if (owner && result.apple !== 'none') message += '<p>If you used Sign in with Apple, finish disconnecting Shiphead.</p>' + appleHelp;
+    function finish() {
+      const clean = clear();
+      showModal('<h2>' + (clean ? 'Data deleted' : 'Clear local data') + '</h2>' + message +
+        (clean ? '<p>Local game data removed.</p>' : '<p>Could not clear this device. Retry to finish.</p>') +
+        '<div class="btns"><button class="btn primary" id="dDone">' + (clean ? 'Done' : 'Retry') + '</button></div>');
+      $('#dDone').onclick = () => { if (clear()) location.reload(); else finish(); };
+    }
+    finish();
+  }
+  yes.onclick = () => erase();
 }
 
 export function showGames(back = showProfile) {
@@ -534,7 +568,7 @@ function showProfile() {
   const profs = store.P.list.map(q => '<button class="chip pb' + (q.id === p.id ? ' on' : '') + '" data-id="' + q.id + '"><span class="chav">' + avHTML(q.av) + '</span>' + esc(q.name) + '</button>').join('');
   const names = ['Spade','Heart','Club','Diamond','Crown','Anchor'];
   const avs = AVATARS.map((a, i) => '<button class="av' + (a === p.av ? ' on' : '') + '" data-a="' + a + '" aria-label="' + names[i] + ' avatar" aria-pressed="' + (a === p.av) + '">' + avHTML(a) + '</button>').join('');
-  showModal('<div class="phead"><h2>My account</h2><button class="x phx" id="pClose" aria-label="Close">×</button></div>' + '<label class="flab" for="pName">Display name</label><div class="inp"><input id="pName" maxlength="16" value="' + esc(p.name) + '"><button class="btn" id="pSave">Save name</button></div><div class="note err" id="pNote" role="status"></div>' + saveCardHTML() + '<h3 id="recordName">' + esc(p.name) + ' · My record</h3><div class="stat3"><div><b>' + p.g + '</b><small>Played</small></div><div><b>' + p.w + '</b><small>Won</small></div><div><b>' + p.m + '</b><small>Lost (last)</small></div></div><button class="btn gamesOpen" id="gamesOpen">Game history</button>' + run + history + (human ? '<h3>Lifetime rivalries</h3><p class="note">Head-to-head wins · Your score comes first. In group games, whoever finishes ahead gets the point.</p>' + rows : '') + highlights + '<h3>Players</h3><div class="chips">' + profs + '</div>' + '<h3>Avatar</h3><div class="avs">' + avs + '</div>' + (human ? '' : '<h3>Head to head</h3>' + rows + '<p class="note" style="margin-top:8px">Play friends online and your record against each of them builds here, the same on their phone as on yours.</p>') + '<h3>Achievements ' + Object.keys(p.ach).length + '/' + ACH.length + '</h3>' + ach + '<label class="flab" for="pNew">Add a player</label><div class="inp"><input id="pNew" maxlength="16" placeholder="Player name"><button class="btn" id="pAdd">Add player</button></div>' + adsProfileHTML() + fbButtonHTML() + LEGAL);
+  showModal('<div class="phead"><h2>My account</h2><button class="x phx" id="pClose" aria-label="Close">×</button></div>' + '<label class="flab" for="pName">Display name</label><div class="inp"><input id="pName" maxlength="16" value="' + esc(p.name) + '"><button class="btn" id="pSave">Save name</button></div><div class="note err" id="pNote" role="status"></div>' + saveCardHTML() + '<h3 id="recordName">' + esc(p.name) + ' · My record</h3><div class="stat3"><div><b>' + p.g + '</b><small>Played</small></div><div><b>' + p.w + '</b><small>Won</small></div><div><b>' + p.m + '</b><small>Lost (last)</small></div></div><button class="btn gamesOpen" id="gamesOpen">Game history</button>' + run + history + (human ? '<h3>Lifetime rivalries</h3><p class="note">Head-to-head wins · Your score comes first. In group games, whoever finishes ahead gets the point.</p>' + rows : '') + highlights + '<h3>Players on this device</h3><div class="chips">' + profs + '</div><details class="localPlayer"><summary>Add another local player</summary><p class="note">Create and switch to a separate game record. This keeps your current name and uses the same backup account.</p><label class="flab" for="pNew">New player’s name</label><div class="inp"><input id="pNew" maxlength="16"><button class="btn" id="pAdd">Create and switch</button></div><div class="note err" id="pNewNote" role="status"></div></details>' + '<h3>Avatar</h3><div class="avs">' + avs + '</div>' + (human ? '' : '<h3>Head to head</h3>' + rows + '<p class="note" style="margin-top:8px">Play friends online and your record against each of them builds here, the same on their phone as on yours.</p>') + '<h3>Achievements ' + Object.keys(p.ach).length + '/' + ACH.length + '</h3>' + ach + adsProfileHTML() + fbButtonHTML() + LEGAL);
   wireAdsProfile(showProfile);
   wireFbButton(showModal, showProfile);
   wireLegal();
@@ -608,7 +642,7 @@ function showProfile() {
   };
   $('#pAdd').onclick = () => {
     const nc = Names.check($('#pNew').value);
-    if (!nc.ok) { if ($('#pNew').value.trim()) $('#pNote').textContent = nc.error; return; }
+    if (!nc.ok) { $('#pNewNote').textContent = nc.error || 'Enter a name'; return; }
     const v = nc.name;
     const id = 'p' + Date.now();
     store.P.list.push(mkProfile(id, v.slice(0, 16)));

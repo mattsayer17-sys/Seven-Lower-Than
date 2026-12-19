@@ -42,16 +42,18 @@ test('Offline Daily upload survives restart, waits before ranking and accepts a 
   const modules={
     '../online-config.js':{url:'https://local.invalid',key:'test'},
     '../names.js':require('../src/names'),
-    './feedback.js':{offlineReview:()=>false,anonId:()=>'device_only'},
+    './feedback.js':{offlineReview:()=>false,anonId:()=>'device_only',
+      sendRecord:(table,row)=>transport('/'+table,{body:JSON.stringify(row)})},
     './saveprogress.js':{backupSoon(){}},
     './profile.js':{prof:()=>p}, './state.js':{save(){}}
   };
-  const api=()=>loadUI('dailyshow',modules,async (url,init)=>{
+  const transport=async (url,init)=>{
     requests.push(JSON.parse(init.body));
     if(requests.length===1) throw Error('offline');
     if(url.endsWith('/shed_daily'))return {status:409,json:async()=>({code:'23505'})};
     return {ok:true,json:async()=>({rank:1,players:2})};
-  });
+  };
+  const api=()=>loadUI('dailyshow',modules,transport);
   await api().submitDaily(today,p.daily[today]);
   assert.equal(p.daily[today].pending,true);
   p=JSON.parse(JSON.stringify(p));

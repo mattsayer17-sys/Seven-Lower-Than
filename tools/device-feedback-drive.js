@@ -55,14 +55,30 @@ const url = require('node:url').pathToFileURL(require('node:path').resolve(proce
       await page.click('#dailyEditName');
       await page.evaluate(w=>{
         // Disposable offline fixtures only. Never call the live service.
-        window.__MS_TRANSPORT={uid:w===320 ? null : 'fixture',call:async body=>{
+        window.runs=[];
+        window.__MS_TRANSPORT={uid:w===320 ? null : 'fixture',localRecords:async(owner,install,boards)=>{
+          window.runs.push({owner,install,boards});
+          return true;
+        },call:async body=>{
           if (body.op!=='delete_me' || body.confirm!=='DELETE') throw Error('Unexpected request');
-          return {status:200,body:{ok:w===390}};
+          if (w===390 && !body.manualApple) return {status:409,body:{apple:'retry'}};
+          return {status:200,body:{ok:w===390,apple:'manual'}};
         }};
+        document.querySelector('#pDel').click();
+        document.querySelector('#dNo').click();
+        if(window.runs.length) throw Error('Deleted without confirmation');
         document.querySelector('#pDel').click();
         document.querySelector('#dYes').click();
       },width);
-      await page.waitForFunction(()=>document.querySelector('#dDone') || document.querySelector('#dNote')?.textContent);
+      if(width===390){
+        await page.waitForSelector('#dManual');
+        assert.ok(await page.evaluate(()=>!!localStorage.getItem('ms.profiles')));
+        await page.click('#dManual');
+      }
+      await page.waitForFunction(()=>document.querySelector('#dDone') || document.querySelector('#dNote')?.textContent.includes('could not be confirmed'));
+      assert.equal(await page.evaluate(()=>window.runs.length),width===390?2:1);
+      assert.equal(await page.evaluate(()=>window.runs[0].owner),width===320?null:'fixture');
+      assert.equal(await page.evaluate(()=>!!localStorage.getItem('ms.profiles')),width===430);
       assert.match(await page.$eval('.sheet',e=>e.innerText),width===320?/No online account was deleted/:width===390?/Stop Using/:/could not be confirmed/);
       assert.deepEqual(errors,[]);
       console.log('PASS',width,'CPU reaction, Daily rename, unchanged score and deletion messaging');

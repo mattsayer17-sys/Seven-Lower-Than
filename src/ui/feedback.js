@@ -10,12 +10,13 @@
 // back from the app. Nothing here can block or delay a card tap: every send is fire-and-forget.
 import CFG from '../online-config.js';
 import { $ } from './dom.js';
+import { getTransport } from './online.js';
 
 const KEY = 'ms.fb';
 let st = { anon: '', games: 0, asked: 0, askedDay: '', opened: '', sent: 0 };
 try { st = Object.assign(st, JSON.parse(localStorage.getItem(KEY) || 'null') || {}); } catch (e) { /* fresh */ }
 // crypto, not Math.random: the game's own randomness must not shift because of this (tools/compare.js replays seeds)
-if (!st.anon) { let r = ''; try { const a = new Uint32Array(2); crypto.getRandomValues(a); r = a[0].toString(36) + a[1].toString(36); } catch (e) { r = String(performance.now()).replace('.', ''); } st.anon = 'a' + r.slice(0, 12) + Date.now().toString(36).slice(-6); }
+if (!st.anon) st.anon = Array.from(crypto.getRandomValues(new Uint8Array(16)), v => v.toString(16).padStart(2, '0')).join('');
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* private mode */ } };
 keep();
 
@@ -30,16 +31,32 @@ export const offlineReview = () => location.protocol === 'file:' || !!window.__M
 const off = () => !CFG.url || !CFG.key || window.__MS_NO_STATS === true || (offlineReview() && !window.__MS_STATS);
 const dry = offlineReview;
 
+const pending = new Set();
+let erasing = false;
+export async function pauseUploads() {
+  erasing = true;
+  await Promise.allSettled([...pending]);
+}
+export function resumeUploads() { erasing = false; }
+export function sendRecord(table, row) {
+  if (erasing) return Promise.reject(Error('Deletion in progress'));
+  const t = getTransport();
+  const request = t.recordHeaders(t.uid).then(headers => fetch(CFG.url + '/rest/v1/' + table, {
+    method:'POST', keepalive:true, headers:{...headers,Prefer:'return=minimal'},
+    body:JSON.stringify(row), signal:AbortSignal.timeout(15000)
+  }));
+  pending.add(request);
+  const clear = () => pending.delete(request);
+  request.then(clear,clear);
+  return request;
+}
+
 function post(table, row) {
-  if (off()) return;
+  if (off() || erasing) return;
   if (window.__fbLog) window.__fbLog.push([table, row]);
   if (dry()) return;
   try {
-    fetch(CFG.url + '/rest/v1/' + table, {
-      method: 'POST', keepalive: true,
-      headers: { apikey: CFG.key, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-      body: JSON.stringify(Object.assign({ anon: st.anon, platform: platform(), build: build || null }, row))
-    }).catch(() => {});
+    sendRecord(table, Object.assign({ anon: st.anon, platform: platform(), build: build || null }, row)).catch(() => {});
   } catch (e) { /* offline */ }
 }
 
@@ -54,7 +71,7 @@ export function trackOpen() {
 
 // a new deal: if the last game was still going, that was a quit part-way (where people give up is the key number)
 export function trackStart(g, prev) {
-  if (prev && prev.phase && prev.phase !== 'over' && !prev._fbEnd) post('shed_events', { kind: 'quit', mode: modeOf(prev), n: prev.turns || prev.turnCount || null });
+  if (prev && !prev.meta?.counted && prev.phase && prev.phase !== 'over' && !prev._fbEnd) post('shed_events', { kind: 'quit', mode: modeOf(prev), n: prev.turns || prev.turnCount || null });
   if (g) post('shed_events', { kind: 'start', mode: modeOf(g) });
 }
 

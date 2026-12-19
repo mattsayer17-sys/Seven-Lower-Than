@@ -8,7 +8,7 @@ import { showPrimer } from './welcome.js';
 import { signedIn } from './saveprogress.js';
 import { displayCard } from './cards.js';
 import { keyName, prof, scoreName, showProfile } from './profile.js';
-import { dailyStreak, dailyTried, dayKey } from './daily.js';
+import { savedDaily, dailyStreak, dailyTried, dayKey } from './daily.js';
 import { newGame } from './flow.js';
 import { save, store } from './state.js';
 import { showOnline } from './online.js';
@@ -17,6 +17,7 @@ function dailyDetail(p) {
   const today = dayKey(), result = p.daily[today], streak = dailyStreak(p);
   const run = streak > 0 ? ' · ' + streak + '-day streak' : '';
   if (result) return (result.res === 'win' ? 'Won in ' + Number(result.turns) + ' turns' : 'See leaderboard') + (run || ' · Practise again');
+  if (savedDaily(today)) return 'Resume where you left off' + run;
   if (dailyTried(today)) return 'Practise again';
   return streak > 1 ? 'New deal' + run : 'Fewest turns wins';
 }

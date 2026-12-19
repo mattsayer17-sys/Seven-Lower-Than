@@ -62,6 +62,13 @@
     const FN = base + '/functions/v1/shed?forceFunctionRegion=eu-west-2';
     const auth = async () => ({ apikey: cfg.key, Authorization: 'Bearer ' + (await token()), 'Content-Type': 'application/json' });
 
+    // A privacy operation must never create a guest or migrate between users.
+    async function recordHeaders(owner) {
+      if (owner && Date.now() > session?.exp) await once(() => refresh(true));
+      if (owner !== session?.uid && (owner || session?.uid)) throw Error('Account changed');
+      return owner ? {...plain, Authorization:'Bearer ' + session.access} : plain;
+    }
+
     async function rest(path) {
       const r = await fetch(base + '/rest/v1/' + path, { headers: await auth(), cache:'no-store' });
       if (!r.ok) throw new Error('Could not reach the table');
@@ -69,6 +76,14 @@
     }
 
     return {
+      recordHeaders,
+      async localRecords(owner, install, boards) {
+        const response = await fetch(base + '/rest/v1/rpc/shed_local_records', {
+          method:'POST', headers:await recordHeaders(owner),
+          body:JSON.stringify({p_install:install,p_boards:boards,p_action:owner ? 'bind' : 'erase_guest'})
+        });
+        return response.ok && await response.json() === true;
+      },
       get linked() { return !!session?.linked; },
       get uid() { return session && session.uid; },
       // Live updates: a Supabase Realtime channel on my own view rows. onChange(code) fires when a table I sit at moves on;
@@ -187,7 +202,7 @@
         return r.ok && j.url ? j.url : null;
       },
       // The callback is tied to the device that started this request.
-      async finishOAuth(code, verifier) {
+      async finishOAuth(code, verifier, provider) {
         if (!code || !verifier) return { ok: false, error: 'Sign-in expired. Try again.' };
         const r = await fetch(base + '/auth/v1/token?grant_type=pkce', {
           method: 'POST', headers: plain, body: JSON.stringify({ auth_code: code, code_verifier: verifier })
@@ -196,6 +211,15 @@
         if (!r.ok || !j.user?.id || j.user.is_anonymous || !j.access_token || !j.refresh_token)
           return { ok: false, error: 'Could not finish signing in. Try again' };
         keep(j);
+        if (provider === 'apple' && j.provider_refresh_token) {
+          // Never put the provider grant in storage, URLs or a portable backup.
+          // A missing grant leaves the manual Apple route available at deletion.
+          try {
+            const result = await fetch(FN, {method:'POST',headers:await recordHeaders(j.user.id),
+              body:JSON.stringify({op:'apple_grant',v:1,refresh:j.provider_refresh_token}),signal:AbortSignal.timeout(15000)});
+            if (result.ok && (await result.json()).ok) return {ok:true,uid:j.user.id,appleStored:true};
+          } catch { /* Apple's manual path remains available. */ }
+        }
         return { ok: true, uid: j.user.id };
       },
       // drop the saved session (after the account is deleted)

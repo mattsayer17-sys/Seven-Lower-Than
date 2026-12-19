@@ -14,7 +14,7 @@ import { saveNudgeHTML, wireSaveNudge } from './saveprogress.js';
 import { headerDot, resultHTML, submitDaily, wireResult } from './dailyshow.js';
 import { showHome } from './home.js';
 import { showSetup } from './setup.js';
-import { showOnline, wireRematch } from './online.js';
+import { playerSheet, showOnline, wireRematch } from './online.js';
 import { hideWelcome, showWelcome } from './welcome.js';
 import { hideTableRules } from './tablerules.js';
 import { beforeNextDeal, endLineHTML, gameEnded, wireEndLine } from './ads.js';
@@ -82,6 +82,8 @@ function initDialogs() {
   });
   document.addEventListener('keydown', e => {
     if (document.querySelector('.replayPlayer') || e.key !== 'Escape' || !seen() || walking()) return;
+    const deletion = m.querySelector('#dNo,#dDone');
+    if (deletion) { e.preventDefault(); deletion.click(); return; }
     const b = ['#svBack', '#svDone', '#qBack', '#stayGame', '#dX', '#dClose', '#pmDone', '#tblLeave', '#rClose', '#lClose', '#lgClose', '#pClose', '#olClose', '#lvStay'].map(s => m.querySelector(s)).find(Boolean);
     e.preventDefault();
     if (b) b.click(); else if (!m.querySelector('.club')) hideModal();
@@ -179,12 +181,15 @@ function showLegend() {
   const steps = '<div class="rl-steps"><div><span>1</span>Lowest ordinary card starts</div><div><span>2</span>Play equal or higher</div><div><span>3</span>' + (r.fourOfAKindBurns ? 'Four in a row burns the pile' : 'Burn cards clear the pile') + '</div></div>';
   const ranks = '<div class="rl-order">' + order.map(k => '<span class="' + (r.ranks[k].effect ? 'sp' : '') + '">' + k + '</span>').join('') + '</div>';
   showModal('<div class="phead legendHead"><h2>This table</h2><button id="lX" class="x phx" aria-label="Close table rules">×</button></div><p class="legend-std">' + (r.format==='extreme' ? 'Extreme rules.' : r.format==='house' || !std ? 'House Rules.' : 'Classic rules.') + (off.length ? ' ' + esc(off.join('. ')) + '.' : '') + '</p>'
+    + store.game.players.slice(1).filter(p => store.game.online && store.game.seats?.[p.id] && !store.game.bots?.includes(p.id))
+      .map(p => '<button class="btn gamesOpen" data-report="' + p.id + '">Report or block ' + esc(p.name) + '</button>').join('')
     + steps
     + '<h3>Action cards</h3><div class="rl-grid">' + tiles + '</div>'
     + '<h3>Ordinary cards, low to high</h3>' + ranks
     + '<h3>Pairs</h3><p class="rl-p">Tap a card to lift all its matches. Tap any you want to keep, then tap Play. If you have or draw another match, tap it before the next player plays.</p>'
     + (r.blindFollow ? '<h3>Face-down tries</h3><p class="rl-p">Try a blind match before the next player plays. On a miss, keep only the card you flipped. Your last flip is public and the same rule applies. The next player can take their turn immediately. If they flip and miss, they pick up the pile.</p>' : '')
     + '<label class="row"><span>Move hints<small>What you can play each turn. Your turn always shows</small></span><input type="checkbox" id="lTips"' + (store.settings.tips ? ' checked' : '') + '></label>' + '<label class="row"><span>Card reminders<small>The first time an action card lands, say what it does</small></span><input type="checkbox" id="lHints"' + (store.settings.ruleHints !== false ? ' checked' : '') + '></label>' + '<label class="row"><span>Sound<small>Card sounds and effects</small></span><input type="checkbox" id="lSnd"' + (store.settings.sound ? ' checked' : '') + '></label>' + '<div class="btns"><button class="btn" id="lClose">Close</button><button class="btn primary" id="lSetup">Change rules</button></div>');
+  document.querySelectorAll('[data-report]').forEach(b => b.onclick = () => playerSheet(+b.dataset.report));
   $('#lX').onclick = $('#lClose').onclick = hideModal;
   // turn the move hints off or on mid-game, without leaving the table (Matt, 6 Dec)
   $('#lTips').onchange = () => { store.settings.tips = $('#lTips').checked; save(); render(); };

@@ -9,7 +9,7 @@ import { allCards, buildCard } from './cards.js';
 import { hint, render, setMsg } from './render.js';
 import { shake } from './input.js';
 import { trackEvent } from './profile.js';
-import { dailyTried, hashSeed, markDailyTry } from './daily.js';
+import { checkpointDaily, savedDaily, dailyTried, hashSeed, markDailyTry } from './daily.js';
 import { burnAway, fxForEvent, fxOn } from './fx.js';
 import { rigTour } from './tour.js';
 import { chatReset, chatSync, reactTo } from './chat.js';
@@ -56,6 +56,7 @@ function newGame(o) {
     n = Math.min(5, Math.max(2, store.settings.players | 0 || 2));
   }
   const lv = o.daily || o.tour ? ['normal'] : store.settings.cpu.slice(0, n - 1);
+  const resume = savedDaily(o.daily);
   const prevGame = store.game;
   store.game = o.remote ? o.remote.game : Shed.newGame({
     rules,
@@ -76,9 +77,12 @@ function newGame(o) {
     keys: lv.map(k => 'cpu-' + k),
     online: !!o.remote
   };
-  if (!o.lobby) trackStart(store.game, prevGame?.meta?.lobby ? null : prevGame); // anonymous play counts (8 Dec): a new deal, and a quit if the last game was unfinished
+  if (resume) store.game = resume;
+  if (!o.lobby && !resume) trackStart(store.game, prevGame?.meta?.lobby ? null : prevGame); // anonymous play counts (8 Dec): a new deal, and a quit if the last game was unfinished
   if (o.daily) {
-    if (store.game.meta.counted) {
+    if (store.game.meta.counted && !resume) {
+      store.game.meta.owner = store.P.cur;
+      checkpointDaily(store.game);
       markDailyTry(o.daily);
       save();
       backupSoon();
@@ -98,9 +102,14 @@ function newGame(o) {
   store.els = {};
   document.querySelectorAll('.lbl.cpu').forEach(e => e.remove());
   store.game.players.slice(1).forEach(p => {
-    const d = document.createElement('div');
+    const actions = store.game.online && store.game.seats?.[p.id] && !store.game.bots?.includes(p.id);
+    const d = document.createElement(actions ? 'button' : 'div');
     d.className = 'lbl cpu' + (n > 2 ? ' c' : '');
     d.id = 'lblP' + p.id;
+    if (actions) {
+      d.classList.add('playerActions');
+      d.setAttribute('aria-label', 'Report or block ' + p.name);
+    }
     d.innerHTML = '<span class="av"></span><span class="nm"></span><span class="ct"></span>';
     table.appendChild(d);
   });
@@ -131,6 +140,11 @@ function newGame(o) {
     Object.assign(store.ui, {intro: null, busy: false, hideui: false});
     render();
     return;
+  }
+  if (resume) {
+    Object.assign(store.ui, {intro: null, hideui: false});
+    for (const el of Object.values(store.els)) el.classList.remove('nt');
+    return advance();
   }
   void cardsEl.offsetWidth;
   const timing = dealTiming(n);
@@ -284,6 +298,7 @@ function afterAction(r) {
   fxForEvent(ev);
   ruleHint(ev);
   trackEvent(ev);
+  checkpointDaily(g);
   reactTo(ev);
   let delay = 600;
   const fl = flashLabel(ev);

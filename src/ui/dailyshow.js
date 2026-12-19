@@ -8,15 +8,15 @@ import { $, esc } from './dom.js';
 import { backupSoon } from './saveprogress.js';
 import { prof, showProfile } from './profile.js';
 import { save, store } from './state.js';
-import { anonId, offlineReview } from './feedback.js';
-import { dailyDate, dailyStreak, dailyTried, dayKey, nextDealIn, shareResult } from './daily.js';
+import { anonId, offlineReview, sendRecord } from './feedback.js';
+import { savedDaily, dailyDate, dailyStreak, dailyTried, dayKey, nextDealIn, shareResult } from './daily.js';
 import { newGame } from './flow.js';
 import { hideModal, showModal } from './sheets.js';
 import { RSYM } from './cards.js';
 
 // the third value is the card's symbol (the same one the cards wear), so the rules and the cards match (Matt, 12 Dec)
 const RULES = [['2', 'resets play. The pile stays', 'reset'], ['7', 'next card must be 7 or lower', 'lower'], ['8', 'skips your opponent. Go again', 'skip'], ['10', 'burns the pile. Go again', 'burn'], ['4×', 'four of a kind burns', 'quad'], ['Ace', 'is high, 3 is low', null]];
-const dry = offlineReview;
+const dry = () => offlineReview();
 
 // a name for the board: the profile's name if it is a real one, else a friendly made-up name that stays the same
 function boardName() {
@@ -52,8 +52,7 @@ function postDaily(day, rec) {
   if (window.__dailyLog) window.__dailyLog.push(row);
   const request = (async () => {
     if (!dry()) {
-      const response = await fetch(CFG.url + '/rest/v1/shed_daily', { method: 'POST', keepalive: true,
-        headers: { apikey: CFG.key, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify(row) });
+      const response = await sendRecord('shed_daily', row);
       // A retry after a lost reply can only conflict with this day's original score.
       if (!response.ok && !(response.status === 409 && (await response.json()).code === '23505')) return false;
     }
@@ -91,6 +90,7 @@ export async function fetchBoard(day) {
 export function showDailyIntro(showModal, hideModal, start) {
   const k = dayKey(), p = prof(), rec = p.daily[k], used = dailyTried(k), st = dailyStreak(p);
   if (rec) return showDailyResult(showModal, hideModal, start, k, true);
+  const resume = savedDaily(k);
   const fan = '<div class="dfan" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>';
   showModal('<div class="dintro"><button class="x" id="dX" aria-label="Close">×</button>' + fan + '<p class="dkick">Today\'s deal · ' + dailyDate(k) + '</p><h2 class="dtitle">Daily Deal</h2>' +
     '<p class="dlede">Same cards for everyone. Beat the computer in <b>as few turns as possible</b>. Only your first deal counts.</p>' +
@@ -99,11 +99,11 @@ export function showDailyIntro(showModal, hideModal, start) {
     // a grid, no lines: each card on the left going down, what it does on the right (Matt, 12 Dec)
     '<div class="drules" role="table" aria-label="Today\'s action cards">' +
     RULES.map(r => '<span class="dc" role="cell" aria-hidden="true">' + r[0] + '</span><span class="dr" role="cell">' + r[1] + '</span>' + (r[2] && RSYM[r[2]] ? '<i class="dsym ' + r[2] + '" role="cell" aria-hidden="true">' + RSYM[r[2]] + '</i>' : '<span role="cell"></span>')).join('') + '</div>' +
-    (used ? '<p class="dnote">You\'ve already used today\'s go, so this one is practice.</p>' : '') +
-    '<div class="btns"><button class="btn" id="dBack">Not now</button><button class="btn primary big" id="dDeal">' + (used ? 'Practise (does not count)' : 'Play today\'s deal') + '</button></div></div>');
+    (resume ? '<p class="dnote">Your place is saved. Finish before the next deal for it to count.</p>' : used ? '<p class="dnote">You\'ve already used today\'s go, so this one is practice.</p>' : '') +
+    '<div class="btns"><button class="btn" id="dBack">Not now</button><button class="btn primary big" id="dDeal">' + (resume ? 'Resume Daily Deal' : used ? 'Practise (does not count)' : 'Play today\'s deal') + '</button></div></div>');
   $('#dBack').onclick = hideModal;
   $('#dX').onclick = hideModal;
-  $('#dDeal').onclick = () => { if (k !== dayKey()) return openDaily(); hideModal(); curtain(k, used); start(); };
+  $('#dDeal').onclick = () => { if (k !== dayKey()) return openDaily(); hideModal(); if (!resume) curtain(k, used); start(); };
 }
 
 // a short title card as the deal starts. It is only a picture over the felt (no taps are caught), gone in 1.4 s

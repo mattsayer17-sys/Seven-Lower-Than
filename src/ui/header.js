@@ -74,6 +74,7 @@ const goHome = () => {
 $('#bHome').onclick = () => {
   if (store.demo || store.tour) return $('#capSkip').click();
   if (store.remote) return leaveOnline(goHome);
+  if (store.game?.meta?.counted) return goHome();
   if (store.game?.phase !== 'play') return goHome();
   showModal('<h2>Return home?</h2><p>This ends the current game.</p><div class="btns"><button class="btn" id="stayGame">Keep playing</button><button class="btn primary" id="goHome">Home</button></div>');
   $('#stayGame').onclick = hideModal;

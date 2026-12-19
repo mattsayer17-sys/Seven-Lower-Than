@@ -107,6 +107,7 @@ const applySkill = () => {
 };
 
 const save = () => {
+  if (store.erased) return;
   try {
     localStorage.setItem('ms.settings', JSON.stringify(store.settings));
     localStorage.setItem('ms.stats', JSON.stringify(store.stats));

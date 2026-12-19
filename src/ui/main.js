@@ -3,7 +3,7 @@ import Shed from '../engine.js';
 import { FAST, applyFelt, store } from './state.js';
 import { showSetup } from './setup.js';
 import { showHome } from './home.js';
-import { showOnline } from './online.js';
+import { showOnline, syncRecordOwnership } from './online.js';
 import { render } from './render.js';
 import { advance, newGame } from './flow.js';
 import { initInput } from './input.js';
@@ -131,6 +131,7 @@ document.addEventListener('visibilitychange', () => {
 setInterval(refreshDate, 30000);
 initAds();
 trackOpen();
+syncRecordOwnership().catch(() => {});
 onPushOpen(join => showOnline({ join }));
 // once the first deal has settled, say hello (once per profile)
 const welcomeTimer = setInterval(() => { maybeWelcome(); const p = prof(); if (p && p.flags.knowAsked === true) clearInterval(welcomeTimer); }, 500);

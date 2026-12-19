@@ -1,5 +1,6 @@
 import { carryReplay, rememberPlay } from './last-card.js';
 import { backupSoon } from './saveprogress.js';
+import { anonId, offlineReview, pauseUploads, resumeUploads } from './feedback.js';
 // Online play: the lobby (make or join a table by code), then the game itself.
 // The server owns the game. This file keeps a shadow of it on screen (see src/online.js) and sends my moves.
 import Shed from '../engine.js';
@@ -168,15 +169,41 @@ async function fetchRivals(uids) {
   try { const r = await t.call({ op: 'h2h', with: uids }); return r.status === 200 && r.body.h2h ? r.body.h2h : null; } catch (e) { return null; }
 }
 
-// Delete this player's online account and everything the server holds for them. With no session on this device there is
-// nothing online to delete. Returns true when the server is clear (or there was nothing there).
-async function deleteOnline() {
+export async function syncRecordOwnership() {
   const t = getTransport();
-  if (!t.uid) return true;
+  if (!t.uid || !t.linked || offlineReview()) return;
+  await localRecords(t, t.uid);
+}
+
+function localRecords(t, owner) {
+  const boards = new Set();
+  for (const p of store.P.list) {
+    if (p.boardId) boards.add(p.boardId);
+    for (const rec of Object.values(p.daily || {})) if (rec.boardId) boards.add(rec.boardId);
+  }
+  return t.localRecords(owner, anonId(), [...boards]);
+}
+
+// Wait for writes before erasing. Only forget the session after the server
+// confirms deletion for the same account that saw the confirmation sheet.
+async function deleteOnline(manualApple = false) {
+  const t = getTransport();
   const owner = t.uid;
-  try { const r = await t.call({ op: 'delete_me', confirm: 'DELETE' }); if (r.status !== 200 || !r.body?.ok || t.uid !== owner) return false; } catch (e) { return false; }
-  if (t.forget) t.forget();
-  return true;
+  let erased = false;
+  try {
+    await pauseUploads();
+    if ((t.localRecords || !offlineReview()) && !await localRecords(t, owner)) return null;
+    if (t.uid !== owner) return null;
+    if (!owner) { erased = true; return {ok:true}; }
+    const r = await t.call({op:'delete_me',confirm:'DELETE',privacyVersion:1,manualApple});
+    if (t.uid !== owner) return null;
+    if (r.status === 409 && r.body?.apple === 'retry') return r.body;
+    if (r.status !== 200 || !r.body?.ok) return null;
+    t.forget?.();
+    erased = true;
+    return r.body;
+  } catch { return null; }
+  finally { if (!erased) resumeUploads(); }
 }
 
 const friendly = e => (/fetch|network|Failed|reach|sign in/i.test(e.message || '') ? "Can't reach the online service from here. Check your connection, or open the web version" : e.message || 'Something went wrong');
@@ -545,7 +572,7 @@ function startGame(client, code, res) {
 }
 
 // ---------- block and report (App Store 1.2) ----------
-// Press and hold another player's name at an online table. A sheet offers block, or report with an optional block.
+// Tap or hold another player's name at an online table. A sheet offers block, or report with an optional block.
 // The game keeps running underneath; the sheet never takes a turn.
 const REASONS = [['name', 'Offensive name'], ['behaviour', 'Abusive reactions'], ['cheating', 'Cheating or stalling'], ['other', 'Something else']];
 function playerSheet(pi) {
@@ -584,7 +611,7 @@ function wireHold() {
   if (holdWired) return;
   holdWired = true;
   let timer = null;
-  const target = e => { const l = e.target.closest && e.target.closest('[id^="lblP"]'); return l && store.game && store.game.online ? +l.id.slice(4) : null; };
+  const target = e => { const l = e.target.closest && e.target.closest('.playerActions'); return l && store.game && store.game.online ? +l.id.slice(4) : null; };
   document.addEventListener('pointerdown', e => {
     const pi = target(e);
     if (pi == null) return;
@@ -592,7 +619,11 @@ function wireHold() {
     timer = setTimeout(() => { timer = null; playerSheet(pi); }, 550);
   });
   const stop = () => { clearTimeout(timer); timer = null; };
-  ['pointerup', 'pointercancel', 'pointerleave', 'scroll'].forEach(n => document.addEventListener(n, stop, true));
+  document.addEventListener('click', e => {
+    const pi = target(e);
+    if (pi != null) { stop(); playerSheet(pi); }
+  });
+  ['pointerup', 'pointercancel', 'scroll'].forEach(n => document.addEventListener(n, stop, true));
   document.addEventListener('contextmenu', e => { const pi = target(e); if (pi != null) { e.preventDefault(); stop(); playerSheet(pi); } });
 }
 

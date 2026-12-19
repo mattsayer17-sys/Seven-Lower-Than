@@ -1,5 +1,7 @@
 import { trackShare } from './feedback.js';
 import { $ } from './dom.js';
+import Shed from '../engine.js';
+import { store } from './state.js';
 import { prof } from './profile.js';
 
 // ---------- daily deal ----------
@@ -58,6 +60,26 @@ const dailyNo = day => Math.round((Date.parse(day + 'T00:00:00Z') - Date.parse('
 const tries = () => { const p = prof(); return (p.dailyTry = p.dailyTry || {}); };
 const dailyTried = day => !!tries()[day] || !!prof().daily[day];
 function markDailyTry(day) { tries()[day] = 1; }
+
+// One current deal per local profile. Never send the hidden deck to the leaderboard.
+const slot = () => 'ms.dailyResume.' + store.P.cur;
+export function checkpointDaily(g) {
+  if (!g?.meta?.counted || g.meta.daily !== dayKey() || g.meta.owner !== store.P.cur || store.erased) return;
+  try {
+    localStorage.setItem(slot(), JSON.stringify({ game: g, state: g.rng.state() }));
+  } catch { /* keep playing if storage is unavailable */ }
+}
+export function savedDaily(day) {
+  if (!day || day !== dayKey() || prof().daily[day]) return null;
+  try {
+    const {game, state} = JSON.parse(localStorage.getItem(slot()));
+    if (!Number.isInteger(state) || game.meta.owner !== store.P.cur || game.meta.daily !== day ||
+        !game.meta.counted || game.online || game.players.length !== 2 ||
+        !['swap','play','over'].includes(game.phase)) return null;
+    game.rng = Shed.mulberry32(state);
+    return game;
+  } catch { return null; }
+}
 
 const dailyLine = d => (d.res === 'win' ? 'Won' : d.res === 'mouse' ? 'Shiphead' : 'Safe') + ' in ' + d.turns + ' turns' + (d.picked != null ? ', picked up ' + d.picked : '');
 
@@ -126,9 +148,11 @@ function wireShare(day) {
 function dailyTile(btnId) {
   const p = prof(), k = dayKey(), d = p.daily[k], used = dailyTried(k), st = dailyStreak(p);
   const sub = d ? 'Done' + (st > 1 ? ' · ' + st + ' day streak' : '') + '. Next deal in ' + nextDealIn()
+    : savedDaily(k) ? 'Your place is saved on this device. Finish before the next deal.'
     : used ? 'Today\'s go is used. Next deal in ' + nextDealIn()
     : 'Same cards for the whole world. Fewest turns wins.' + (st > 1 ? ' · ' + st + ' day streak' : '');
   const btn = d ? '<button class="btn primary" id="' + btnId + '">See how you ranked</button>'
+    : savedDaily(k) ? '<button class="btn primary" id="' + btnId + '">Resume Daily Deal</button>'
     : used ? '<button class="btn" id="' + btnId + '">Practise it</button>'
     : '<button class="btn primary big" id="' + btnId + '">Play today\'s deal</button>';
   return '<div class="row wdaily' + (d || used ? ' done' : '') + '"><div class="dfan sm" aria-hidden="true"><i></i><i></i><i></i></div>' +

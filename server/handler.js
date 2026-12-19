@@ -148,16 +148,25 @@ async function handle(db, uid, b, ip, ctx) {
   if (userOver) return reply({ error: 'Slow down a little' }, 429);
   if (ipOver) return reply({ error: 'Too many requests from this network' }, 429);
   if (b.op !== 'delete_me' && (b.v == null ? 1 : Number(b.v) || 0) < MIN_PROTO) return reply({ error: 'A new version of Shiphead is out. Update the app, or refresh the page, to keep playing online.', update: true }, 426);
+  if (b.op === 'apple_grant') {
+    if (!ctx?.account || await over(db, 'apple:' + uid, [6, 60])) return reply({ok:false}, 429);
+    return reply(await ctx.account());
+  }
   // Delete my account and everything that is mine (App Store 5.1.1(v)). Works with or without a name.
   // Any game I am still in is ended for the others first, so nobody is left waiting on a seat that no longer exists.
   if (b.op === 'delete_me') {
     if (b.confirm !== 'DELETE') return reply({ error: 'Confirm first' }, 400);
-    const seated = (await db.from('shed_seats').select('code').eq('user_id', uid)).data || [];
-    if (seated.length) await db.from('shed_tables').update({ status: 'over' }).in('code', seated.map(s => s.code)).eq('status', 'playing');
-    await db.from('shed_tables').delete().eq('host', uid).eq('status', 'lobby');
+    const grant = ctx?.account ? await ctx.account() : {};
+    if (grant.retry) return reply({ok:false, apple:'retry'}, 409);
+    const seats = await db.from('shed_seats').select('code').eq('user_id', uid);
+    if (seats.error) return reply({ok:false}, 500);
+    const seated = seats.data || [];
+    if (seated.length && (await db.from('shed_tables').update({status:'over'}).in('code', seated.map(s => s.code)).eq('status','playing')).error)
+      return reply({ok:false}, 500);
+    if ((await db.from('shed_tables').delete().eq('host', uid).eq('status', 'lobby')).error) return reply({ok:false}, 500);
     const del = await db.auth.admin.deleteUser(uid);
     if (del && del.error) return reply({ error: 'Could not delete, try again' }, 500);
-    return reply({ ok: true });
+    return reply({ ok: true, ...grant });
   }
   if (b.name !== undefined) {
     const nc = Names.check(cleanName(b.name));
