@@ -1,3 +1,22 @@
+- 2026-12-14: lesson starts with an empty pile; the 7 caption plays the player's lower card (4) in the same step.
+- 2026-12-14: lesson is one game: one deal, one draw order, the rules shown in turn (pickup, 7 lower, 8 skip then a 9, 2 reset, 10 burn and go again). The 10 burns a real pile.
+- 2026-12-13: lesson captions shortened (goal and swap); card moves are slower (about 1.5 s) so each move can be followed.
+- 2026-12-13: lesson restructured: each caption plays its own card move while it is read (no tap needed), and Continue appears only after the move. The separate Lock in caption is gone; the swap is one caption. tools/tutorial-audit.js passes 3 reviews; npm run verify exit 0.
+- 2026-12-13: lesson: face-down cards keep their own places (stale position reused from the last hand caused a missing face-down card); auto moves are slower and smoother; audit checks the face-down cards on screen. Passed 10 reviews.
+- 2026-12-13: lesson moves play themselves after Continue (no taps needed); the swap is shown; captions describe the move; the real game's swap hint no longer says 'One swap only'.
+- 2026-12-13: tools/tutorial-audit.js passes 3 reviews plus a run with no test clicks.
+- 2026-12-13: lesson fix: the example hands no longer overlap their face-up cards (stale slot positions were reused). tools/tutorial-audit.js checks every lesson caption against the rules (52 cards, 3 in hand, 3 face-up, 3 face-down while the draw pile has cards); passed 3 runs.
+- 2026-12-13: opening title card: original tagline restored; a real game frame sits behind the card instead of a plain green felt.
+- 2026-12-13: tools/tutorial-video.js records the Learn lesson as an MP4 (phone size, paced to caption reading time).
+- 2026-12-13: opening title card: one-line tagline ("Get rid of your cards first.") and a "Tap to start" prompt; replaces the longer tagline.
+- 2026-12-13: lesson swap wording says swap as many times as you like, then Lock in.
+- 2026-12-13: lesson swap wording now matches the game: swap as many times as you like, then Lock in (engine unchanged).
+- 2026-12-13: lesson swap step: any of the 3 face-up cards can be swapped, then press Lock in (Lock in button shown for that step only), so the 2, 7, 8 and 10 examples are reached.
+- 2026-12-13: lesson goal now states the draw rule: keep 3 cards in hand, then hand, face-up, face-down once the draw pile is empty.
+- 2026-12-13: lesson captions no longer run on a timer; each waits for Continue. The swap-first caption has no timer. Skip is now labelled Skip lesson.
+- 2026-12-13: Daily Deal ranking and turn chart only appear from 10 players, so three players no longer show "Better than 0%".
+- 2026-12-13: invisible cards now loop 2 s see-through, then 2 s solid, so the card underneath is easy to read.
+- 2026-12-13: lesson rewritten: goal stated first, CPU named as CPU, 2 resets, 7 means lower, 8 skips a go, Ace is high, 10 burns, one caption per rule.
 - 13 Dec: in the lesson's first hand, the player now makes the swap: tap a face-up card, then a hand card, and the lesson continues once it is done.
 - 2026-12-13: Standard rules card and Daily rules list now say "Ace is high" (was "A is high").
 - 13 Dec: the lesson deals three face-up and three face-down cards each, shows the swap first, then plays the three example hands.
