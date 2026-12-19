@@ -35,7 +35,11 @@ function decide(g, vary) {
   // Simulated players vary legal moves in long games instead of always leading lowest.
   if (vary && gr.length) {
     const group = gr[Math.floor(vary() * gr.length)];
-    return { type: "play", ids: group.slice(0, 1 + Math.floor(vary() * group.length)).map(c => c.id) };
+    // Preserve hand-before-table ordering. A shortened group may have left
+    // the only red response to a Joker outside the selection.
+    let count = 1 + Math.floor(vary() * group.length);
+    while (count < group.length && !Shed.canPlayGroup(g.rules, group.slice(0, count), g.pile)) count++;
+    return { type: 'play', ids: group.slice(0, count).map(c => c.id) };
   }
   return gr.length ? { type: 'play', ids: gr[0].map(c => c.id) } : { type: 'pickup' };
 }
@@ -82,6 +86,7 @@ test('online Extreme accepts four queens on a Joker and rejects black-only selec
   const row=db.t.shed_games[0],g=row.state;
   Object.assign(g,{phase:'play',draw:[],turn:0,openingRank:null,pile:[{id:53,rank:'Joker',suit:'X'}]});
   g.players[0].hand=['S','C','H','D'].map((suit,id)=>({id,rank:'Q',suit}));
+  assert.deepEqual(decide(g,()=>0.1),{type:'play',ids:[0,1,2]});
   const play=ids=>handle(db,g.seats[0],{v:3,op:'act',code,version:row.version,action:{type:'play',ids}});
   assert.equal((await play([0,1])).status,400);
   const r=await play([0,1,2,3]);
