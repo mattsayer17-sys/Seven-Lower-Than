@@ -359,6 +359,7 @@ function decide(g, seen) {
     await page.screenshot({ path: shots + '/online-start-' + nBots + '.png' });
     if (nBots === 1) {
       // Tap an opponent's name: block and report sheet (App Store 1.2). Report with block ticked reaches the server.
+      assert.match(await ev(()=>getComputedStyle(document.querySelector('#lblP1'),'::after').content),/•••/);
       await page.tap('#lblP1 .nm');
       await until(() => !!document.querySelector('#psSend'), 'report sheet');
       assert.match(await text('.sheet h2'), /Bot1/);

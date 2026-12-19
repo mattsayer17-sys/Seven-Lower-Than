@@ -34,8 +34,12 @@ async function check(browser,[width,height,top,bottom,deviceScaleFactor]) {
     }).map(n=>[n.id||n.dataset.id,n.getBoundingClientRect().toJSON()]),top,bottom);
     assert.deepEqual(bad,[],width+' '+selector+' '+JSON.stringify(bad));
   };
-  await visible('#hQuick');
   await page.waitForSelector('#boot',{hidden:true});
+  await visible('#firstName');
+  await fit('#firstNameForm input, #firstNameForm button');
+  await shot('nickname');
+  await tap('#firstRandom');
+  await visible('#hQuick');
   assert.deepEqual(await page.evaluate(()=>[innerWidth,innerHeight,...['paddingTop','paddingBottom'].map(k=>parseFloat(getComputedStyle(document.querySelector('#app'))[k]))]),[width,height,top,bottom]);
   await fit('.club button');
   await shot('home');

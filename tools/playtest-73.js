@@ -19,7 +19,12 @@ const wait = ms => new Promise(r=>setTimeout(r,ms));
       if(audio) return r.respond({contentType:'audio/mpeg',body:fs.readFileSync('dist-ios/sfx/'+audio[1])});
       return r.respond(r.isNavigationRequest()?{contentType:'text/html',body:html}:{status:204});
     });
-    const goto = () => page.goto('http://localhost/').then(()=>page.waitForSelector('#hQuick',{visible:true}));
+    const goto = async () => {
+      await page.goto('http://localhost/');
+      await page.waitForSelector('#firstRandom,#hQuick',{visible:true});
+      if (await page.$('#firstRandom')) await page.$eval('#firstRandom',b=>b.click());
+      await page.waitForSelector('#hQuick',{visible:true});
+    };
     const shot = name => page.screenshot({path:out+'/'+name+'.png'});
     const ev = (fn,...args)=>page.evaluate(fn,...args);
     const tap = s=>page.tap(s);

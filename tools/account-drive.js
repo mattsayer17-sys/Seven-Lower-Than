@@ -7,7 +7,7 @@ const url = require('node:url').pathToFileURL(require('node:path').resolve('dist
   const browser = await puppeteer.launch({ executablePath:process.env.CHROME_PATH, args:['--no-sandbox'] });
   try {
     for (const mode of ['create','reset','login']) {
-      const page = await browser.newPage();
+      const page = await (await browser.createBrowserContext()).newPage();
       await page.setRequestInterception(true);
       page.on('request',req=>/^https?:/.test(req.url()) ? req.abort() : req.continue());
       const errors = [];
@@ -35,6 +35,7 @@ const url = require('node:url').pathToFileURL(require('node:path').resolve('dist
       const wait=s=>page.waitForSelector(s,{visible:true,timeout:5000});
       const tap=async s=>{await wait(s);await page.tap(s)};
       const type=async(s,v)=>{await wait(s);await page.type(s,v)};
+      await tap('#firstRandom');
       await wait('#hProfile');
       const bounds=await page.$$eval('.club button',all=>all.filter(el=>{
         const r=el.getBoundingClientRect();return r.top<0||r.left<0||r.right>innerWidth+1||r.bottom>innerHeight+1;

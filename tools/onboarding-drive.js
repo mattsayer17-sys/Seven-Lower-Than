@@ -30,8 +30,14 @@ let steps0 = [];
   // reload races an in-memory save of the old profile.
   const afterFirstGame = async () => { await until(() => !!window.__ms && !!window.__ms.prof(), 'profile ready', 400); await ev(() => { const p = window.__ms.prof(); p.flags.welcomed = true; p.flags.knowAsked = false; p.g = 1; }); await wait(200); };
 
-  // 1. a new player's first screen is home, with "New to Shiphead?" as the first choice (Matt, 14 Dec)
+  // The first profile chooses its own name before reaching home.
   await page.goto(url);
+  await until(() => !!document.querySelector('#firstName'), 'first name');
+  await click('#firstSave');
+  assert.match(await text('#firstNameError'), /Pick a name/);
+  await page.type('#firstName','  River   Fox ');
+  await page.keyboard.press('Enter');
+  assert.equal(await ev(()=>window.__ms.prof().name),'River Fox');
   await until(() => !!document.querySelector('#hQuick'), 'home on first launch', 400);
   assert.equal(await modalOpen(), true, 'home is the first screen');
   assert.equal(await ev(() => !!document.querySelector('#coach')), false, 'no card over the table');
@@ -63,6 +69,8 @@ let steps0 = [];
   await page.goto(url);
   await until(() => !!window.__ms && !!window.__ms.prof(), 'profile after reload', 400);
   assert.equal(await ev(() => window.__ms.prof().flags.welcomed), true, 'welcomed flag kept after reload');
+  assert.equal(await ev(()=>window.__ms.prof().name),'River Fox');
+  assert.equal(await page.$('#firstName'),null);
   ok('a later visit keeps the first-launch flag, so the first-launch step is not shown again');
 
   assert.deepEqual(errors, []);

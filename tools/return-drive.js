@@ -34,6 +34,11 @@ const url = require('node:url').pathToFileURL(path.resolve(process.argv[2] || 'd
   await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
   await size(390,844);
   await page.goto(url);
+  await visible('#firstName');
+  await shot('nickname');
+  await page.tap('#firstName');
+  await page.keyboard.type('River');
+  await page.tap('#firstSave');
   await visible('#hQuick.primary');
   await shot('first');
   assert.deepEqual(await ev(()=>Array.from(document.querySelectorAll('.homeBtns button,.homeHelp button'),b=>b.id)),

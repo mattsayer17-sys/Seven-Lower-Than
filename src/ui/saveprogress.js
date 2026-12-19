@@ -166,6 +166,7 @@ async function signOutHere(back) {
     try {
       if (!canSignOut() || !owner || owner !== t.uid || !await backupSoon() || get(DIRTY) ||
           !note.isConnected || !await t.signOutHere(owner)) throw Error();
+      set('ms.signedOutHere', '1');
       for (const key of Object.keys(localStorage)) if (key.startsWith('ms.dailyResume.')) set(key, null);
       for (const key of [...SaveFields.keys, OWNER, REV, SAVED, AUTH, DIRTY, 'ms.online.session', 'ms.fb']) set(key, null);
       location.reload();

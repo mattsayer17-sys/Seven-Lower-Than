@@ -34,7 +34,13 @@ window.addEventListener('load', async () => {
     // WebKit can relaunch during simulator startup. The second launch
     // legitimately offers backup before the title animation finishes.
     await wait(() => !document.querySelector('#boot') &&
-      (visible('#hQuick') || (visible('#svBack') && visible('#svSwitch') && visible('#svMail'))), 'startup');
+      (visible('#firstName') || visible('#hQuick') || (visible('#svBack') && visible('#svSwitch') && visible('#svMail'))), 'startup');
+    if (visible('#firstName')) {
+      await screen('nickname', ['#firstName','#firstSave','#firstRandom']);
+      document.querySelector('#firstName').value = 'River';
+      click('#firstSave');
+      if (window.__ms.prof().name !== 'River') throw Error('Name was not saved');
+    }
     if (!visible('#hQuick')) {
       if (document.querySelector('#svBack').textContent.trim() !== 'Not now') throw Error('Unexpected login prompt');
       await screen('offer', ['#svMail','#svApple','#svGoogle','#svBack']);

@@ -82,6 +82,7 @@ function initDialogs() {
   });
   document.addEventListener('keydown', e => {
     if (document.querySelector('.replayPlayer') || e.key !== 'Escape' || !seen() || walking()) return;
+    if (m.querySelector('#firstNameForm')) { e.preventDefault(); $('#firstName').blur(); return; }
     const deletion = m.querySelector('#dNo,#dDone');
     if (deletion) { e.preventDefault(); deletion.click(); return; }
     const b = ['#svBack', '#svDone', '#qBack', '#stayGame', '#dX', '#dClose', '#pmDone', '#tblLeave', '#rClose', '#lClose', '#lgClose', '#pClose', '#olClose', '#lvStay'].map(s => m.querySelector(s)).find(Boolean);

@@ -16,9 +16,31 @@ import { showHome } from './home.js';
 import { hideTableRules } from './tablerules.js';
 import { guideHTML } from './guide.js';
 
-// First launch: nothing stands between opening the app and playing. The cards are already dealt.
-// Once the deal settles, a small card on the felt (not a pop-up) offers the rules. Ignoring it is fine:
-// your first move puts it away. No name is asked here; one is suggested and only shown when going online.
+function firstName(p, finish) {
+  showModal('<form id="firstNameForm"><h2>What should we call you?</h2>' +
+    '<p>Choose a nickname for online games and the Daily Deal leaderboard. You can change it in My account.</p>' +
+    '<div class="inp"><input id="firstName" aria-label="Display name" placeholder="Enter your name" maxlength="' + Names.MAX +
+    '" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-describedby="firstNameError"></div>' +
+    '<div class="note err" id="firstNameError" role="status"></div>' +
+    '<button type="submit" id="firstSave" class="btn primary big">Save name</button>' +
+    '<button type="button" id="firstRandom" class="lnk">Use a random nickname</button></form>');
+  const field = $('#firstName'), error = $('#firstNameError');
+  field.oninput = () => { error.textContent = ''; };
+  $('#firstNameForm').onsubmit = e => {
+    e.preventDefault();
+    const result = Names.check(field.value);
+    if (!result.ok || /^(you|player\s*\d*)$/i.test(result.name)) {
+      error.textContent = result.error || 'Choose a different nickname';
+      field.focus({preventScroll:true});
+      return;
+    }
+    field.blur();
+    p.name = result.name;
+    finish();
+  };
+  $('#firstRandom').onclick = () => { field.value = Names.suggest(); $('#firstSave').click(); };
+}
+
 export function maybeWelcome() {
   const p = prof();
   if (!p || (FAST && !window.__MS_WELCOME)) return false;
@@ -27,17 +49,26 @@ export function maybeWelcome() {
   // an online game is play already: no getting-started card over someone else's cards, now or later
   if (!p.flags.welcomed && !p.flags.offer && p.g === 0 && (store.remote || (store.game && store.game.online))) { p.flags.welcomed = true; p.flags.knowAsked = true; save(); return true; }
   if (store.tour || store.demo || store.ui.intro || store.ui.busy || !$('#modal').classList.contains('hidden')) return false;
-  // first launch: play straight away on the standard game, with one cue on the felt (Matt, 12 Dec)
-  // 14 Dec (Matt's first-open spec): one card, "New to Shiphead?". The demo, or X to dismiss for good, then Daily Deal or Play.
-  // The flags are set as the card appears, so it is never shown again whichever way it is closed.
   if (!p.flags.welcomed && !p.flags.offer && p.g === 0) {
-    p.flags.welcomed = true;
-    p.flags.knowAsked = true;
-    if (!p.name || p.name === 'Player 1' || p.name === 'You') p.name = Names.suggest();
-    if (!loadedSettings) useStandard();
-    save();
-    updateStats();
-    showHome();
+    const finish = () => {
+      p.flags.welcomed = true;
+      p.flags.knowAsked = true;
+      if (!loadedSettings) useStandard();
+      save();
+      updateStats();
+      showHome();
+    };
+    const params = new URLSearchParams(location.search);
+    let returning = false;
+    try { returning = !!localStorage.getItem('ms.signedOutHere'); } catch {}
+    if (!p.name || p.name === 'Player 1' || p.name === 'You') {
+      if (!returning && !['play','code','error','join'].some(k => params.has(k))) {
+        firstName(p, finish);
+        return true;
+      }
+      p.name = Names.suggest();
+    }
+    finish();
     return true;
   }
   // after the first game is counted: the "Played Shiphead before?" question, asked once

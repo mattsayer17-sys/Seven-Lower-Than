@@ -21,6 +21,7 @@ const assert = require('node:assert/strict');
     await page.setViewport({width:393,height:645,hasTouch:true});
     await page.goto(url);
     await page.waitForSelector('#boot',{hidden:true});
+    await tap('#firstRandom');
     await visible('#hQuick.primary');
     await tap('#hDaily');
     await visible('#dDeal');

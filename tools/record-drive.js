@@ -24,6 +24,7 @@ const db=new FakeDb();
   });
   await page.goto(url);
   const tap=async s=>{await page.waitForSelector(s,{visible:true});await page.tap(s);};
+  await tap('#firstRandom');
   const email=async()=>{
     await tap('#svMail');await page.type('#svEmail','test@example.com');await tap('#svSend');
     await page.waitForSelector('#svCode');await page.type('#svCode','123456');await tap('#svSend');

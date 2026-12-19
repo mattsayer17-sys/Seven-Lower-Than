@@ -164,8 +164,11 @@ input[type=checkbox]{width:22px;height:22px;accent-color:#c9a56a;flex:none;margi
 .tick{display:flex;align-items:center;gap:8px;font-size:13px;color:#cfc9b9;margin:10px 0 0}
 [id^="lblP"]{-webkit-touch-callout:none}
 .lbl.cpu.playerActions{pointer-events:auto;cursor:pointer;touch-action:manipulation;z-index:12;max-width:calc(100% - 24px);font-family:inherit}
-.playerActions::after{content:"Report / Block";color:var(--brass2);flex:none}
-.playerActions.c::after{content:"•••"}
+.playerActions::after{content:"•••";color:var(--brass2);flex:none;letter-spacing:1px}
+#firstNameForm .inp{margin:14px 0 4px}
+#firstNameForm .btn{width:100%;margin-top:10px}
+#firstNameForm .lnk{display:block;margin:10px auto 0;min-height:40px}
+#firstNameForm .note:empty{display:none}
 .playerActions::before{content:"";position:absolute;inset:-7px 0}
 .localPlayer{margin-top:12px}
 .localPlayer summary{cursor:pointer;color:var(--brass2);padding:10px 0}

@@ -23,6 +23,8 @@ const url = require('node:url').pathToFileURL(require('node:path').resolve(proce
       }};
     });
     await page.goto(url);
+    await page.waitForSelector('#boot',{hidden:true});
+    await page.tap('#firstRandom');
     await page.waitForSelector('#hQuick');
     assert.equal(await page.evaluate(()=>localStorage.getItem('ms.backupLaunch')),'first');
     await page.reload();

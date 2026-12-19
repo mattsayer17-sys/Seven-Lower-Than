@@ -67,7 +67,7 @@ for ((i=0;i<240;i++)); do
   case "$result" in
     PASS) exit 0 ;;
     FAIL*) break ;;
-    offer\ *|home\ *|login\ *|password\ *|history\ *|account\ *|signin\ *|guide\ *|daily\ *|lesson\ *|setup\ *|swap\ *|play\ *) capture_screen "$out/${result%% *}.png" ;;
+    nickname\ *|offer\ *|home\ *|login\ *|password\ *|history\ *|account\ *|signin\ *|guide\ *|daily\ *|lesson\ *|setup\ *|swap\ *|play\ *) capture_screen "$out/${result%% *}.png" ;;
   esac
 done
 capture_screen "$out/failed.png" || true
