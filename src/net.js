@@ -31,9 +31,7 @@
       if (cfg.testSignIn) { keep(await cfg.testSignIn()); return; }
       // With captcha switched on in Supabase Auth, a new anonymous account needs a Turnstile token (cfg.captcha supplies it)
       const body = { data: {} };
-      // If the check itself fails (script blocked, widget error), try without it: that works while captcha is off in
-      // Supabase, and is refused cleanly once it is on, so a Turnstile problem can never be worse than no Turnstile.
-      if (cfg.captcha) { try { body.gotrue_meta_security = { captcha_token: await cfg.captcha() }; } catch (e) { /* go on without */ } }
+      if (cfg.captcha) body.gotrue_meta_security = { captcha_token: await cfg.captcha() };
       const r = await fetch(base + '/auth/v1/signup', { method: 'POST', headers: plain, body: JSON.stringify(body) });
       if (!r.ok) throw new Error('Could not sign in');
       keep(await r.json());

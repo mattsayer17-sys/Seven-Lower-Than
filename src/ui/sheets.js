@@ -72,7 +72,7 @@ function initDialogs() {
   m.addEventListener('change', after);
   // Tab and Shift+Tab wrap round inside an open sheet, so focus never drops out to the page behind
   document.addEventListener('keydown', e => {
-    if (document.querySelector('.replayPlayer') || e.key !== 'Tab' || !seen() || walking()) return;
+    if (document.querySelector('.replayPlayer, .securityCheck[open]') || e.key !== 'Tab' || !seen() || walking()) return;
     const f = [...m.querySelectorAll('button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])')].filter(x => !x.disabled && x.offsetParent !== null && x.tabIndex >= 0);
     if (!f.length) return;
     const first = f[0],
@@ -81,7 +81,7 @@ function initDialogs() {
     if (e.shiftKey && (a === first || !m.contains(a))) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && (a === last || !m.contains(a))) { e.preventDefault(); first.focus(); }
   });
   document.addEventListener('keydown', e => {
-    if (document.querySelector('.replayPlayer') || e.key !== 'Escape' || !seen() || walking()) return;
+    if (document.querySelector('.replayPlayer, .securityCheck[open]') || e.key !== 'Escape' || !seen() || walking()) return;
     if (m.querySelector('#firstNameForm')) { e.preventDefault(); $('#firstName').blur(); return; }
     const deletion = m.querySelector('#dNo,#dDone');
     if (deletion) { e.preventDefault(); deletion.click(); return; }

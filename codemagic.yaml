@@ -42,6 +42,8 @@ workflows:
           if [ "$CM_TAG" = "ios-1.0-b26-retry1" ] || [ "$BUILD_NUMBER" = 27 ]; then number=26; fi
           # The first 45 run stopped during web tests, before signing or uploading.
           if [ "$CM_TAG" = "ios-1.0-b45-retry1" ]; then number=45; fi
+          # Build 45 used Codemagic index 46 on retry.
+          if [ "$CM_TAG" = "ios-1.0-b46" ]; then number=46; fi
           echo "TestFlight build $number"
           cd ios/App && agvtool new-version -all "$number"
       - name: Build the app

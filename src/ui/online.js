@@ -104,48 +104,69 @@ const botPause = ev => {
 };
 let transport = null;
 
-// An invisible Cloudflare Turnstile check, only when a new online account is made. Loaded on first use, never for solo play.
-// On the website it runs in the page. In the iPhone app the page address is the app's own (not a web address Turnstile
-// accepts), so the check runs in a small frame of playshiphead.com/ts and posts the token back (7 Dec: build 5 hung here).
-// Either way it gives up after 20 s with no answer, and sign-in then carries on without it (see net.js).
-const TS_WAIT = 20000;
+// Keep the widget mounted while Turnstile decides whether it needs a tap.
+// Promoting its dialog to the top layer leaves the live iframe in place.
 function turnstileToken() {
   const web = /^https?:$/.test(location.protocol) && !/^(capacitor|ionic)$/i.test(location.hostname);
   return new Promise((resolve, reject) => {
-    let done = false, box = null;
-    const finish = (ok, v) => { if (done) return; done = true; clearTimeout(timer); window.removeEventListener('message', onMsg); if (box) box.remove(); ok ? resolve(v) : reject(new Error('Could not sign in')); };
-    const timer = setTimeout(() => finish(false), TS_WAIT);
+    const dialog = document.createElement('dialog');
+    dialog.className = 'securityCheck';
+    dialog.setAttribute('aria-label', 'Security check');
+    dialog.innerHTML = '<strong>Complete the security check</strong><button class="btn" type="button">Cancel</button>';
+    const cancel = dialog.querySelector('button');
+    const box = document.createElement(web ? 'div' : 'iframe');
+    box.title = 'Security check';
+    let done = false, widget;
+    const finish = (token, message = 'Security check failed. Please try again.') => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      window.removeEventListener('message', onMsg);
+      if (dialog.open) dialog.close();
+      dialog.remove();
+      if (token) resolve(token);
+      else reject(Object.assign(new Error(message), { code: 'SECURITY_CHECK' }));
+      if (widget != null) window.turnstile.remove?.(widget);
+    };
+    const timeout = () => finish(null, 'Security check timed out. Please try again.');
+    let timer = setTimeout(timeout, 20000);
+    const show = () => {
+      if (done || dialog.open) return;
+      clearTimeout(timer);
+      timer = setTimeout(timeout, 90000);
+      dialog.showModal();
+    };
+    cancel.onclick = dialog.oncancel = () => finish(null, 'Security check cancelled. Try again when ready.');
     const onMsg = e => {
-      if (!box || e.source !== box.contentWindow || e.origin !== 'https://playshiphead.com' || !e.data || !e.data.shTurnstile) return;
-      if (e.data.shTurnstile === 'ok') finish(true, e.data.token);
-      else if (e.data.shTurnstile === 'show') { if (box) box.style.cssText += ';width:310px;height:72px'; }
-      else finish(false);
+      if (e.source !== box.contentWindow || e.origin !== 'https://playshiphead.com' || !e.data?.shTurnstile) return;
+      if (e.data.shTurnstile === 'ok') finish(e.data.token);
+      else if (e.data.shTurnstile === 'show') show();
+      else finish();
     };
     if (!web) {
       window.addEventListener('message', onMsg);
-      box = document.createElement('iframe');
       box.src = 'https://playshiphead.com/ts';
-      box.title = 'Security check';
-      box.style.cssText = 'position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:99;border:0;width:1px;height:1px;background:transparent';
-      document.body.appendChild(box);
-      return;
     }
+    dialog.insertBefore(box, cancel);
+    document.body.appendChild(dialog);
+    if (!web) return;
     const go = () => {
-      box = document.createElement('div');
-      box.style.cssText = 'position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:99';
-      document.body.appendChild(box);
-      window.turnstile.render(box, {
-        sitekey: CFG.turnstile, appearance: 'interaction-only',
-        callback: t => finish(true, t),
-        'error-callback': () => finish(false),
-      });
+      if (done) return;
+      try {
+        widget = window.turnstile.render(box, {
+          sitekey: CFG.turnstile, appearance: 'interaction-only',
+          callback: token => finish(token),
+          'before-interactive-callback': show,
+          'error-callback': () => finish(),
+        });
+      } catch { finish(); }
     };
     if (window.turnstile) return go();
     const s = document.createElement('script');
     s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
     s.async = true;
     s.onload = go;
-    s.onerror = () => finish(false);
+    s.onerror = () => finish();
     document.head.appendChild(s);
   });
 }

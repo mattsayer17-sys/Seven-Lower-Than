@@ -253,7 +253,7 @@ function passwordForm(back, done, owner = null, current = false) {
     try {
       r = create ? await t.setPassword(password, owner) :
         await t.passwordSignIn($('#passEmail').value.trim().toLowerCase(), password);
-    } catch { r = { error:'Check your connection and try again.' }; }
+    } catch (err) { r = { error: err?.code === 'SECURITY_CHECK' ? err.message : 'Check your connection and try again.' }; }
     if (!form.isConnected) return;
     if (!r.ok) {
       note.textContent = signInMessage(r.error);
@@ -298,7 +298,7 @@ function emailStep(signin, back, email = '', purpose = '', initial = '', done = 
     try {
       r = verify ? await t.verifyCode(addr, $('#svCode').value, signin ? 'email' : 'email_change') :
         signin ? await t.sendSignIn(addr) : await t.addEmail(addr);
-    } catch { r = { error: 'Check your connection and try again.' }; }
+    } catch (err) { r = { error: err?.code === 'SECURITY_CHECK' ? err.message : 'Check your connection and try again.' }; }
     if (!form.isConnected) return;
     if (!r.ok) {
       note.textContent = signInMessage(r.error);
