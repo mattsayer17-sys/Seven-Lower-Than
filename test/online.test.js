@@ -77,6 +77,17 @@ test('refresh only returns something when the game moved', async () => {
   assert.equal(await cs[0].refresh(), null);
 });
 
+test('online Extreme accepts four queens on a Joker and rejects black-only selections',async()=>{
+  const {db,code}=await setup(3,{format:'extreme'});
+  const row=db.t.shed_games[0],g=row.state;
+  Object.assign(g,{phase:'play',draw:[],turn:0,openingRank:null,pile:[{id:53,rank:'Joker',suit:'X'}]});
+  g.players[0].hand=['S','C','H','D'].map((suit,id)=>({id,rank:'Q',suit}));
+  const play=ids=>handle(db,g.seats[0],{v:3,op:'act',code,version:row.version,action:{type:'play',ids}});
+  assert.equal((await play([0,1])).status,400);
+  const r=await play([0,1,2,3]);
+  assert.equal(r.status,200,r.body.error);
+  assert.equal(db.t.shed_games[0].state.pile.length,0);
+});
 test('Build 34 can still take a forced pickup when only a new Joker play is available',async()=>{
   for (const rank of ['8','Joker']) {
     const {db,code}=await setup(2,{format:'extreme'});

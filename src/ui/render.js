@@ -492,7 +492,7 @@ function render() {
   if (reminder && $('#actions button:not(.hidden)')) reminder.remove();
   syncMirror(g, { tap: tapIds, dim: dimIds, picking: myTurn && z === 'down',
     taking: myTurn && z === 'up' && !!g.pile.length && !g.openingRank ?
-      new Set(me.up.filter(c => !Shed.canPlayCard(g.rules,c,g.pile)).map(c => c.id)) : null });
+      new Set(me.up.filter(c => !humanLegal(c)).map(c => c.id)) : null });
   beatCheck();
 }
 
@@ -514,7 +514,7 @@ function statusText() {
   if (!store.settings.tips && g.phase !== 'over' && !(g.phase === 'play' && g.players[0].out)) return g.phase === 'play' ? (g.turn !== 0 ? g.players[g.turn].name + '…' : 'Your turn') : '';
   if (g.phase === 'swap') {
     if (store.ui.busy) return '';
-    if (store.ui.swapSel == null && g.rules.ranks.Joker) return 'Extreme \u00b7 Joker needs red or another Joker';
+    if (store.ui.swapSel == null && g.rules.ranks.Joker) return 'Extreme \u00b7 Include red or play a Joker';
     if (store.ui.swapSel == null) return 'Tap either row to swap or lock in';
     return g.players[0].up.some(c => c.id === store.ui.swapSel) ? 'Choose a hand card to swap' : 'Choose a face-up card to swap';
   }
@@ -540,7 +540,7 @@ function statusText() {
     z = Shed.zone(g, me);
   if (z === 'up' && g.pile.length && !Shed.canAnyPlay(g,0)) return 'Tap a face-up card to take with the pile';
   if (g.follow && g.follow.pi === 0) return 'Another ' + g.follow.rank + '? Try a face-down card';
-  if (Shed.effectiveTop(g.rules,g.pile)?.rank==='Joker' && z !== 'down') return 'Red only, even Stingers, or another Joker';
+  if (Shed.effectiveTop(g.rules,g.pile)?.rank==='Joker' && z !== 'down') return 'Include at least one red card or play a Joker';
   if (g.openingRank) return 'Your turn. Open with ' + g.openingRank;
   if (z === 'down') return 'Pick a hidden card';
   const top = Shed.effectiveTop(g.rules, g.pile);

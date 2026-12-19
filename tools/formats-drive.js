@@ -13,7 +13,9 @@ fs.mkdirSync(out,{recursive:true});
  await p.goto(require('node:url').pathToFileURL(require('path').resolve('dist-ios/index.html')).href);
  const click=async sel=>{await p.waitForSelector(sel,{visible:true});await p.$eval(sel,e=>e.click())};
  const shot=name=>p.screenshot({path:out+'/'+name+'.png'});
+ assert.match(await p.$eval('.btag',e=>e.textContent),/Sh\*\*head or Shed/);
  await click('#boot');await p.waitForSelector('#boot',{hidden:true});
+ await click('#firstRandom');
  await p.waitForSelector('#hPlay',{visible:true});
  for(const [width,height] of [[320,568],[375,667],[390,844],[393,852],[430,932],[844,390],[1024,1366]]){
    await p.setViewport({width,height,hasTouch:true,isMobile:true});
@@ -55,7 +57,30 @@ fs.mkdirSync(out,{recursive:true});
  });
  await new Promise(r=>setTimeout(r,800));
  await shot('joker');
- assert.match(await p.$eval('#status',e=>e.textContent),/Red only, even Stingers, or another Joker/);
+ assert.match(await p.$eval('#status',e=>e.textContent),/Include at least one red card or play a Joker/);
+ const ids=await p.evaluate(()=>{
+   const g=__ms.game(),me=g.players[0];
+   const cards=[...g.pile,...g.draw,...g.players.flatMap(q=>[...q.hand,...q.up,...q.down])];
+   const take=(rank,suit)=>cards.splice(cards.findIndex(c=>c.rank===rank&&(!suit||suit===c.suit)),1)[0];
+   g.draw=[];g.pile=[take('Joker')];
+   const queens=['H','S','C','D'].map(s=>take('Q',s));
+   me.hand=[take('2','S'),take('6','H'),take('8','D'),...queens,take('Joker')];
+   me.up=[take('4','S'),take('10','C'),take('A','D')];
+   me.down=cards.splice(0,3);
+   for(const q of g.players.slice(1)){q.hand=cards.splice(0,7);q.up=cards.splice(0,3);q.down=cards.splice(0,3)}
+   g.burned=cards;__ms.ui().sel=[];__ms.render();
+   return queens.map(c=>c.id);
+ });
+ const tapQ=i=>click('.card[data-id="'+ids[i]+'"]');
+ const button=()=>p.$eval('#bPlay',e=>e.textContent);
+ await tapQ(1);
+ assert.equal(await button(),'Play 4 Qs');
+ await new Promise(r=>setTimeout(r,550));await shot('joker-queens');
+ await tapQ(0);assert.equal(await button(),'Play 3 Qs, keep 1');
+ await tapQ(3);assert.equal(await button(),'Play 3 Qs, keep 1');
+ await tapQ(2);assert.equal(await button(),'Play 2 Qs, keep 2');
+ await tapQ(0);await tapQ(2);await click('#bPlay');
+ await p.waitForFunction(()=>__ms.game().lastEvent?.burned && __ms.game().lastEvent.cards.length===4);
  assert.deepEqual(errors,[]);
  console.log('PASS formats, persistence, deck, Joker prompt');
  } finally {await b.close()}

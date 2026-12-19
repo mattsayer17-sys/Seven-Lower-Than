@@ -11,7 +11,7 @@ let keys = null;
 const short = {
   reset:'Reset, pile stays', lower:'Same or lower', skip:'Skip next', burn:'Burn, go again',
   transparent:'Invisible', stinger:'Stinger', reverse:'Reverse', again:'Go again',
-  pickup:'Next takes pile', redNext:'Red next', blackNext:'Black next', joker:'Red or Joker'
+  pickup:'Next takes pile', redNext:'Red next', blackNext:'Black next', joker:'Include red or Joker'
 };
 
 export function startReminder() {
@@ -66,7 +66,7 @@ export function showTableRules() {
   const notes = [];
   if (effects.includes('transparent')) notes.push('Invisible? Use the card underneath.');
   if (effects.includes('stinger')) notes.push('Match a Stinger' + (effects.includes('transparent') ? ' or play invisible' : '') + '.');
-  if (r.ranks.Joker) notes.push('No Joker on 3 or 7.');
+  if (r.ranks.Joker) notes.push('No Joker on 3 or 7. Matching black cards can join a red card after a Joker.');
   if (!r.fourOfAKindBurns) notes.push('Four of a kind stays in play.');
   notes.push(r.blindFollow ? 'Try a blind match before the next play. Keep only the missed card.' : 'One blind flip per turn.');
   const c = document.createElement('section');

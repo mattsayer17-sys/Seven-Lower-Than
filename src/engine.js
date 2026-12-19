@@ -243,19 +243,28 @@
     return z === 'hand' || z === 'up' ? p[z] : [];
   }
 
+  // Callers supply a non-empty group of one rank. Only a Joker tests colour collectively.
+  function canPlayGroup(rules, cards, pile) {
+    const top = effectiveTop(rules, pile);
+    if (top && effect(rules, top) === 'joker') return cards.some(c => canPlayCard(rules, c, pile));
+    return cards.every(c => canPlayCard(rules, c, pile));
+  }
+
   function legalGroups(g, pi) {
     const p = g.players[pi], z = zone(g, p);
     if (!z || z === 'down') return [];
     const by = {};
+    const top = effectiveTop(g.rules, g.pile);
+    const joker = top && effect(g.rules, top) === 'joker';
     for (const c of playPool(g, p)) {
-      if (!canPlayCard(g.rules,c,g.pile)) continue;
-      if (p.up.includes(c) && p.hand.some(h=>!canPlayCard(g.rules,h,g.pile))) continue;
+      if (g.openingRank && c.rank !== g.openingRank) continue;
+      if (!joker && !canPlayCard(g.rules,c,g.pile)) continue;
+      if (!joker && p.up.includes(c) && p.hand.some(h=>!canPlayCard(g.rules,h,g.pile))) continue;
       (by[c.rank] = by[c.rank] || []).push(c);
     }
-    const out = [];
-    for (const r of Object.keys(by)) if ((!g.openingRank || r === g.openingRank) && canPlayCard(g.rules, by[r][0], g.pile)) out.push(by[r]);
-    return out;
+    return Object.values(by).filter(group => !joker || canPlayGroup(g.rules, group, g.pile));
   }
+
   function canAnyPlay(g, pi) {
     const p = g.players[pi], z = zone(g, p);
     if (z === 'down') return true;
@@ -397,20 +406,17 @@
     g.follow = null;
     afterPlay(g, f.pi, f.last, false, {}, f.count);
   }
-  // A late addition is part of the original group. It must also satisfy
-  // the Joker under that group, including through invisible cards.
-  function meetsOriginalDemand(g, ev, c) {
-    if (RED[c.suit] || effect(g.rules, c) === 'joker') return true;
-    const before = g.pile.slice(0, -(ev.count || ev.cards.length));
-    const top = effectiveTop(g.rules, before);
-    return !top || effect(g.rules, top) !== 'joker';
+  // An accepted group already met the Joker demand. Invisible matches
+  // can still join that group while the Joker stays active for the next player.
+  function legalAddition(g, c) {
+    return canPlayCard(g.rules, c, g.pile) || effect(g.rules, c) === 'transparent';
   }
   function canAdd(g, pi, c) {
     const ev = g.lastEvent, top = g.pile[g.pile.length - 1];
     return !!(g.phase === 'play' && !g.follow && g.turn !== pi && ev && ev.type === 'play' &&
       ev.pi === pi && !ev.burned && !ev.forced && !g.players[pi].out && top &&
       top.id === ev.cards[ev.cards.length - 1].id && c && !c.hidden && c.rank === top.rank &&
-      playPool(g, g.players[pi]).includes(c) && meetsOriginalDemand(g, ev, c) && canPlayCard(g.rules, c, g.pile));
+      playPool(g, g.players[pi]).includes(c) && legalAddition(g, c));
   }
 
   function play(g, pi, cardIds) {
@@ -426,10 +432,10 @@
     if (cards.some(c => c.rank !== cards[0].rank)) return { ok: false, err: 'mixed ranks' };
     if (g.openingRank && cards[0].rank !== g.openingRank) return { ok: false, err: 'wrong opening rank' };
     if (cards.some(c => p.up.includes(c)) && !p.hand.every(c => cardIds.includes(c.id))) return { ok: false, err: 'bad cards' };
-    if (cards.some(c=>!canPlayCard(g.rules,c,g.pile) || (add && !meetsOriginalDemand(g, g.lastEvent, c)))) {
+    if (add ? !cards.every(c => legalAddition(g, c)) : !canPlayGroup(g.rules, cards, g.pile)) {
       // An attempted single table card commits the turn, like a missed blind flip.
       // A held card, a pair or an out-of-turn add cannot take a table card.
-      if (!add && z === 'up' && cards.length === 1 && g.pile.length)
+      if (!add && z === 'up' && cards.length === 1 && g.pile.length && !legalGroups(g, pi).flat().includes(cards[0]))
         return pickUp(g, pi, false, cards[0].id);
       return { ok:false, err:'illegal' };
     }
@@ -583,7 +589,7 @@
     // blocked card only on the face-up turn. Forced card effects are separate.
     const table = zone(g,p) === 'up';
     const face = faceId != null ? p.up.find(c => c.id === faceId) : table && !force ? p.up[0] : null;
-    if (faceId != null && (!table || !face || canPlayCard(g.rules,face,g.pile) || g.openingRank))
+    if (faceId != null && (!table || !face || legalGroups(g, pi).flat().includes(face) || g.openingRank))
       return { ok:false, err:'bad face-up attempt' };
     takeTurn(g, pi);
     const stung = stungTop(g);
@@ -690,6 +696,9 @@
       for (const group of sorted) if (group.length > 1) options.push(group.slice(0, 1));
       if (options.length) pick = options[(g.repeats - 3) % options.length];
     }
+    // A strategy may shorten a group to a black-only prefix. Restore the
+    // complete legal group, including any required hand cards before face-up.
+    if (!canPlayGroup(r, pick, g.pile)) pick = groups.find(group => group.includes(pick[0]));
     return { kind: 'play', ids: pick.map(c => c.id) };
   }
 
@@ -701,6 +710,6 @@
     return play(g, pi, d.ids);
   }
 
-  const api = { formatOptions, actionRanks, finalResult, canAct, canAdd, FIXED, PICKABLE, playPool, sortHand, SUITS, RED, EFFECTS, EFFECT_INFO, RANK_LIST, validateCustom, describeRule, makeRuleset, newGame, swap, cpuSwap, startPlay, zone, legalGroups, canAnyPlay, canPlayCard, play, playBlind, raceTap, followDone, pickUp, cpuChoose, cpuTurn, effectiveTop, power, effect, mulberry32 };
+  const api = { formatOptions, actionRanks, finalResult, canAct, canAdd, FIXED, PICKABLE, playPool, sortHand, SUITS, RED, EFFECTS, EFFECT_INFO, RANK_LIST, validateCustom, describeRule, makeRuleset, newGame, swap, cpuSwap, startPlay, zone, legalGroups, canAnyPlay, canPlayCard, canPlayGroup, play, playBlind, raceTap, followDone, pickUp, cpuChoose, cpuTurn, effectiveTop, power, effect, mulberry32 };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Shed = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -756,7 +756,7 @@ function showOnline(opts) {
 // The table's rules as a player new to it needs them: "Standard rules", or "Standard rules, plus:" and only the differences, in gold.
 function rulesBrief(opts) {
   if (opts.format === 'extreme') return '<strong>Extreme &middot; Two Jokers in play</strong>' +
-    '<div class="hl">Follow a Joker with red or another Joker.</div><div>3 stings &middot; 4 is invisible &middot; 8 skips</div>';
+    '<div class="hl">Follow a Joker with another Joker or at least one red card. Matching black cards can join it.</div><div>3 stings &middot; 4 is invisible &middot; 8 skips</div>';
   if (opts.format === 'classic') return '<strong>Classic</strong><div>2 resets &middot; 7 lowers &middot; 8 skips &middot; 10 burns</div>';
   if (opts.format && formats[opts.format]) return '<small>'+formats[opts.format][0]+'</small>'+Meta.summarise(opts).map(line=>'<div class="hl">'+esc(line)+'</div>').join('');
   const lines = Meta.houseLines(opts);

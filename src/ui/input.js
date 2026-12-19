@@ -96,12 +96,17 @@ function humanTap(id) {
   buzz('tick');
   // Pairs (Matt, 11 Dec): the first tap lifts every card of that rank. Tap a lifted card to keep it back, or tap a kept
   // card to add it again. Play sends whatever is lifted, so you can play 1, 2, 3 or all of a rank.
-  const pool = Shed.playPool(g, me).filter(card=>Shed.canPlayCard(g.rules,card,g.pile));
+  const pool = Shed.legalGroups(g, 0).flat();
   const sel = store.ui.sel;
   if (sel.length && sel.includes(id)) {
     if (sel.length === 1) return humanPlay(null, 'repeat');
     // Keeping a hand card back also keeps every face-up card back.
-    store.ui.sel = sel.filter(x => x !== id && (!me.hand.includes(c) || me.hand.includes(findCard(x))));
+    const remaining = sel.filter(x => x !== id && (!me.hand.includes(c) || me.hand.includes(findCard(x))));
+    if (remaining.length && !Shed.canPlayGroup(g.rules, remaining.map(x => findCard(x)), g.pile)) {
+      hint('Keep at least one red card in the play');
+      return;
+    }
+    store.ui.sel = remaining;
     if (!store.ui.sel.length) { render(); return; }
     hint('Kept one back. Play ' + store.ui.sel.length + ' ' + c.rank + (store.ui.sel.length > 1 ? 's' : ''));
     render();

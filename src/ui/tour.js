@@ -287,7 +287,7 @@ async function formatLesson(g) {
       stinger: 'They match your stinger. A 2 or 10 would not work.',
       redNext: 'They need a red card or an invisible card.',
       blackNext: 'They need a black card or an invisible card.',
-      joker: 'They need a heart, a diamond or another Joker.'
+      joker: 'They need another Joker or at least one red card. Matching black cards can join it.'
     }[effect];
     const title = rank + ' on ' + top.rank;
     await explain(title, Meta.effectText(rules, rank));

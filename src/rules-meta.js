@@ -120,12 +120,12 @@ function describeChange(change, opts) {
 function effectText(r, rank) {
   const e = r.ranks[rank].effect;
   if (e === 'burn') return 'Burns the pile. Discard it and go again';
-  if (e === 'joker') return 'Play on anything except a 3 or 7, including an 8 or Joker. Follow with a heart, diamond or another Joker.';
-  if (e === 'transparent' && r.ranks.Joker) return 'Invisible. The card underneath still counts. Must be red after a Joker.';
+  if (e === 'joker') return 'Play on anything except a 3 or 7, including an 8 or Joker. Play another Joker or include at least one red card. Matching black cards can join it.';
+  if (e === 'transparent' && r.ranks.Joker) return 'Invisible. The card underneath still counts. After a Joker, include at least one red 4.';
   if (e !== 'stinger') return Shed.EFFECT_INFO[e];
   const invisible = Shed.RANK_LIST.filter(k => r.ranks[k].effect === 'transparent');
   const exception = invisible.length ? ' or an invisible ' + invisible.join(' or ') : '';
-  return (r.ranks.Joker ? 'Stinger. Only a red ' + rank + ' can follow a Joker. ' : 'Stinger. ') + 'Only another ' + rank + exception + ' can follow. No 2 or 10. Discard the stinger on pickup.';
+  return (r.ranks.Joker ? 'Stinger. After a Joker, include a red ' + rank + '. ' : 'Stinger. ') + 'Only another ' + rank + exception + ' can follow. No 2 or 10. Discard the stinger on pickup.';
 }
 
 // One line per active rule, for showing the table's current rules.
@@ -175,7 +175,7 @@ function nonStandardHint(ruleset, rank) {
 // The caption under a special card the first time it lands in a game: every special card, standard ones too (Matt, 12 Dec).
 function effectHint(ruleset, rank) {
   const e = ruleset && ruleset.ranks && ruleset.ranks[rank] && ruleset.ranks[rank].effect;
-  if (e === 'joker') return 'Play red or another Joker';
+  if (e === 'joker') return 'Include red or play another Joker';
   if (!e || !SHORT[e]) return null;
   if (e === 'stinger') {
     const invisible = Shed.RANK_LIST.filter(k => ruleset.ranks[k].effect === 'transparent');

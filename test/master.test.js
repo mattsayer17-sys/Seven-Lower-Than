@@ -52,16 +52,16 @@ test('private black Stinger on Joker retained, next player learns no face',()=>{
   assert.ok(!v.lastEvent.cards && !v.lastEvent.card);
   assert.equal(T.projectView(g,0).lastEvent.cards[0].rank,'3');
 });
-test('Joker plays from all three zones and AI chooses only red after it',()=>{
+test('Joker plays from all three zones and AI plays both matching colours after it',()=>{
   for(const zone of ['hand','up','down']){
     const g=end();
     g.players[0][zone]=[card('Joker',52,'X'),card('5',4)];
     const r=zone==='down'?S.playBlind(g,0,52):S.play(g,0,[52]);
     assert.ok(r.ok);
     g.players[1].hand=[card('9',8,'C'),card('9',9,'H')];
-    assert.deepEqual(S.cpuChoose(g,1).ids,[9]);
-    assert.equal(S.play(g,1,[8,9]).ok,false);
-    assert.ok(S.play(g,1,[9]).ok);
+    assert.deepEqual(S.cpuChoose(g,1).ids,[8,9]);
+    assert.equal(S.play(g,1,[8]).ok,false);
+    assert.ok(S.play(g,1,[8,9]).ok);
   }
 });
 test('either seat can win the race, final mismatch is public and keeps only that card',()=>{
@@ -146,17 +146,60 @@ test('three blind cards allow a second tap while Matt has not committed a move',
   assert.ok(T.applyAction(g,'a',{type:'blind',id:11}).event.matched);
   assert.equal(g.players[0].down.length,1);
 });
-test('black Stingers cannot slip into the red response to a Joker via late adds',()=>{
+test('Joker accepts exactly the same-rank selections containing red in either order',()=>{
+  for (const zone of ['hand','up']) for(let mask=1;mask<16;mask++) for(const reverse of [true,false]){
+    const g=end(3);
+    g.pile=[card('Joker',52,'X')];
+    const queens=['S','C','H','D'].map((s,i)=>card('Q',i+10,s));
+    g.players[0][zone]=queens;
+    const ids=queens.filter((_,i)=>mask & (1<<i)).map(c=>c.id);
+    if(reverse) ids.reverse();
+    assert.equal(S.legalGroups(g,0)[0].length,4);
+    const before=JSON.stringify(g);
+    const result=S.play(g,0,ids);
+    assert.equal(result.ok,!!(mask&12));
+    if (!result.ok) assert.equal(JSON.stringify(g),before);
+    else assert.equal(!!result.burned,mask===15);
+  }
+});
+test('Joker requires red even through invisible cards and allows same-group late adds',()=>{
+  for(const rank of ['3','4','Q']){
+    const g=end(3);
+    g.pile=[card('Joker',52,'X'),card('4',9,'D')];
+    g.players[0].hand=[card(rank,10,'H'),card(rank,11,'S'),card(rank,12,'C'),card('K',13,'H')];
+    assert.equal(S.play(g,0,[11,12]).ok,false);
+    assert.equal(S.play(g,0,[11,13]).ok,false);
+    assert.ok(S.play(g,0,[10]).ok);
+    assert.ok(S.play(g,0,[11]).ok);
+    if(rank==='4')assert.equal(S.canPlayCard(g.rules,card('K'),g.pile),false);
+    const last=S.play(g,0,[12]);
+    assert.ok(last.ok);
+    assert.equal(!!last.burned,rank==='4');
+  }
+});
+test('Joker response can use a red table match only when emptying the hand without refill',()=>{
   const g=end();
-  g.pile=[card('Joker',52,'X'),card('4',9,'D')];
-  g.players[0].hand=[card('3',1,'H'),card('3',2,'S'),card('3',3,'D'),card('3',4,'C')];
-  assert.deepEqual(S.legalGroups(g,0).flat().map(c=>c.id),[1,3]);
-  assert.equal(S.play(g,0,[1,2]).ok,false);
-  assert.ok(S.play(g,0,[1]).ok);
-  assert.equal(S.canAdd(g,0,g.players[0].hand.find(c=>c.id===2)),false);
-  assert.equal(S.play(g,0,[3,2]).ok,false);
-  assert.ok(S.play(g,0,[3]).ok);
-  assert.equal(S.play(g,0,[4]).ok,false);
-  g.players[1].hand=[card('3',11,'C')];
-  assert.ok(S.play(g,1,[11]).ok);
+  g.pile=[card('Joker',52,'X')];
+  g.players[0].hand=[card('Q',10),card('Q',11,'C')];
+  g.players[0].up=[card('Q',12,'H')];
+  g.draw=[card('5',13)];
+  assert.equal(S.canAnyPlay(g,0),false);
+  g.draw=[];
+  assert.equal(S.play(g,0,[10,12]).ok,false);
+  assert.equal(S.play(g,0,[10,11]).ok,false);
+  g.turns=100;
+  g.rng=()=>0;
+  assert.ok(S.cpuTurn(g,0).ok);
+  assert.equal(g.players[0].up.length,0);
+});
+test('CPU choices on Joker keep a red card including shortened tens and repeated hands',()=>{
+  for(const rp of [0.01,0.12,0.4]) for(const turns of [1,100]){
+    const g=end(3);
+    g.pile=[card('Joker',52,'X')];
+    g.draw=[card('6',12)];
+    Object.assign(g.players[0],{rp,hand:[card('10',10),card('10',11,'D')]});
+    g.turns=turns;
+    g.rng=()=>0;
+    assert.ok(S.cpuTurn(g,0).ok);
+  }
 });
