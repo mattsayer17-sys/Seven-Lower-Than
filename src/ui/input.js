@@ -84,9 +84,10 @@ function humanTap(id) {
     return revealBlind(c);
   }
   if (!Shed.playPool(g, me).includes(c)) return;
-  if (!humanLegal(c)) {
-    if (!store.tour && z === 'up' && me.up.includes(c) && g.pile.length && !g.openingRank)
-      return humanPlay([id]);
+  const blocked = !humanLegal(c);
+  const taking = blocked && !store.tour && z === 'up' && me.up.includes(c) && g.pile.length && !g.openingRank;
+  if (taking && !me.up.some(o => o !== c && o.rank === c.rank && !humanLegal(o))) return humanPlay([id]);
+  if (blocked && !taking) {
     shake(id);
     SFX.bad();
     const top = Shed.effectiveTop(g.rules, g.pile);
@@ -96,13 +97,13 @@ function humanTap(id) {
   buzz('tick');
   // Pairs (Matt, 11 Dec): the first tap lifts every card of that rank. Tap a lifted card to keep it back, or tap a kept
   // card to add it again. Play sends whatever is lifted, so you can play 1, 2, 3 or all of a rank.
-  const pool = Shed.legalGroups(g, 0).flat();
+  const pool = taking ? me.up.filter(o => !humanLegal(o)) : Shed.legalGroups(g, 0).flat();
   const sel = store.ui.sel;
   if (sel.length && sel.includes(id)) {
     if (sel.length === 1) return humanPlay(null, 'repeat');
     // Keeping a hand card back also keeps every face-up card back.
     const remaining = sel.filter(x => x !== id && (!me.hand.includes(c) || me.hand.includes(findCard(x))));
-    if (remaining.length && !Shed.canPlayGroup(g.rules, remaining.map(x => findCard(x)), g.pile)) {
+    if (!taking && remaining.length && !Shed.canPlayGroup(g.rules, remaining.map(x => findCard(x)), g.pile)) {
       hint('Keep at least one red card in the play');
       return;
     }
@@ -265,7 +266,7 @@ function endDrag(e, cancel) {
   if (Shed.canAct(g, 0) && d.y < L.meTableCy - store.ch * .6) {
     if (!humanLegal(c)) {
       if (Shed.zone(g,me) === 'up' && me.up.includes(c) && g.pile.length && !g.openingRank && !g.pending)
-        return humanPlay([id]);
+        return humanPlay(store.ui.sel.includes(id) ? store.ui.sel.slice() : [id]);
       shake(id);
       SFX.bad();
       render();

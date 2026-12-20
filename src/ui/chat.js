@@ -1,4 +1,5 @@
 import Reactions from '../reactions.js';
+import CpuChat from '../cpu-chat.js';
 import { $, esc } from './dom.js';
 import { save, store } from './state.js';
 import { SFX } from './audio.js';
@@ -65,8 +66,7 @@ let lastBanter = 0;
 function cpuSay(i, lines, chance) {
   if (online() || !chatOn() || i <= 0 || rnd() > chance || Date.now() - lastBanter < 3500) return;
   lastBanter = Date.now();
-  const choices = lines.filter(Reactions.allowed);
-  const line = pick(choices.length ? choices : Reactions.LIST), game = store.game;
+  const line = pick(lines), game = store.game;
   setTimeout(() => {
     if (store.game !== game || !chatOn() || !game.players[i]) return;
     bubble(i, line);
@@ -93,9 +93,9 @@ function moment(ev) {
   if (ev.stung && them) return chips(['😂', 'Unlucky!', '🔥']);
   if (ev.stung) return chips(['😬', 'Ouch', 'Nice one']);
   if (big >= 5 && them) return chips(['😂', 'Unlucky!', 'Ouch']);
-  if (big >= 5) return chips(['😬', 'Ouch']);
+  if (big >= 5) return chips(['🤡', 'Plot twist!', '😭']);
   if (ev.burned && ev.pi !== 0) return chips(['Nice one', '😬']);
-  if (ev.burned) return chips(['🔥', 'Too slow']);
+  if (ev.burned) return chips(['🔥', 'Plot twist!']);
 }
 
 // CPUs react to the big moments, not every card.
@@ -104,16 +104,16 @@ function reactTo(ev) {
   if (!store.game || online() || !chatOn()) return;
   const others = cpus();
   if (!others.length) return;
-  if (ev.stung) return cpuSay(ev.pi || pick(others), ev.pi ? ['😬', 'Ouch'] : ['😂', 'Unlucky!'], .65);
-  if (ev.burned && ev.pi === 0) return cpuSay(pick(others), ['🔥', 'Nice one', '😬'], .35);
-  const big = ev.type === 'pickup' ? ev.count : ev.type === 'blind' && !ev.success ? ev.picked : 0;
-  if (big >= 8) return cpuSay(ev.pi || pick(others), ev.pi ? ['Ouch', '😬'] : ['😂', 'Unlucky!'], .6);
+  const response = CpuChat.reaction(ev);
+  if (response) cpuSay(response.seat || pick(others), response.lines, response.chance);
 }
 
+// Save the clown for the CPU's own mishaps.
+const cpuReplies = ['👍', '😂', '😬', '🔥', '👏', '❤️', '😭', ...Reactions.PHRASES];
 function cpuReply(t) {
   const others = cpus();
   if (!others.length) return;
-  const lines = t === 'Nice one' ? ['👍'] : t === 'Unlucky!' ? ['😬', 'Ouch'] : Reactions.LIST;
+  const lines = t === 'Nice one' ? ['👍', '❤️'] : t === 'Unlucky!' ? ['😬', 'Ouch'] : cpuReplies;
   lastBanter = 0;
   cpuSay(pick(others), lines, .6);
 }

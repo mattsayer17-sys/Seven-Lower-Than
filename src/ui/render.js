@@ -475,6 +475,7 @@ function render() {
     const g0 = store.game, all = Shed.playPool(g0, g0.players[0]);
     const held = all.filter(o => o.rank === c.rank && !store.ui.sel.includes(o.id)).length;
     $('#bPlay').textContent = (n > 1 ? 'Play ' + n + ' ' + c.rank + 's' : 'Play ' + c.rank) + (n > 1 && held ? ', keep ' + held : '') // 14 Dec: 'keep' only when a group is played and some stay back;
+    if (z === 'up' && !humanLegal(c)) $('#bPlay').textContent = 'Take ' + n + ' + pile';
     $('#bPlay').classList.toggle('primary', true);
   }
   $('#bAll').classList.add('hidden');

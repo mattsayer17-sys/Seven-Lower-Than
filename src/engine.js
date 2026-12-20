@@ -433,10 +433,8 @@
     if (g.openingRank && cards[0].rank !== g.openingRank) return { ok: false, err: 'wrong opening rank' };
     if (cards.some(c => p.up.includes(c)) && !p.hand.every(c => cardIds.includes(c.id))) return { ok: false, err: 'bad cards' };
     if (add ? !cards.every(c => legalAddition(g, c)) : !canPlayGroup(g.rules, cards, g.pile)) {
-      // An attempted single table card commits the turn, like a missed blind flip.
-      // A held card, a pair or an out-of-turn add cannot take a table card.
-      if (!add && z === 'up' && cards.length === 1 && g.pile.length && !legalGroups(g, pi).flat().includes(cards[0]))
-        return pickUp(g, pi, false, cards[0].id);
+      if (!add && z === 'up' && g.pile.length && cards.every(c => !legalGroups(g, pi).flat().includes(c)))
+        return collectPickup(g, pi, cards);
       return { ok:false, err:'illegal' };
     }
     const count = cards.length + (add ? g.lastEvent.count || g.lastEvent.cards.length : 0);
@@ -591,13 +589,19 @@
     const face = faceId != null ? p.up.find(c => c.id === faceId) : table && !force ? p.up[0] : null;
     if (faceId != null && (!table || !face || legalGroups(g, pi).flat().includes(face) || g.openingRank))
       return { ok:false, err:'bad face-up attempt' };
+    return collectPickup(g, pi, face ? [face] : []);
+  }
+
+  function collectPickup(g, pi, faces) {
+    const p = g.players[pi];
     takeTurn(g, pi);
     const stung = stungTop(g);
-    if (face) p.up.splice(p.up.indexOf(face),1);
-    const t = takePile(g, p, face ? [face] : []);
+    for (const face of faces) p.up.splice(p.up.indexOf(face),1);
+    const t = takePile(g, p, faces);
     g.turns++;
     const ev = { type: 'pickup', pi, count: t.taken.length, stung, stingers: t.stingers };
-    if (face) ev.faceId = face.id;
+    if (faces.length === 1) ev.faceId = faces[0].id;
+    if (faces.length > 1) ev.faceIds = faces.map(c => c.id);
     g.lastEvent = ev;
     nextTurn(g);
     trackLead(g);

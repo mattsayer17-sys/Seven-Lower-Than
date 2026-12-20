@@ -773,3 +773,21 @@ test('server and remote replay agree on a face-up miss, including card ID zero',
   assert.equal(remote.players[1].hand.length,2);
   assert.deepEqual(names(remote.players[1].up),['4D']);
 });
+
+test('two blocked eights come back with the pile and replay online',()=>{
+  const Table=require('../server/table'), Online=require('../src/online');
+  const g=setup({hands:[[]],ups:[['8D','8H','4C']],pile:['JS']});
+  g.seats=['a','b'];
+  g.players[0].up.forEach((c,i)=>{c.id=i;});
+  const remote=Online.fromView(structuredClone(Table.projectView(g,1)));
+  remote.version=1;
+  const ids=g.players[0].up.slice(0,2).map(c=>c.id);
+  const r=Table.applyAction(g,'a',{type:'play',ids});
+  assert.deepEqual(r.event.faceIds,ids);
+  assert.deepEqual(names(g.players[0].hand).sort(),['8D','8H','JS']);
+  assert.deepEqual(names(g.players[0].up),['4C']);
+  assert.equal(g.turn,1);
+  const update=Online.reconcile(remote,Table.projectView(g,1),2);
+  assert.notEqual(update.mode,'resync',update.why);
+  assert.equal(remote.players[1].hand.length,3);
+});

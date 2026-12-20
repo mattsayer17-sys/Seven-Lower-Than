@@ -225,11 +225,6 @@ function toast(a) {
   if (!toastBusy) nextToast();
 }
 
-// The unlock sits along the top, over the header, so it never covers any card you might need to see or tap.
-function placeToast(t) {
-  t.style.top = 6 + t.offsetHeight + 'px';
-}
-
 function nextToast() {
   const a = toastQ.shift();
   if (!a) {
@@ -239,7 +234,6 @@ function nextToast() {
   toastBusy = true;
   const t = $('#toast');
   t.innerHTML = '<span>' + a.i + '</span><div><em>Achievement unlocked</em><b>' + esc(a.n) + '</b><small>' + esc(a.d) + '</small></div>';
-  placeToast(t);
   t.classList.add('on');
   // long enough to read and enjoy; it never blocks a tap, so play carries on underneath
   setTimeout(() => {

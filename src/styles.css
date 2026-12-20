@@ -265,7 +265,7 @@ input,textarea{user-select:text;-webkit-user-select:text}
 #chatPanel{position:absolute;left:8px;right:8px;bottom:6px;z-index:710;background:rgba(13,23,52,.95);border:1px solid #27407a;border-radius:14px;padding:4px 8px 8px;box-shadow:0 -6px 24px rgba(0,0,0,.45);animation:fade .15s}
 #chatPanel .ch{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#aaa79b}
 #chatMin{background:none;border:0;color:var(--bone);font-size:22px;line-height:1;cursor:pointer;padding:0 6px}
-.crow{display:flex;gap:6px;margin-top:5px;align-items:center}
+.crow{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px;align-items:center}
 .crow .e{flex:none;background:#14244d;border:1px solid #253c73;border-radius:9px;font-size:16px;width:34px;height:34px;cursor:pointer;padding:0}
 .crow .e:active{background:#1e3466}
 .crow input{flex:1;min-width:0;height:34px;background:#0d1836;border:1px solid #34508f;color:var(--bone);border-radius:9px;padding:0 10px;font:inherit;font-size:16px}
@@ -338,12 +338,12 @@ html[data-fx=off] .card.ghosting .front{animation:none}
 html[data-fx=off] .card.stinging .inner{animation:none;filter:drop-shadow(0 0 2px #ff3a12) drop-shadow(0 0 7px rgba(255,70,20,.8))}
 @media(prefers-reduced-motion:reduce){.card.stinging .inner{animation:none;filter:drop-shadow(0 0 2px #ff3a12) drop-shadow(0 0 7px rgba(255,70,20,.8))}}
 /* achievement unlock: sits just above your own hand, readable for 4.5 s, never blocks a tap */
-#toast{position:fixed;left:50%;top:62%;transform:translate(-50%,-100%) scale(.85);opacity:0;z-index:2500;pointer-events:none;display:flex;gap:12px;align-items:center;background:#14244d;border:1px solid rgba(227,197,142,.55);border-radius:14px;padding:12px 18px 12px 14px;box-shadow:0 8px 24px rgba(0,0,0,.55);transition:opacity .25s,transform .35s cubic-bezier(.22,1,.36,1);max-width:92%;width:max-content}
-#toast.on{opacity:1;transform:translate(-50%,-100%) scale(1)}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top, 0px) + 10px);box-sizing:border-box;transform:translate(-50%,0) scale(.85);opacity:0;z-index:2500;pointer-events:none;display:flex;gap:12px;align-items:center;background:#fff2c9;border:1px solid rgba(227,197,142,.55);border-radius:14px;padding:12px 18px 12px 14px;box-shadow:0 8px 24px rgba(0,0,0,.55);transition:opacity .25s,transform .35s cubic-bezier(.22,1,.36,1);max-width:92%;width:max-content}
+#toast.on{opacity:1;transform:translate(-50%,0) scale(1)}
 #toast span{font-size:28px;line-height:1}
-#toast em{display:block;font-style:normal;font-size:12px;font-weight:500;color:var(--brass2);margin-bottom:2px}
-#toast b{display:block;font-size:16px;color:var(--bone)}
-#toast small{display:block;font-size:12.5px;color:#c9c5b8;margin-top:1px}
+#toast em{display:block;font-style:normal;font-size:12px;font-weight:500;color:#784500;margin-bottom:2px}
+#toast b{display:block;font-size:16px;color:#172343}
+#toast small{display:block;font-size:14px;color:#323951;margin-top:1px}
 @media(prefers-reduced-motion:reduce){#toast{transition:opacity .2s}}
 /* invites */
 .invite{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 4px}
@@ -355,7 +355,7 @@ html[data-fx=off] .card.stinging .inner{animation:none;filter:drop-shadow(0 0 2p
 .qrbox svg{width:180px;height:180px;display:block}
 .qrbox small{display:block;color:#333;font-size:11px;margin-top:4px}
 /* reactions: quick phrases row and seat bubbles */
-.crow.qp .q{flex:1;background:#14244d;border:1px solid #253c73;border-radius:9px;height:32px;color:var(--bone);font:inherit;font-size:12.5px;cursor:pointer;padding:0 4px;white-space:nowrap}
+.crow.qp .q{flex:1 0 28%;background:#14244d;border:1px solid #253c73;border-radius:9px;height:32px;color:var(--bone);font:inherit;font-size:12.5px;cursor:pointer;padding:0 4px;white-space:nowrap}
 .crow.qp .q:active{background:#1e3466}
 .bubble{position:absolute;transform:translate(-50%,-100%);margin-top:-8px;background:#f6f1e4;color:#1a1814;border-radius:14px;padding:6px 11px;font-size:15px;font-weight:600;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.4);animation:bubble 2.8s ease-out forwards;z-index:5}
 .bubble::after{content:"";position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:#f6f1e4}
@@ -363,6 +363,7 @@ html[data-fx=off] .card.stinging .inner{animation:none;filter:drop-shadow(0 0 2p
 .bubble.below::after{bottom:100%;transform:rotate(180deg)}
 .bubble:not(.me){font-size:21px;max-width:90%;white-space:normal}
 .invite button.wa{grid-column:1/-1}
+.bubble:not(.me):not(.incoming){font-size:15px;max-width:132px;text-align:center;line-height:1.2;box-sizing:border-box}
 .bubble.incoming{pointer-events:none;max-width:68%;text-align:center;overflow-wrap:anywhere;margin-top:0}
 .bubble.incoming[data-sender]::before{content:attr(data-sender);display:block;font-size:12px}
 .bubble.me{background:var(--brass2)}.bubble.me::after{border-top-color:var(--brass2)}
