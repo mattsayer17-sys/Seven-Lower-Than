@@ -245,6 +245,7 @@ function fourOfAKindBurn(ev) {
 }
 
 function flashLabel(ev) {
+  if (!fxOn() && ev.type === 'follow' && ev.matched === false && !ev.hidden) return 'NO MATCH 😂';
   if (ev.burned) return fourOfAKindBurn(ev) ? '4 OF A KIND' : 'BURN';
   if (ev.stung) return fxOn() ? '' : 'STUNG'; // with effects on, STUNG bursts into flame over the pile instead
   if (ev.forced) return 'PICK UP!';

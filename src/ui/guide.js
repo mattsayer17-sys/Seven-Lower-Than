@@ -51,7 +51,7 @@ export function guideHTML(rules) {
       <p>The lowest ordinary card starts.${Shed.RANK_LIST.every(k => rules.ranks[k].power <= rules.ranks.A.power) ? ' Ace is high.' : ''}</p>
       ${rules.fourOfAKindBurns ? '<p>Four in a row of the same rank burn the pile. Play again.</p>' : ''}
       ${rules.blindFollow ? '<p>When only blind cards remain, try a match before the next player plays. A match plays immediately. If you miss, keep just that card, even on your final flip. Only the final flip is public on a miss. If you skip everyone, you get a fresh turn and can play any legal card.</p>' : ''}
-      <small class="guideDedication">For Tali</small>
+      <small class="guideDedication">For T</small>
     </details>
     <button class="btn primary" id="pmWatch">Play tutorial</button>
   </div>`;

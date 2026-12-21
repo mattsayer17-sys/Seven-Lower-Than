@@ -314,6 +314,10 @@ function render() {
   table.classList.toggle('wide', L.m >= 3);
   table.classList.toggle('flipping', !!store.ui.big);
   if (store.ui.big && !$('#dim')) $('#cards').insertAdjacentHTML('afterbegin', '<div id="dim"></div>');
+  const miss = store.ui.big?.noMatch && store.ui.big.stage === 'verdict';
+  if (miss && !$('#noMatch')) {
+    $('#cards').insertAdjacentHTML('beforeend', '<div id="noMatch" role="status"><span class="stung">NO MATCH</span> 😂</div>');
+  } else if (!miss) $('#noMatch')?.remove();
   const exchange = store.tour && store.tour.exchange;
   const cue = $('#swapCue');
   cue.hidden = !exchange;

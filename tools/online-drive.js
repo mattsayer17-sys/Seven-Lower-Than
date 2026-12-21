@@ -349,13 +349,13 @@ function decide(g, seen) {
     assert.equal(await ev(() => !!document.querySelector('#chatBadge, #chatlog, #chatBtn.unread')), false);
     await click('#chatBtn');
     assert.equal(await ev(() => document.querySelector('#chatTextRow').classList.contains('hidden')), true);
-    await click('#chatPanel .e[data-e="👍"]');
-    for (let i = 0; i < 200 && !db.t.shed_chat.some(c => c.user_id === 'ui' && c.body === '👍'); i++) await wait(20);
-    assert.ok(db.t.shed_chat.some(c => c.user_id === 'ui' && c.body === '👍'), 'my reaction reached the server');
+    await click('#chatPanel .e[data-e="👏"]');
+    for (let i = 0; i < 200 && !db.t.shed_chat.some(c => c.user_id === 'ui' && c.body === '👏'); i++) await wait(20);
+    assert.ok(db.t.shed_chat.some(c => c.user_id === 'ui' && c.body === '👏'), 'my reaction reached the server');
     assert.equal(db.t.shed_chat.length, before + 2);
     await wait(200);
     assert.equal(await ev(() => document.querySelectorAll('#fx .bubble.me').length), 1);
-    ok(label + ': reactions relayed both ways (bot 😂 bubble beside receiving hand, my 👍 stored once), preset-only panel');
+    ok(label + ': reactions relayed both ways (bot 😂 bubble beside receiving hand, my 👏 stored once), preset-only panel');
     await page.screenshot({ path: shots + '/online-start-' + nBots + '.png' });
     if (nBots === 1) {
       // Tap an opponent's name: block and report sheet (App Store 1.2). Report with block ticked reaches the server.

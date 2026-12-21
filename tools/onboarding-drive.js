@@ -51,7 +51,7 @@ let steps0 = [];
   await click('#hHow');
   assert.equal(await ev(()=>document.querySelector('.guideDedication').checkVisibility()),false);
   await click('.guide details:first-of-type summary');
-  assert.equal(await ev(()=>document.querySelector('.guideDedication').innerText),'For Tali');
+  assert.equal(await ev(()=>document.querySelector('.guideDedication').innerText),'For T');
   assert.ok(await ev(()=>document.querySelector('.guideDedication').checkVisibility()));
   await click('.guide details:first-of-type summary');
   assert.equal(await ev(()=>document.querySelector('.guideDedication').checkVisibility()),false);

@@ -25,7 +25,7 @@ const pick = a => a[rnd() * a.length | 0];
 
 // A speech bubble over a player's seat, gone after a few seconds.
 function bubble(i, text) {
-  const incoming = i > 0 && online();
+  const incoming = i > 0 && online() && !store.game.bots?.includes(i);
   const seat = i === 0 || incoming ? $('#lblMe') : $('#lblP' + i),
     t = $('#table');
   if (!seat || !t) return;
@@ -100,8 +100,16 @@ function moment(ev) {
 
 // CPUs react to the big moments, not every card.
 function reactTo(ev) {
-  if (store.game && online() && chatOn()) return moment(ev);
-  if (!store.game || online() || !chatOn()) return;
+  if (!chatOn()) return;
+  if (online()) {
+    moment(ev);
+    const reply = CpuChat.onlineReaction(store.game, ev);
+    if (reply && Date.now() - lastBanter >= 3500) {
+      lastBanter = Date.now();
+      bubble(reply.seat, reply.text);
+    }
+    return;
+  }
   const others = cpus();
   if (!others.length) return;
   const response = CpuChat.reaction(ev);
@@ -130,6 +138,7 @@ function chatSync() {
 }
 
 function chatReset() {
+  lastBanter = 0;
   if ($('#chips')) $('#chips').remove();
   clearTimeout(announceTimer);
   $('#reactionStatus').textContent = '';

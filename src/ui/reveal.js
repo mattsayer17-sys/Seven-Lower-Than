@@ -27,7 +27,9 @@ export function finalFlip(id, ok, render, done) {
   store.ui.busy = true;
   store.ui.sel = [];
   store.ui.drag = store.ui.pd = null;
-  const flip = { id, ok, turnMs: T.verdict - T.turn };
+  const game = store.game;
+  const noMatch = !ok && !!game.follow && game.players[game.follow.pi].down.some(c => c.id === id);
+  const flip = { id, ok, noMatch, turnMs: T.verdict - T.turn };
   store.ui.big = flip;
   const set = (stage, face) => { Object.assign(flip, { stage, face }); render(); };
   const during = (fn, ms) => later(() => { if (store.ui.big === flip) fn(); }, ms);
@@ -50,6 +52,14 @@ export function finalFlip(id, ok, render, done) {
       set('verdict', true);
       SFX.verdict(ok);
       buzz(ok ? 'flipok' : 'flipno');
+      // A missed follow goes straight to the hand. Never stage it on the pile.
+      if (noMatch) {
+        during(() => {
+          store.ui.big = null;
+          done();
+        }, store.settings.fast ? 1800 : T.release - T.verdict);
+        return;
+      }
       during(() => {
         set('land',true);
         // Anchor release to the actual landing render, even on a busy phone.
