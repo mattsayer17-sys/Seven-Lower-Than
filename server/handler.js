@@ -168,6 +168,22 @@ async function handle(db, uid, b, ip, ctx) {
     if (del && del.error) return reply({ error: 'Could not delete, try again' }, 500);
     return reply({ ok: true, ...grant });
   }
+  if (b.op === 'friends') {
+    const action = b.action;
+    const peer = b.peer || null;
+    if (!['sync','list','hide','show','request','remove','accept','invite','decline','open','away','look','stop','match'].includes(action) ||
+        (peer && !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(peer)))
+      return reply({ error: 'Invalid friend request' }, 400);
+    if (action === 'request' && await over(db, 'friends:' + uid, [15, 3600]))
+      return reply({ error: 'Too many friend requests. Try again later.' }, 429);
+    const { data, error } = await db.rpc('shed_social', {
+      p_uid: uid, p_action: action, p_peer: peer, p_code: String(b.code || '').slice(0, 5), p_available: b.available === true,
+    });
+    if (error || !data) return reply({ error: 'Friends unavailable. Try again shortly.' }, 503);
+    if (action === 'open' && !data.items?.some(x => x.id === peer && x.invite === b.code))
+      return reply({ error: 'This invite is no longer available.' }, 409);
+    return reply(data, data.error ? 409 : 200);
+  }
   if (b.name !== undefined) {
     const nc = Names.check(cleanName(b.name));
     if (!nc.ok) return reply({ error: nc.error }, 400);

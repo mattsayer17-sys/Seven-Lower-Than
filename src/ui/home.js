@@ -11,7 +11,7 @@ import { keyName, prof, scoreName, showProfile } from './profile.js';
 import { savedDaily, dailyStreak, dailyTried, dayKey } from './daily.js';
 import { newGame } from './flow.js';
 import { save, store } from './state.js';
-import { showOnline } from './online.js';
+import { showOnline, homeInvites } from './online.js';
 
 function dailyDetail(p) {
   const today = dayKey(), result = p.daily[today], streak = dailyStreak(p);
@@ -42,6 +42,8 @@ export function showHome() {
     <div class="spread formation" aria-hidden="true">${fan}</div>
     </div>
     <div class="homeBtns">
+      <div id="friendBox" aria-live="polite"></div>
+      <div id="friendNote" class="note" role="status"></div>
       ${choice('hQuick','Quick game',solo)}
       ${choice('hDaily','Daily Deal',dailyDetail(p))}
       <div class="homeExtras">
@@ -55,6 +57,7 @@ export function showHome() {
   $('.club').style.setProperty('--backimg', getComputedStyle($('#table')).getPropertyValue('--backimg'));
   $('#hQuick').onclick = quickGame;
   $('#hOnline').onclick = () => showOnline({back:showHome});
+  homeInvites();
   $('#hDaily').onclick = () => openDaily(showHome);
   $('#hPlay').onclick = () => showSetup('game',showHome);
   $('#hProfile').onclick = showProfile;

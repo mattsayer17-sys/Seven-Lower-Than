@@ -1,0 +1,63 @@
+-- Run as database administrator in a single transaction. Uses temporary identities and rolls back.
+begin;
+do $$
+declare
+ u uuid := gen_random_uuid();
+ v uuid := gen_random_uuid();
+ t text := 'Z49QW';
+ h text := 'Z49QR';
+begin
+ insert into auth.users(id) values(u),(v);
+ insert into shed_profiles(id,name) values(u,'Host'),(v,'Guest');
+ insert into shed_tables(code,host,rules) values(t,u,'{}'),(h,u,'{}');
+ insert into shed_seats(code,user_id,seat) values(t,u,0),(h,u,0);
+ assert shed_social(u,'request',v,null,false) ? 'error';
+ perform shed_social(v,'sync',null,null,true);
+ assert shed_social(u,'match',null,t,false) ? 'error';
+ perform shed_social(v,'look',null,null,true);
+ assert not (shed_social(u,'match',null,t,false) ? 'error');
+ assert shed_social(v,'open',u,t,true)#>>'{items,0,stranger}'='true';
+ assert shed_social(v,'decline',u,t,true)->'items'='[]'::jsonb;
+ assert shed_social(u,'match',null,t,false) ? 'error';
+ perform shed_social(v,'stop',null,null,true);
+ assert shed_social(v,'sync',null,null,true)->>'looking'='false';
+ insert into shed_seats(code,user_id,seat) values(h,v,1);
+ insert into shed_results(code,user_id,place,players) values(h,v,1,2),(h,u,2,2);
+ assert shed_social(u,'list',null,null,true)#>>'{recent,0,name}'='Guest';
+ assert shed_social(u,'request',v,null,false)#>>'{items,0,state}'='Requested';
+ assert shed_social(u,'accept',v,null,false)#>>'{items,0,state}'='Requested';
+ assert shed_social(v,'sync',null,null,true)#>>'{items,0,state}'='Request';
+ assert shed_social(u,'invite',v,t,false) ? 'error';
+ assert shed_social(v,'accept',u,null,true)#>>'{items,0,state}'='At a table';
+ perform shed_social(v,'hide',null,null,true);
+ assert shed_social(u,'invite',v,t,false) ? 'error';
+ perform shed_social(v,'show',null,null,true);
+ assert shed_social(u,'invite',v,t,false)#>>'{items,0,sent}'='true';
+ assert shed_social(v,'open',u,t,true)#>>'{items,0,invite}'=t;
+ update shed_friends set expires=now()-interval '1 second' where sender=u;
+ assert (shed_social(v,'open',u,t,true)#>>'{items,0,invite}') is null;
+ assert shed_social(u,'invite',v,t,false)#>>'{items,0,sent}'='true';
+ assert shed_social(u,'invite',v,t,false) ? 'error';
+ update shed_tables set status='playing' where code=t;
+ assert (shed_social(v,'sync',null,null,true)#>>'{items,0,invite}') is null;
+ update shed_tables set status='lobby' where code=t;
+ assert (shed_social(v,'decline',u,t,true)#>>'{items,0,invite}') is null;
+ update shed_friends set expires=now()-interval '1 second' where sender=u;
+ perform shed_social(v,'away',null,null,false);
+ assert shed_social(u,'invite',v,t,false) ? 'error';
+ perform shed_social(v,'sync',null,null,true);
+ update shed_tables set max_players=2 where code=t;
+ declare third uuid := gen_random_uuid();
+ begin
+   insert into auth.users(id) values(third);
+   insert into shed_profiles(id,name) values(third,'Third');
+   insert into shed_seats(code,user_id,seat) values(t,third,1);
+   assert shed_social(u,'invite',v,t,false) ? 'error';
+ end;
+ insert into shed_blocks(blocker,blocked) values(v,u);
+ assert shed_social(u,'sync',null,null,true)->'items'='[]'::jsonb;
+ assert shed_social(u,'request',v,null,true) ? 'error';
+ assert not has_function_privilege('authenticated','shed_social(uuid,text,uuid,text,boolean)','execute');
+ assert not has_table_privilege('anon','shed_presence','SELECT');
+end $$;
+rollback;

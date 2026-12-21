@@ -13,6 +13,7 @@ import CFG from '../online-config.js';
 import Reactions from '../reactions.js';
 import Names from '../names.js';
 import { $, esc } from './dom.js';
+import { watchFriends } from './friends.js';
 import { FAST, later, save, store, who } from './state.js';
 import { AVATARS, avHTML, prof, unlock, updateStats } from './profile.js';
 import { hideModal, showModal } from './sheets.js';
@@ -730,14 +731,25 @@ function wireIdent(onValid) {
 }
 const defaultName = p => (p && p.name && p.name !== 'You' && p.name !== 'Player 1' && Names.check(p.name).ok ? p.name : Names.suggest());
 
+async function joinLive(code) {
+  const c = new Online.Client(getTransport());
+  await c.join(code);
+  showWaiting(c);
+}
+
+export function homeInvites() {
+  watchFriends(getTransport(),'home',joinLive);
+}
+
 function showOnline(opts) {
   const joinCode = opts && opts.join ? String(opts.join).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5) : '';
   if (joinCode) return showInvite(joinCode);
   stopLobby();
   const p = prof();
   showModal('<h2>Play with friends</h2>' + identHTML(defaultName(p), (p && p.av) || '🦊') +
+    '<div id="friendBox" aria-live="polite"></div><details class="fold" id="friendPanel"><summary id="friendSummary">Friends</summary><div id="friendList">Loading…</div></details><div class="note" id="friendNote" role="status"></div>' +
     '<h3>Rules for your table</h3><div class="seg" id="olRuleSeg" role="radiogroup" aria-label="Rules for your table"><button type="button" data-r="classic" role="radio">Classic</button><button type="button" data-r="extreme" role="radio">Extreme</button><button type="button" data-r="house" role="radio">House Rules</button></div><div class="invrules" id="olRuleSum"></div>' +
-    '<div class="btns col"><button class="btn primary big" id="olMake">Make a table<small>Friends see the rules as they sit down. Send them a link</small></button></div>' +
+    '<div class="btns col"><button class="btn primary big" id="olMake">Make a table<small>Invite online friends or share a link</small></button></div>' +
     '<div class="joinrow"><span>Got a code?</span><div class="inp"><input id="olCode" maxlength="5" placeholder="ABCDE" aria-label="Table code" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase"><button class="btn" id="olJoin">Join</button></div></div>' +
     '<div id="olMine"></div><div id="olNote" class="note" role="status"></div><div class="btns"><button class="btn" id="olClose">Close</button></div>');
   const ident = wireIdent(ok => { $('#olMake').disabled = !ok; $('#olJoin').disabled = !ok; });
@@ -767,6 +779,7 @@ function showOnline(opts) {
   // tables I am already in, so a game can be picked up again later
   const t = getTransport();
   const box = $('#olMine');
+  watchFriends(t,'online',joinLive,null,ident);
   if (t.mine) t.mine().then(list => {
     if (!box.isConnected || !list.length) return;
     box.innerHTML = '<h3>Your tables</h3>' + list.map(x => '<div class="row"><span><b>' + esc(x.code) + '</b><small>' + (x.status === 'lobby' ? 'Waiting to start' : x.swapping ? 'Choose your cards' : x.myTurn ? 'Your turn' : 'Their turn') + '</small></span><span class="ctl"><button class="btn sm' + (x.myTurn ? ' primary' : '') + ' olRes" data-code="' + esc(x.code) + '">' + (x.status === 'lobby' ? 'Open' : 'Resume') + '</button></span></div>').join('');
@@ -817,7 +830,12 @@ function showInvite(code) {
   $('#olSit').onclick = async () => {
     note('');
     $('#olSit').disabled = true;
-    try { const c = await ident(); if (c) { await c.join(code); showWaiting(c); return; } } catch (e) { note(friendly(e)); }
+    try {
+      const c = await ident();
+      if (c) {
+        await c.join(code); showWaiting(c); return;
+      }
+    } catch (e) { note(friendly(e)); }
     if ($('#olSit')) $('#olSit').disabled = false;
   };
 }
@@ -828,7 +846,8 @@ function showWaiting(c) {
   // One job per screen: the status line says what happens next, Start stays in reach at the bottom,
   // and the rules and the vote form are folded away until someone wants them.
   showModal('<h2>Table ' + esc(code) + '</h2><p class="olstatus" id="olStatus" role="status">Getting the table…</p>' +
-    '<details open id="olInv" class="fold hidden"><summary>Invite friends</summary>' + inviteHTML(code) + '</details>' +
+    '<details open id="olInv" class="fold hidden"><summary>Invite friends</summary><div id="friendBox" aria-live="polite"></div>' + inviteHTML(code) + '</details>' +
+    '<div class="note" id="friendNote" role="status"></div><div id="friendSeats"></div>' +
     '<h3>Players</h3><div id="olSeats"></div><div id="olVote"></div><div id="olLast" class="note"></div>' +
     '<div class="invrules" id="olBrief"></div><details class="fold" id="olRulesBox"><summary id="olRulesSum">House rules</summary><div id="olRules"></div><div class="btns"><button class="btn sm primary" id="olGotIt">Got it</button></div></details>' +
     '<details class="fold" id="olPropBox"><summary>Suggest a change</summary>' + proposeHTML() +
@@ -837,6 +856,7 @@ function showWaiting(c) {
   wireInvite(code);
   let cur = null, ticked = null, request = 0, applied = 0, joined = false;
   const seats = $('#olSeats');
+  const friends = watchFriends(c.t,'lobby',joinLive,code);
   $('#olGotIt').onclick = () => { $('#olRulesBox').open = false; };
   const act = fn => async () => { note(''); try { await fn(); } catch (e) { note(friendly(e)); } tick(); };
   $('#tblChange').onchange = () => { if (cur) fillChange(cur.rules); };
@@ -850,6 +870,7 @@ function showWaiting(c) {
     applied = seq;
     if (!lob) { stopLobby(); return showOnline(), note('That table has closed'); }
     const host = c.t.uid === lob.host;
+    friends(lob.seats);
     $('#olSeats').innerHTML = lob.seats.map((s, i) => '<div class="row"><span><b>' + esc(s.name) + '</b>' + (s.bot ? ' · computer' : s.id === lob.host ? ' · host' : '') + '</span><span class="ctl">' +
       (s.bot && host ? '<button class="linkbtn" data-unbot="' + esc(s.id) + '" aria-label="Remove ' + esc(s.name) + '">Remove</button>' : '<small>Seat ' + (i + 1) + '</small>') + '</span></div>').join('') +
       (host && lob.seats.length < (lob.max || 5) ? '<div class="btns"><button class="btn" id="olBot">Add a computer player</button></div>' : '');

@@ -224,8 +224,8 @@
       forget() { session = null; try { kv.setItem(KEY, 'null'); } catch (e) {} },
       get token() { return session && session.access; },
       async call(body) {
-        // Never retry deletion under a replacement guest identity.
-        if (body.op === 'delete_me') {
+        // Never retry deletion or social actions under a replacement guest identity.
+        if (body.op === 'delete_me' || body.op === 'friends') {
           const owner = session?.uid;
           if (!owner) throw new Error('No account selected');
           const send = () => {
