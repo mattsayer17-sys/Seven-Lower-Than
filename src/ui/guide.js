@@ -41,7 +41,7 @@ export function guideHTML(rules) {
     <ol>
       <li><strong>Swap first.</strong> Trade cards between your hand and your three face-up cards. Lock in when you’re ready.</li>
       <li><strong>Play from your hand.</strong> Draw back to three while the deck lasts.</li>
-      <li><strong>Play face up.</strong> Wait until the draw pile and your hand are empty. If you try a face-up card that cannot be played, take that card and the pile into your hand. One exception applies when the deck runs out. If all your remaining hand cards match, you can play them all with any matching face-up cards.</li>
+      <li><strong>Play face up.</strong> Wait until the draw pile and your hand are empty. Play a legal face-up card if you can. If none can play, choose a face-up card to take with the pile. One exception applies when the deck runs out. If all your remaining hand cards match, you can play them all with any matching face-up cards.</li>
       <li><strong>Flip blind.</strong> After your hand and face-up cards, check a hidden card privately. Play it if legal. Otherwise keep it and pick up the pile. Everyone sees your final flip in slow motion.</li>
     </ol>
     <h3>${rules.format==='extreme' ? 'Extreme' : rules.format==='house' ? 'House Rules' : Meta.isStandard(rules) ? 'Classic' : 'House Rules'} · Action cards</h3>

@@ -47,6 +47,7 @@ workflows:
           if [ "$CM_TAG" = "ios-1.0-b47" ]; then number=47; fi
           if [ "$CM_TAG" = "ios-1.0-b48" ]; then number=48; fi
           if [ "$CM_TAG" = "ios-1.0-b49" ]; then number=49; fi
+          if [ "$CM_TAG" = "ios-1.0-b50" ]; then number=50; fi
           echo "TestFlight build $number"
           cd ios/App && agvtool new-version -all "$number"
       - name: Build the app

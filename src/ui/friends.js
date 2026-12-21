@@ -12,6 +12,20 @@ function row(x, controls, status = x.state) {
     '</small></span><span class="ctl">' + controls + '</span></div>';
 }
 
+function formatName(format) {
+  return format === 'extreme' ? 'Extreme' : format === 'classic' ? 'Classic' : 'House Rules';
+}
+
+function invitation(x) {
+  return '<div class="gameInvite" data-peer="' + esc(x.id) + '">' +
+    '<div class="inviteHeading"><b>' + esc(x.name) + '</b>' +
+    '<span role="timer" aria-live="off"></span></div>' +
+    '<div class="inviteDetails">' + (x.stranger ? 'New player' : 'Friend') +
+    ' · <strong>' + (x.format ? formatName(x.format) : 'Loading rules…') + '</strong></div>' +
+    '<div class="inviteChoices">' + button('open','Yes, play',true) + button('decline','No thanks') + '</div>' +
+    (x.stranger ? '<div class="inviteSafety">' + button('block','Block') + '</div>' : '') + '</div>';
+}
+
 function manage(x) {
   if (x.state === 'Requested') return row(x, button('remove','Cancel'));
   if (x.state === 'Request') return row(x, button('accept','Accept',true) + button('remove','Decline'),'Friend request');
@@ -36,17 +50,29 @@ export function watchFriends(t, screen, openInvite, code, identify) {
     if (t.uid && !disabled(t)) t.call({op:'friends',action:'away'}).catch(() => {});
   };
   let timer, expiry, seq = 0, busy = false, seats = [], data, last = '';
+  const formats = new Map();
+  // Friend invitations only include a code. Read the host's rules once per
+  // active table without delaying either response or replacing the buttons.
+  async function showFormat(x, label) {
+    if (!formats.has(x.invite)) {
+      formats.set(x.invite, t.call({op:'peek',code:x.invite}).then(r =>
+        r.status === 200 && r.body?.rules ? formatName(r.body.rules.format) : null
+      ).catch(() => null));
+    }
+    const name = await formats.get(x.invite);
+    if (!name) formats.delete(x.invite);
+    if (active() && label.isConnected) label.textContent = name || 'Rules unavailable';
+  }
   const active = () => box.isConnected && !modal.classList.contains('hidden');
   const note = msg => { if (active() && $('#friendNote')) $('#friendNote').textContent = msg; };
   function draw() {
     if (!active() || !data) return;
     const { hidden, recent, looking } = data;
     const items = data.items.filter(x => !x.stranger);
-    const invites = data.items.filter(x => x.invite);
+    const invites = data.items.filter(x => x.invite && x.until > Date.now());
     const requests = items.filter(x => x.state === 'Request');
     const online = items.filter(x => x.state === 'Online');
-    let html = invites.map(x => row(x,button('open','Yes, play',true) + button('decline','No thanks') +
-      (x.stranger ? button('block','Block') : ''), x.stranger ? 'New player · ' + x.format : 'Friend · Table ' + x.invite)).join('');
+    let html = invites.map(invitation).join('');
     if (looking && !lobby) html += button('stop','Stop new player invites');
     if (home) {
       const detail = $('#hOnline small');
@@ -76,11 +102,23 @@ export function watchFriends(t, screen, openInvite, code, identify) {
       if (contents !== last) { $('#friendList').innerHTML = contents; last = contents; }
     }
     if (box.dataset.view !== html) { box.innerHTML = html; box.dataset.view = html; }
+    for (const key of formats.keys()) if (!invites.some(x => x.invite === key)) formats.delete(key);
+    const cards = box.querySelectorAll('.gameInvite');
+    cards.forEach((card,i) => {
+      if (!invites[i].format) showFormat(invites[i],card.querySelector('strong'));
+    });
     clearTimeout(expiry);
-    if (invites.length) expiry = setTimeout(() => {
-      box.innerHTML = ''; delete box.dataset.view;
-      refresh();
-    }, Math.min(...invites.map(x => x.seconds)) * 1000);
+    function tick() {
+      if (!active() || !data || document.hidden) return;
+      const now = Date.now();
+      if (invites.some(x => x.until <= now)) return draw();
+      cards.forEach((card,i) => {
+        const seconds = Math.ceil((invites[i].until - now) / 1000);
+        card.querySelector('[role=timer]').textContent = seconds + 's left';
+      });
+      expiry = setTimeout(tick,Math.min(...invites.map(x => (x.until - now - 1) % 1000 + 1)));
+    }
+    if (invites.length) tick();
   }
   async function refresh(action, peer) {
     if (!active() || document.hidden || busy || disabled(t)) return;
@@ -103,6 +141,8 @@ export function watchFriends(t, screen, openInvite, code, identify) {
       if (seq !== n || !active() || document.hidden) return;
       if (action === 'open') return await openInvite(table);
       data = result;
+      const now = Date.now();
+      for (const item of data.items) if (item.invite) item.until = now + item.seconds * 1000;
       draw();
       note(action === 'request' ? 'Friend request sent.' : action === 'match' ? 'Invite sent. They have a minute to join.' : '');
     } catch (err) {
@@ -121,7 +161,21 @@ export function watchFriends(t, screen, openInvite, code, identify) {
   async function click(e) {
     const b = e.target.closest('[data-social]');
     if (!b || !active() || busy) return;
-    const action = b.dataset.social;
+    let action = b.dataset.social;
+    if (action === 'block') {
+      const safety = b.parentElement;
+      safety.innerHTML = '<span>Block this player and stop new player invites?</span>' +
+        button('cancelBlock','Cancel') + button('confirmBlock','Block player');
+      safety.querySelector('button').focus({preventScroll:true});
+      return;
+    }
+    if (action === 'cancelBlock') {
+      const safety = b.parentElement;
+      safety.innerHTML = button('block','Block');
+      safety.querySelector('button').focus({preventScroll:true});
+      return;
+    }
+    if (action === 'confirmBlock') action = 'block';
     if (action === 'look' && identify) {
       b.disabled = true;
       try { if (!await identify() || !active()) return; }

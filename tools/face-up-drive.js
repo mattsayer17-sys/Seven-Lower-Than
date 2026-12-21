@@ -27,6 +27,8 @@ const url = require('node:url').pathToFileURL(require('node:path').resolve('dist
       }
       const ids=await page.evaluate(pair=>{
         const m=window.__ms,g=m.game(),p=g.players[0];
+        // Keep the next seat from playing before the pickup is inspected.
+        g.players.forEach(player=>{player.human=true;});
         const top=p.hand[0];top.rank='A';
         g.phase='play';g.turn=0;g.openingRank=null;g.draw=[];g.pile=[top];
         p.hand=[];p.up[0].rank='5';p.up[1].rank='6';p.up[2].rank='9';

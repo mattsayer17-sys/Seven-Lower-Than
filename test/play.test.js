@@ -725,15 +725,34 @@ test('only the next clockwise seat can interrupt a blind continuation, including
   assert.equal(before.turn,2);
 });
 
-test('failed face-up attempt takes only that card and the pile, then changes turn', () => {
-  const g = setup({hands:[[]],ups:[['4C','5H','QS']],downs:[['8S']],pile:['6H','JD']});
+test('a Jack arriving while the nine is tapped cannot force a pickup with a playable Ace or Joker', () => {
+  const Table = require('../server/table');
+  for (const up of [['JokerS','AH','9D'],['AH','9D'],['JokerS','9D'],['9C','AH','9D']]) {
+    const g = setup({rules:{format:'extreme'},hands:[[],['JD','6H']],ups:[up],pile:['5D'],turn:1});
+    g.seats = ['a','b'];
+    g.players[0].up.forEach((c,i)=>{c.id=i;});
+    const nine = {type:'play',ids:ids(g,0,'up',['9D'])};
+    assert.equal(Table.applyAction(g,'a',nine).err,'not your turn');
+    assert.ok(playSpecs(g,1,'hand',['JD']).ok);
+    const before = structuredClone(g.players);
+    const pile = structuredClone(g.pile);
+    assert.equal(Table.applyAction(g,'a',nine).err,'illegal');
+    assert.equal(S.play(g,0,g.players[0].up.filter(c=>c.rank==='9').map(c=>c.id)).ok,false);
+    assert.deepEqual(g.players,before);
+    assert.deepEqual(g.pile,pile);
+    assert.equal(g.turn,0);
+    assert.ok(playSpecs(g,0,'up',[up.find(c=>c!=='9C' && c!=='9D')]).ok);
+  }
+});
+test('when all face-up cards are blocked, take only the chosen card and the pile, then change turn', () => {
+  const g = setup({hands:[[]],ups:[['4C','5H','9S']],downs:[['8S']],pile:['6H','JD']});
   const p = g.players[0], id = p.up[1].id;
   const r = S.play(g,0,[id]);
   assert.ok(r.ok);
   assert.equal(r.event.type,'pickup');
   assert.equal(r.event.faceId,id);
   assert.equal(r.event.count,3);
-  assert.deepEqual(names(p.up),['4C','QS']);
+  assert.deepEqual(names(p.up),['4C','9S']);
   assert.deepEqual(names(p.down),['8S']);
   assert.deepEqual(names(p.hand).sort(),['5H','6H','JD']);
   assert.equal(g.turn,1);

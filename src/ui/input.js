@@ -85,7 +85,7 @@ function humanTap(id) {
   }
   if (!Shed.playPool(g, me).includes(c)) return;
   const blocked = !humanLegal(c);
-  const taking = blocked && !store.tour && z === 'up' && me.up.includes(c) && g.pile.length && !g.openingRank;
+  const taking = blocked && !store.tour && z === 'up' && me.up.includes(c) && g.pile.length && !g.openingRank && !Shed.canAnyPlay(g,0);
   if (taking && !me.up.some(o => o !== c && o.rank === c.rank && !humanLegal(o))) return humanPlay([id]);
   if (blocked && !taking) {
     shake(id);
@@ -155,6 +155,13 @@ function humanPlay(ids, method) {
   if (!ids.length || store.ui.busy) return;
   if (store.game.pending && !Shed.canAdd(store.game, 0, findCard(ids[0]))) return;
   const me = store.game.players[0];
+  // Recheck at dispatch too. A selection or drag can span a remote turn change.
+  if (Shed.zone(store.game,me) === 'up' && Shed.canAnyPlay(store.game,0) &&
+      !Shed.canAdd(store.game,0,findCard(ids[0])) &&
+      !Shed.legalGroups(store.game,0).some(group => ids.every(id => group.some(c => c.id === id)))) {
+    store.ui.sel = [];
+    return render();
+  }
   if (me.up.some(c => ids.includes(c.id)) && me.hand.length) {
     const pool = Shed.playPool(store.game, me);
     if (!me.up.filter(c => ids.includes(c.id)).every(c => pool.includes(c))) return;
@@ -199,7 +206,7 @@ function onDown(e, id) {
     me = g.players[0],
     c = findCard(id);
   if (!(me.hand.includes(c) || me.up.includes(c))) return; // face-down cards are tap only
-  if (el.classList.contains('dim') && Shed.zone(g,me) !== 'up') return;
+  if (el.classList.contains('dim')) return;
   const p = tableXY(e);
   store.ui.pd = {
     id,
@@ -265,7 +272,7 @@ function endDrag(e, cancel) {
   }
   if (Shed.canAct(g, 0) && d.y < L.meTableCy - store.ch * .6) {
     if (!humanLegal(c)) {
-      if (Shed.zone(g,me) === 'up' && me.up.includes(c) && g.pile.length && !g.openingRank && !g.pending)
+      if (Shed.zone(g,me) === 'up' && me.up.includes(c) && g.pile.length && !g.openingRank && !g.pending && !Shed.canAnyPlay(g,0))
         return humanPlay(store.ui.sel.includes(id) ? store.ui.sel.slice() : [id]);
       shake(id);
       SFX.bad();

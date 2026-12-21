@@ -358,6 +358,7 @@ function render() {
       if (z === 'down' && me.down.includes(c)) tap = true;else if (Shed.playPool(g, me).includes(c)) {
         tap = true;
         dim = !humanLegal(c) && !(z === 'up' && !Shed.canAnyPlay(g,0));
+        if (dim && z === 'up') tap = false;
       }
     }
     if (c && !store.ui.big && !store.tour && !store.ui.intro && Shed.canAdd(g, 0, c)) tap = true;
@@ -496,7 +497,7 @@ function render() {
   const reminder = $('#rhint');
   if (reminder && $('#actions button:not(.hidden)')) reminder.remove();
   syncMirror(g, { tap: tapIds, dim: dimIds, picking: myTurn && z === 'down',
-    taking: myTurn && z === 'up' && !!g.pile.length && !g.openingRank ?
+    taking: mustPick && z === 'up' && !!g.pile.length && !g.openingRank ?
       new Set(me.up.filter(c => !humanLegal(c)).map(c => c.id)) : null });
   beatCheck();
 }

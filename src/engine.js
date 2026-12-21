@@ -433,7 +433,7 @@
     if (g.openingRank && cards[0].rank !== g.openingRank) return { ok: false, err: 'wrong opening rank' };
     if (cards.some(c => p.up.includes(c)) && !p.hand.every(c => cardIds.includes(c.id))) return { ok: false, err: 'bad cards' };
     if (add ? !cards.every(c => legalAddition(g, c)) : !canPlayGroup(g.rules, cards, g.pile)) {
-      if (!add && z === 'up' && g.pile.length && cards.every(c => !legalGroups(g, pi).flat().includes(c)))
+      if (!add && z === 'up' && g.pile.length && !canAnyPlay(g, pi))
         return collectPickup(g, pi, cards);
       return { ok:false, err:'illegal' };
     }
