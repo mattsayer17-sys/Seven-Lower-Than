@@ -1,4 +1,4 @@
-import { moveCard } from './card-motion.js';
+import { moveCard, pickupOrder } from './card-motion.js';
 import Shed from '../engine.js';
 import { $, table } from './dom.js';
 import { ordinal, spd, store } from './state.js';
@@ -147,8 +147,8 @@ function computeLayout(model = store, replay = false) {
     const spread = four && i >= pileList.length - 4;
     const slot = i - pileList.length + 2.5;
     pos[c.id] = {
-      zone: 'pile',
-      cx: spread ? pileX + slot * model.cw * .36 : pileX + (c.id * 53 % 9 - 4) * 1.6,
+      zone: 'pile', quad: spread,
+      cx: spread ? pileX + slot * model.cw * .48 : pileX + (c.id * 53 % 9 - 4) * 1.6,
       cy: spread ? L.centerCy : L.centerCy + (c.id * 29 % 9 - 4) * 1.6,
       rot: spread ? slot * 3 : (c.id * 37 % 13 - 6) * 1.6,
       s: spread ? .91 : 1,
@@ -327,12 +327,17 @@ function render() {
     cue.style.top = (a.cy + b.cy) / 2 + 'px';
     cue.style.setProperty('--angle', Math.atan2(b.cx - a.cx, a.cy - b.cy) + 'rad');
   }
+  const cascade = pickupOrder(pos);
   const tapIds = new Set(), dimIds = new Set();
   Object.keys(store.els).forEach(id => {
     const el = store.els[id],
       p = pos[id];
     if (!p) return;
-    moveCard(el, +id, p);
+    moveCard(el, +id, p, cascade?.get(el));
+    const liveTop = p.zone === 'pile' && !store.ui.hold && g.pile.at(-1)?.id === +id;
+    el.classList.toggle('on-pile', liveTop);
+    el.classList.toggle('at-rest', !p.down && (p.zone === 'up' || p.zone === 'hand'));
+    el.classList.toggle('quad-burn', !!p.quad);
     el.style.translate = p.cx - store.cw / 2 + 'px ' + (p.cy - store.ch / 2) + 'px';
     el.style.rotate = p.rot + 'deg';
     el.style.scale = p.s;

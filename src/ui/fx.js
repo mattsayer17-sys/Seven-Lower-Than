@@ -1,5 +1,6 @@
 import { $, table } from './dom.js';
-import { store } from './state.js';
+import { spd, store } from './state.js';
+import { RSYM } from './cards.js';
 import { SFX } from './audio.js';
 import { isSting } from './flow.js';
 
@@ -99,10 +100,10 @@ function burnAway() {
 }
 
 // STINGER in flame lettering, once, over the pile, where every player is looking on their own screen.
-function stingerWord() {
+function stingerWord(word = 'STINGER') {
   const L = store.lastL;
   const sy = L.centerCy - store.ch * .1;
-  addFx('stung', L.pileX, sy, 'STINGER', 1150);
+  addFx('stung', L.pileX, sy, word, 1150);
   return sy;
 }
 
@@ -117,7 +118,12 @@ function stungFx(i) {
     setTimeout(() => s.classList.remove('stungseat'), kms(900));
   }
   if (!L) return;
-  const sy = stingerWord();
+  const sy = stingerWord('STUNG!');
+  if (s) {
+    const target = relPos(s);
+    addFx('sting-flight', L.pileX, sy, '', 460,
+      '--dx:' + (target.x - L.pileX) + 'px;--dy:' + (target.y - sy) + 'px').innerHTML = RSYM.stinger;
+  }
   for (let k = 0; k < 12; k++) {
     const dx = (rnd() * 2 - 1) * store.cw * .5;
     addFx('ember', L.pileX + (rnd() * 2 - 1) * store.cw * .9, sy + store.ch * .12, '', 900, '--dx:' + dx.toFixed(0) + 'px;animation-delay:' + kms(rnd() * 200 | 0) + 'ms');
@@ -137,35 +143,50 @@ function skipFx(i) {
   addFx('slash', p.x - 60, p.y, '', 700);
 }
 
-function pickFx(i, n) {
+function pickFx(i, n, wait = 0) {
   const s = seatEl(i);
   if (!s) return;
   const p = relPos(s);
-  if (n >= 10) return bigPick(i, n, p);
+  if (n >= 10) return bigPick(i, n, p, wait);
   if (n > 1) addFx('ftag pick', p.x, p.y, '+' + n + ' cards', 1050);
 }
 
-function bigPick(i, n, p) {
-  const L = store.lastL || {
-    pileX: p.x,
-    centerCy: p.y
+// The counter and real card flights share one bounded timeline, even for a full deck.
+export function pickupTiming(n) {
+  const speed = ms => spd(store.settings.motion === 'fast' ? Math.round(ms * .68) : ms);
+  return { flight: speed(400), spread: speed(Math.min(990, (n - 1) * 85)) };
+}
+
+function bigPick(i, n, p, wait = 0, sting = false) {
+  const L = store.lastL;
+  const x = L ? (p.x + L.pileX) / 2 : p.x;
+  const y = L ? (p.y + L.centerCy) / 2 : p.y;
+  const { flight, spread } = pickupTiming(n);
+  const game = store.game;
+  const gen = store.gen;
+  const run = () => {
+    if (game !== store.game || gen !== store.gen || !fxOn()) return;
+    const badge = addFx('pickup-count', x, y, '+0', 3000);
+    badge.dataset.seat = String(i);
+    const start = performance.now();
+    const tick = now => {
+      if (!badge.isConnected) return;
+      if (game !== store.game || gen !== store.gen || !fxOn()) return badge.remove();
+      const elapsed = now - start;
+      const arrived = 1 + Math.floor((elapsed - flight * .875) * (n - 1) / spread);
+      const label = '+' + Math.min(n, Math.max(0, arrived));
+      if (badge.textContent !== label) badge.textContent = label;
+      if (arrived < n) requestAnimationFrame(tick);
+      else {
+        badge.classList.add('settled');
+        setTimeout(() => badge.remove(), kms(520));
+      }
+    };
+    requestAnimationFrame(tick);
+    if (!sting) SFX.boom('big');
   };
-  const t = $('#table');
-  t.classList.remove('quake');
-  void t.offsetWidth;
-  t.classList.add('quake');
-  setTimeout(() => t.classList.remove('quake'), kms(650));
-  addFx('boomflash', 0, 0, '', 800);
-  [0, 140].forEach(d => addFx('shock', p.x, p.y, '', 950, 'width:' + store.cw * 1.6 + 'px;height:' + store.cw * 1.6 + 'px;animation-delay:' + d + 'ms'));
-  for (let k = 0; k < 18; k++) {
-    const a = rnd() * Math.PI * 2,
-      r = store.cw * (1.2 + rnd() * 2.2);
-    addFx('debris', p.x, p.y, '', 1100, '--dx:' + (Math.cos(a) * r).toFixed(0) + 'px;--dy:' + (Math.sin(a) * r).toFixed(0) + 'px;--rot:' + (rnd() * 720 - 360 | 0) + 'deg;animation-delay:' + (rnd() * 120 | 0) + 'ms');
-  }
-  const word = 'OUCH';
-  const d = addFx('bigtag', (p.x + L.pileX) / 2, (p.y + L.centerCy) / 2, '', 1600);
-  d.innerHTML = '<b>+' + n + '</b><small>' + word + '</small>';
-  SFX.boom('big'); // every player feels a big pick-up, not just the one picking up
+  if (wait) setTimeout(run, wait);
+  else run();
 }
 
 function lockFx() {
@@ -192,13 +213,14 @@ function fxForEvent(ev) {
     stungFx(ev.pi);
     const n = ev.type === 'pickup' ? ev.count : ev.picked;
     const st = seatEl(ev.pi);
+    if (n >= 10 && st) return bigPick(ev.pi, n, relPos(st), 0, true);
     if (n > 1 && st) {
       const p = relPos(st);
       addFx('ftag pick', p.x, p.y, '+' + n + ' cards', 1050);
     }
     return;
   }
-  if (ev.forced) pickFx(ev.forced.pi, ev.forced.count);else if (ev.type === 'pickup') pickFx(ev.pi, ev.count);else if (ev.type === 'blind' && !ev.success) pickFx(ev.pi, ev.picked);
+  if (ev.forced) pickFx(ev.forced.pi, ev.forced.count, spd(1100));else if (ev.type === 'pickup') pickFx(ev.pi, ev.count);else if (ev.type === 'blind' && !ev.success) pickFx(ev.pi, ev.picked);
 }
 
 // ---------- how to play: an animated walkthrough on the real screens ----------

@@ -255,6 +255,9 @@ input,textarea{user-select:text;-webkit-user-select:text}
 .shock{border-radius:50%;border:4px solid #ff6a4a;box-shadow:0 0 30px 8px rgba(255,90,60,.6);animation:ringout calc(.75s*var(--fxk,1)) ease-out forwards}
 .debris{width:12px;height:17px;border-radius:2px;background:#f3ecdc;border:1px solid #b5252d;opacity:0;animation:debris calc(.9s*var(--fxk,1)) ease-out forwards}
 @keyframes debris{0%{opacity:1;transform:translate(0,0) rotate(0)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--rot))}}
+.pickup-count{pointer-events:none;transform:translate(-50%,-50%);min-width:3em;padding:.22em .48em;border:2px solid #f8ce81;border-radius:2em;background:#102c42;color:#ffdf96;text-align:center;font:800 clamp(21px,5vmin,32px)/1.1 system-ui;font-variant-numeric:tabular-nums;box-shadow:0 3px 10px #00173066}
+.pickup-count.settled{animation:pickup-settle calc(.5s * var(--fxk,1)) ease-out forwards}
+@keyframes pickup-settle{18%{scale:1.12}35%,75%{scale:1;opacity:1}100%{opacity:0}}
 .bigtag{transform:translate(-50%,-50%);text-align:center;font-family:"Archivo Narrow","Archivo Condensed",Impact,sans-serif;font-weight:800;color:#fff;text-shadow:0 0 18px rgba(255,80,50,.9),0 2px 6px rgba(0,0,0,.8);opacity:0;animation:bigtag calc(1.5s*var(--fxk,1)) ease-out forwards;letter-spacing:.06em}
 .bigtag b{display:block;font-size:46px;line-height:1}.bigtag small{display:block;font-size:15px;letter-spacing:.2em;color:#ffb199;margin-top:4px}
 @keyframes bigtag{0%{opacity:0;scale:.3}15%{opacity:1;scale:1.35}30%{scale:1}85%{opacity:1}100%{opacity:0;scale:1.1}}
@@ -1145,3 +1148,63 @@ dialog.securityCheck:not([open]){display:block;opacity:0;pointer-events:none;wid
 #rematchStatus{flex:0 0 100%;margin:0;overflow-wrap:anywhere}
 .sheet .btns:has(#rematchStatus){flex-wrap:wrap}
 #onlineFriends .btn{min-height:44px}
+
+/* Face-up action art. Keep the original hidden-face and final-turn visibility gates. */
+.front .rsym.action{width:60%;border-radius:0;background:none;box-shadow:none;color:#122947}
+.card .front .rsym.action>svg{width:100%;height:100%;overflow:visible;fill:currentColor}
+.card .front .action.reset>svg{fill:none}
+.front .rsym.action.transparent{color:#a46b14}
+.front .rsym.action.joker{width:72%}
+.front.jokerFace>b{position:absolute;top:4%;left:0;width:100%;font:bold calc(var(--cw)*.13) Georgia;text-align:center;letter-spacing:.1em}
+.front.jokerFace>b:last-child{top:auto;bottom:4%;transform:rotate(180deg)}
+.action .wink,.action .laugh,.action.transparent circle{transform-box:fill-box;transform-origin:center}
+.action .laugh{transform-origin:center top}
+.dbig{position:relative}
+.victory-ribbons{position:absolute;inset:0 0 auto;height:64px;overflow:hidden;pointer-events:none}
+.victory-ribbons i{position:absolute;left:50%;top:40%;width:5px;height:10px;background:#ffd878;opacity:0}
+.victory-ribbons i:nth-child(4n){background:#83edcf}
+.victory-ribbons i:nth-child(4n+1){background:#ff805d}
+.victory-ribbons i:nth-child(4n+2){background:#fff}
+.sting-flight{width:var(--cw);height:var(--cw);opacity:0}
+@media(prefers-reduced-motion:no-preference){
+html:not([data-fx=off]) .victory-ribbons i{animation:confetti-flight calc(1.15s * var(--fxk,1)) var(--lag) ease-out both}
+html:not([data-fx=off]) .sting-flight{animation:sting-flight calc(.44s * var(--fxk,1)) ease-in both}
+html:not([data-fx=off]) .quad-burn .front{animation:quad-gold .92s ease-out both}
+html:not([data-fx=off]) .at-rest .action>svg{animation:idle-action 5.3s var(--drift) ease-in-out infinite}
+html:not([data-fx=off]) .at-rest .action.burn>svg{animation:live-fire 2.6s var(--drift) ease-in-out infinite}
+html:not([data-fx=off]) .at-rest .wink,html:not([data-fx=off]) .at-rest .transparent circle:nth-child(2),html:not([data-fx=off]) .at-rest .transparent circle:nth-child(3){animation:eye-shut 5.3s var(--drift) infinite}
+html:not([data-fx=off]) .on-pile .action>svg{animation:var(--act,none) 2.85s ease-in-out infinite}
+.on-pile .skip{--act:skip-across}
+.on-pile .joker{--act:belly-laugh}
+.on-pile .lower{--act:lower-drop}
+.on-pile .stinger{--act:sting-eight}
+.on-pile .transparent{--act:invisible-fade}
+html:not([data-fx=off]) .on-pile .action.burn>svg{animation:flare-up 1.15s ease-in-out infinite}
+html:not([data-fx=off]) .on-pile .burn svg g{animation:fire-specks .82s infinite}
+html:not([data-fx=off]) .on-pile .wink{animation:eye-shut 2.85s infinite}
+html:not([data-fx=off]) .on-pile .laugh{animation:jaw 2.85s infinite}
+html:not([data-fx=off]) .on-pile .transparent circle:nth-child(2),html:not([data-fx=off]) .on-pile .transparent circle:nth-child(3){animation:eye-shut calc(4s * var(--fxk,1)) infinite}
+html:not([data-fx=off]) .on-pile .transparent>svg{animation-duration:calc(4s * var(--fxk,1))}
+html:not([data-fx=off]) .on-pile .reset circle{animation:reset-ring 2.85s infinite}
+html:not([data-fx=off]) .on-pile .reset path{animation:reset-head 2.85s infinite}
+html:not([data-fx=off]) .on-pile .reset>svg{animation-name:reset-spin}
+html:not([data-fx=off]) .on-pile .front:has(.action.lower) .idx.tl{animation:rank-drop 2.85s infinite}
+}
+@keyframes idle-action{0%,46%,100%{transform:none}20%{transform:translateY(-3%) rotate(3deg)}}
+@keyframes live-fire{50%{transform:scale(.97,1.06) rotate(3deg)}}
+@keyframes flare-up{35%{transform:scale(1.2) rotate(-4deg)}70%{transform:scale(.96,1.1) rotate(5deg)}}
+@keyframes fire-specks{10%{opacity:1}100%{opacity:0;transform:translateY(-30%)}}
+@keyframes eye-shut{0%,7%,14%,100%{transform:none}10%,11%{transform:scale(1.35,.12)}}
+@keyframes belly-laugh{14%,60%{transform:none}24%,42%{transform:rotate(13deg) translateY(-8%)}33%,51%{transform:rotate(5deg)}}
+@keyframes jaw{14%,33%,51%,100%{transform:none}24%,42%{transform:scaleY(1.6)}}
+@keyframes skip-across{0%,61%,100%{transform:none}12%{transform:translate(48%,-22%)}24%{transform:translateX(150%);opacity:1}24.1%{opacity:0}25%{transform:translateX(-150%);opacity:0}26%{opacity:1;transform:translateX(-150%)}36%{transform:translate(-65%,-25%)}45%{transform:translateX(-30%)}53%{transform:translate(-12%,-10%)}}
+@keyframes reset-spin{0%{transform:rotate(0)}58%,100%{transform:rotate(360deg)}}
+@keyframes reset-ring{0%,58%,100%{stroke-dasharray:157 200}29%{stroke-dasharray:50 200}}
+@keyframes reset-head{0%,58%,100%{transform:rotate(300deg)}29%{transform:rotate(95.5deg)}}
+@keyframes rank-drop{0%,60%,100%{transform:none}12%{transform:translateY(-4%)}31%,40%{transform:translateY(39%)}48%{transform:translateY(43%);opacity:0}49%{transform:translateY(-45%);opacity:0}60%{opacity:1}}
+@keyframes lower-drop{0%,60%,100%{transform:none}12%{transform:translateY(-9%) scaleY(.72)}27%{transform:translateY(53%) scaleY(1.18)}32%{transform:translateY(55%) scale(1.12,.87)}38%{transform:translateY(55%)}}
+@keyframes sting-eight{0%,40%,64%{transform:none}5%,25%{transform:translate(14%,-9%)}10%{transform:translateX(22%)}15%,35%{transform:translate(-14%,9%)}20%{transform:none}30%{transform:translateX(-22%)}50%{transform:translate(19%,22%) rotate(-14deg)}}
+@keyframes invisible-fade{15%,46%{opacity:1}32%{opacity:.35;transform:translateY(-6%)}}
+@keyframes quad-gold{20%,75%{box-shadow:inset 0 0 0 3px #ffda79,0 0 15px #ffd15f}}
+@keyframes sting-flight{0%{opacity:0;transform:translate(-50%,-50%) scale(.5)}20%,85%{opacity:1}100%{opacity:0;transform:translate(calc(var(--dx) - 50%),calc(var(--dy) - 50%)) scale(.7)}}
+@keyframes confetti-flight{0%{opacity:0}10%{opacity:1}44%{transform:translate(calc(var(--x)*.7),-23px) rotate(220deg)}80%{opacity:1}100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(510deg)}}

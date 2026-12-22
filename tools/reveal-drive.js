@@ -19,6 +19,8 @@ fs.mkdirSync(out,{recursive:true});
     for(const [seat,width,fail] of [[0,390,true],[0,390],[0,844],[1,390],[1,844]]){
       await page.setViewport({width,height:width===390?844:390,hasTouch:true});
       await page.goto('http://localhost/');
+      await page.waitForSelector('#firstRandom, #hPlay',{visible:true});
+      await page.evaluate(()=>document.querySelector('#firstRandom')?.click());
       await page.waitForSelector('#hPlay',{visible:true});
       await page.waitForSelector('#boot',{hidden:true});
       await page.click('#hPlay');

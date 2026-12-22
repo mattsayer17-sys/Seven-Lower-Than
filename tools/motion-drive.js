@@ -79,6 +79,8 @@ fs.mkdirSync(out,{recursive:true});
   await page.setViewport({width:390,height:844,hasTouch:true});
   await page.tap('#boot');
   await page.waitForSelector('#boot',{hidden:true});
+  await page.waitForSelector('#firstRandom, #hPlay',{visible:true});
+  await page.evaluate(()=>document.querySelector('#firstRandom')?.click());
   await shot('home');
   await click('#hPlay');
   await click('#rNew');

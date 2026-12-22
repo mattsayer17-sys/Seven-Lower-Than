@@ -1,5 +1,5 @@
 import { FAST, spd, store } from './state.js';
-import { fxOn } from './fx.js';
+import { fxOn, pickupTiming } from './fx.js';
 
 // Layout owns the final pose. Only animate the trip between two places on the
 // table, leaving drags, selection, hand sorting and the last flip to their owners.
@@ -20,7 +20,23 @@ export function stopFlight(el) {
   el.classList.remove('in-flight', 'turning');
 }
 
-export function moveCard(el, id, to) {
+// Rank only cards actually changing zones. Spent stingers go to the burn tray.
+export function pickupOrder(pos) {
+  const ev = store.game.lastEvent;
+  const count = ev?.forced?.count ?? (ev?.type === 'pickup' ? ev.count : ev?.type === 'blind' && !ev.success ? ev.picked : 0);
+  if (!(count >= 10) || FAST || !fxOn()) return;
+  const cards = [];
+  for (const [id, el] of Object.entries(store.els)) {
+    const from = poses.get(el);
+    if (pos[id]?.zone === 'hand' && from?.zone === 'pile') cards.push({ el, z: from.z });
+  }
+  if (!cards.length) return;
+  const { flight, spread } = pickupTiming(count);
+  cards.sort((a,b) => b.z - a.z);
+  return new Map(cards.map(({el}, k) => [el, { flight, delay: Math.round(spread * k / Math.max(1, cards.length - 1)) }]));
+}
+
+export function moveCard(el, id, to, cascade) {
   const from = poses.get(el);
   poses.set(el, to);
   if (!from || FAST) return;
@@ -44,9 +60,9 @@ export function moveCard(el, id, to) {
   const dx = to.cx - from.cx, dy = to.cy - from.cy;
   const distance = Math.hypot(dx, dy);
   if (distance < 8) return;
-  const duration = dealing ? deal.duration : speed(store.tour ? 610 : play ? 310 : 360);
+  const duration = cascade ? cascade.flight : dealing ? deal.duration : speed(store.tour ? 610 : play ? 310 : 360);
   const rankFromTop = Math.max(0, (store.game.lastEvent?.count || 0) - (from.z - 100) - 1);
-  const delay = dealing ? index * deal.interval : speed(refill ? 105 : gather ? Math.min(140, rankFromTop*6) : 0);
+  const delay = cascade ? cascade.delay : dealing ? index * deal.interval : speed(refill ? 105 : gather ? Math.min(140, rankFromTop*6) : 0);
   const side = swap ? (from.zone === 'hand' ? -1 : 1) : dy < 0 ? 1 : -1;
   const lift = Math.min(store.cw * .48, distance * .15);
   const frames = [];
@@ -57,9 +73,9 @@ export function moveCard(el, id, to) {
     const travel = 1 - Math.pow(1-u, 1.55);
     const height = 4*u*(1-u);
     const contact = i === 14 ? 1 : i === 15 ? -.22 : 0;
-    const x = from.cx + dx*travel + side*lift*height*(swap ? 1 : .58);
+    const x = from.cx + dx*travel + side*lift*height*(cascade ? 1 : swap ? 1 : .58);
     const y = from.cy + dy*travel - lift*height*(swap ? .16 : .56);
-    const angle = from.rot + (to.rot-from.rot)*travel + side*height*(dealing ? 9 : 5);
+    const angle = from.rot + (to.rot-from.rot)*travel + side*height*(cascade ? 13 : dealing ? 9 : 5);
     frames.push({
       translate: (x-store.cw/2)+'px '+(y-store.ch/2)+'px',
       rotate: angle+'deg',
