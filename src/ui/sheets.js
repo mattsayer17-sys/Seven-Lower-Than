@@ -9,7 +9,7 @@ import { render } from './render.js';
 import { SFX, setSound } from './audio.js';
 import { RSYM } from './cards.js';
 import { newGame } from './flow.js';
-import { keyName, prof, scoreName, recordGame, rivalryHTML, syncRivals } from './profile.js';
+import { finalAwardsHTML, keyName, prof, scoreName, recordGame, rivalryHTML, syncRivals } from './profile.js';
 import { saveNudgeHTML, wireSaveNudge } from './saveprogress.js';
 import { headerDot, resultHTML, submitDaily, wireResult } from './dailyshow.js';
 import { showHome } from './home.js';
@@ -134,7 +134,7 @@ function showOver() {
     const score = key && prof().h2h[key];
     const record = score ? '<div class="soloScore"><small>Head-to-head wins</small><span>' + esc(scoreName()) + ' <b>' +
       Number(score.w) + ' – ' + Number(score.l) + '</b> ' + esc(keyName(key)) + '</span></div>' : rows;
-    const body = dh ? (g.meta.counted ? '' : practice) + dh + hands : banner + recap + record + hands + rivalryHTML(g);
+    const body = dh ? (g.meta.counted ? '' : practice) + dh + hands : banner + finalAwardsHTML(g) + recap + record + hands + rivalryHTML(g);
     // askHTML records a prompt, so only call it when the player will see it.
     const extra = saveNudgeHTML(prof()) || (g.online || dh ? '' : endLineHTML(g) || askHTML(g));
     const actions = '<div class="btns stick resultActions"><button class="btn primary" id="again">' +

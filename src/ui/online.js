@@ -13,7 +13,7 @@ import CFG from '../online-config.js';
 import Reactions from '../reactions.js';
 import Names from '../names.js';
 import { $, esc } from './dom.js';
-import { watchFriends } from './friends.js';
+import { social, watchFriends } from './friends.js';
 import { FAST, later, save, store, who } from './state.js';
 import { AVATARS, avHTML, prof, unlock, updateStats } from './profile.js';
 import { hideModal, showModal } from './sheets.js';
@@ -747,8 +747,8 @@ function showOnline(opts) {
   stopLobby();
   const p = prof();
   showModal('<h2>Play with friends</h2>' + identHTML(defaultName(p), (p && p.av) || '🦊') +
-    '<div id="friendBox" aria-live="polite"></div><div class="note" id="friendNote" role="status"></div><details class="fold" id="friendPanel"><summary id="friendSummary">Friends & recent players</summary><div id="friendList">Loading…</div></details>' +
-    '<h3>Rules for your table</h3><div class="seg" id="olRuleSeg" role="radiogroup" aria-label="Rules for your table"><button type="button" data-r="classic" role="radio">Classic</button><button type="button" data-r="extreme" role="radio">Extreme</button><button type="button" data-r="house" role="radio">House Rules</button></div><div class="invrules" id="olRuleSum"></div>' +
+    '<div id="friendBox" aria-live="polite"></div><div class="note" id="friendNote" role="status"></div><details class="fold" id="friendPanel"><summary id="friendSummary">Add & manage friends</summary><div id="friendList">Loading…</div></details>' +
+    '<h3>Rules for your table</h3><div class="seg" id="olRuleSeg" role="radiogroup" aria-label="Rules for your table"><button type="button" data-r="classic" role="radio">Classic</button><button type="button" data-r="extreme" role="radio">Extreme</button><button type="button" data-r="house" role="radio">House Rules</button></div><div class="invrules" id="olRuleSum"></div><div id="onlineFriends"></div>' +
     '<div class="btns col"><button class="btn primary big" id="olMake">Make a table<small>Invite online friends or share a link</small></button></div>' +
     '<div class="joinrow"><span>Got a code?</span><div class="inp"><input id="olCode" maxlength="5" placeholder="ABCDE" aria-label="Table code" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase"><button class="btn" id="olJoin">Join</button></div></div>' +
     '<div id="olMine"></div><div id="olNote" class="note" role="status"></div><div class="btns"><button class="btn" id="olClose">Close</button></div>');
@@ -773,7 +773,36 @@ function showOnline(opts) {
   document.querySelectorAll('#olRuleSeg button').forEach(b => { b.onclick = () => { store.settings.format = b.dataset.r; save(); drawRuleSeg(); }; });
   drawRuleSeg();
   // 5 seats: anyone with the link can sit until the host starts (a 3rd friend was turned away at 2 seats, 6 Dec)
-  $('#olMake').onclick = guard(async () => { const c = await ident(); if (!c) return; await c.create(ruleOpts(), 5); unlock('host'); showWaiting(c); });
+  const make = $('#olMake'), quick = $('#onlineFriends');
+  let creating = false;
+  async function createTable(peer) {
+    if (creating) return;
+    creating = true;
+    const rules = ruleOpts();
+    const active = () => make.isConnected && !$('#modal').classList.contains('hidden');
+    try {
+      const c = await ident();
+      if (!c || !active()) return;
+      await c.create(rules,5);
+      if (!active()) return;
+      unlock('host');
+      let failed = false;
+      if (peer) {
+        try { await social(c.t,'invite',false,peer,c.code); }
+        catch { failed = true; }
+      }
+      if (!active()) return;
+      showWaiting(c);
+      if (failed) note('Invite not confirmed. Check the list or share this table link.');
+    } finally { creating = false; }
+  }
+  make.onclick = guard(() => createTable());
+  quick.onclick = async e => {
+    const b = e.target.closest('[data-quick-invite]');
+    if (!b || creating || make.dataset.busy) return;
+    const peer = b.closest('[data-peer]').dataset.peer;
+    await guard(() => createTable(peer))({ currentTarget:b });
+  };
   $('#olJoin').onclick = guard(async () => { const code = $('#olCode').value.trim().toUpperCase(); if (code.length < 5) { $('#olCode').focus(); return note('Enter the 5 letter code'); } const c = await ident(); if (!c) return; await c.join(code); showWaiting(c); });
   $('#olCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('#olJoin').click(); });
   // tables I am already in, so a game can be picked up again later
@@ -840,7 +869,7 @@ function showInvite(code) {
   };
 }
 
-function showWaiting(c) {
+function showWaiting(c, rematching = false) {
   stopLobby();
   const code = c.code;
   // One job per screen: the status line says what happens next, Start stays in reach at the bottom,
@@ -904,7 +933,7 @@ function showWaiting(c) {
       : !mine ? 'You\'re in. Waiting for ' + hostName + ' to start'
       : guests.length ? guests.map(s => s.name).join(', ') + ' joined. Ready to start.'
       : others.length ? 'Ready to start. You can still invite friends.'
-      : 'Waiting for a friend to join';
+      : rematching ? 'Rematch requested. Waiting for players to join.' : 'Waiting for a friend to join';
     if ($('#olStatus').textContent !== status) $('#olStatus').textContent = status;
     const invite = $('#olInv');
     invite.classList.toggle('hidden', !mine || lob.seats.length >= (lob.max || 5));
@@ -989,35 +1018,48 @@ function wireRematch() {
   offerPush();
   const r = store.remote;
   if (!r || !r.code || !$('#again')) return;
-  const old = r.code, t = getTransport();
+  const old = r.code, t = getTransport(), again = $('#again'), back = $('#setup');
+  const current = () => again.isConnected && !$('#modal').classList.contains('hidden') && store.remote === r;
+  const status = document.createElement('div');
+  status.className = 'note';
+  status.setAttribute('role','status');
+  status.id = 'rematchStatus';
+  again.parentElement.prepend(status);
   $('#setup').textContent = 'Back to online';
   $('#setup').onclick = showOnline;
   $('#again').textContent = 'Rematch';
   const go = async () => {
-    $('#again').disabled = true;
-    $('#again').textContent = 'Setting the table…';
+    if (!current() || again.disabled) return;
+    again.disabled = true;
+    again.textContent = 'Connecting…';
     try {
       const c2 = new Online.Client(t);
       c2.code = old;
       await c2.rematch();
       clearInterval(timer);
-      showWaiting(c2);
+      if (current()) showWaiting(c2,true);
     } catch (e) {
-      if ($('#again')) { $('#again').disabled = false; $('#again').textContent = 'Rematch'; }
-      const p = document.querySelector('#modal .sheet p');
-      if (p) p.textContent = friendly(e);
+      if (!current()) return;
+      again.disabled = false;
+      again.textContent = 'Retry rematch';
+      status.textContent = friendly(e);
     }
   };
   $('#again').onclick = go;
   // someone else may ask first: say who, so the tap feels like accepting
   const look = async () => {
-    if (!$('#again') || $('#again').disabled) return clearInterval(timer);
+    if (!current()) return clearInterval(timer);
+    if (again.disabled || document.hidden) return;
     let lob;
     try { lob = await t.lobby(old); } catch (e) { return; }
-    if (!lob || !lob.next || !$('#again')) return;
+    if (!lob?.next || !current() || again.disabled) return;
     let who = 'Your friend';
     try { const pk = await t.call({ op: 'peek', code: lob.next }); if (pk.status === 200) { if (pk.body.mine) return; who = pk.body.host; } } catch (e) {}
-    $('#again').textContent = who + ' wants a rematch · Sit down';
+    if (!current() || again.disabled) return;
+    status.textContent = who + ' wants a rematch.';
+    again.textContent = 'Join rematch';
+    back.textContent = 'No thanks';
+    clearInterval(timer);
   };
   const timer = setInterval(look, FAST ? 60 : 1500);
   look();

@@ -42,6 +42,8 @@ test('every suggested name is clean and fits', () => {
 });
 
 test('the reaction list is clean and only it is allowed', () => {
+  assert.ok(Reactions.allowed('Bugsy'));
+  assert.equal(Reactions.allowed('Bugsy!'), false);
   for (const r of Reactions.LIST) { assert.equal(Reactions.allowed(r), true); assert.equal(Names.isRude(r), false, r); }
   for (const r of ['hello', '', null, 42, 'Nice one ', '👍👍']) assert.equal(Reactions.allowed(r), false, String(r));
 });

@@ -242,13 +242,26 @@ function nextToast() {
   }, 4500);
 }
 
+// Keep the result readable after the table is covered by the results sheet.
+const finalAwards = new WeakMap();
+export function finalAwardsHTML(game) {
+  const awards = finalAwards.get(game);
+  if (!awards) return '';
+  return '<section class="finalAwards"><strong>Achievement' + (awards.length > 1 ? 's' : '') +
+    ' unlocked</strong>' + awards.map(a => '<div><b>' + esc(a.i) + ' ' + esc(a.n) +
+    '</b><br>' + esc(a.d) + '</div>').join('') + '</section>';
+}
+
 function unlock(id) {
   const p = prof(),
     a = ACH.find(x => x.id === id);
   if (!p || !a || p.ach[id]) return;
   p.ach[id] = Date.now();
   save();
-  toast(a);
+  const game = store.game;
+  if (game?.online && game.phase === 'over') {
+    finalAwards.set(game, [...(finalAwards.get(game) || []), a]);
+  } else toast(a);
   SFX.ach();
   if (id !== 'collector' && Object.keys(p.ach).length >= 20) unlock('collector');
 }

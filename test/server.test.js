@@ -467,6 +467,10 @@ test('reactions: seated players only, fixed list only, throttled, gone with the 
     now += 1300;
     assert.equal((await handle(db, 'u1', { op: 'react', code, text: '🔥' })).status, 200);
     assert.deepEqual(db.t.shed_chat.map(c => [c.user_id, c.body]), [['u1', '😂'], ['u2', 'Nice one'], ['u1', '🔥']]);
+    now += 1300;
+    assert.equal((await handle(db,'u2',{op:'react',code,text:'Bugsy'})).status,200);
+    assert.equal(db.t.shed_chat.at(-1).body,'Bugsy');
+    assert.equal((await handle(db,'u2',{op:'react',code,text:'Bugsy'})).status,429);
     assert.equal((await handle(db, 'u1', { op: 'react', code: 'ZZZZZ', text: '👍' })).status, 404);
     await handle(db, 'u1', { op: 'leave', code });
     assert.equal(db.t.shed_chat.length, 0);

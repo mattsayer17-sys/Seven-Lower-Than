@@ -121,7 +121,7 @@ function decide(g, seen) {
     seen.set(key,visit+1);
     const ids = gr[visit % gr.length].map(c => c.id);
     const el = id => document.querySelector('#cards .card[data-id="' + id + '"]');
-    el(ids[0]).click(); // the first tap lifts the matching group
+    for (const id of ids) el(id).click();
     document.querySelector('#bPlay').click();
     return 'play';
   });
@@ -230,7 +230,7 @@ function decide(g, seen) {
         const first=g.players[0].hand[0].id;
         if(held) holdPlay=new Promise(resolve=>release=resolve);
         await tap(first);
-        if(held){await tap(first+1);await click('#bPlay');}else await settled();
+        if(held){await click('#bPlay');}else await settled();
         if(held) await until(()=>window.__ms.game().pending,'first play sent');
         await tap(held?first+1:0);
         if(held){release();holdPlay=null;}
@@ -463,8 +463,10 @@ function decide(g, seen) {
       // the other player asks first: my button says so, one tap seats me at the new table
       const r = await handle(db, bots[0].uid, { op: 'rematch', code });
       assert.equal(r.status, 200);
-      await until(() => /wants a rematch/.test(document.querySelector('#again').textContent), 'rematch offer');
-      assert.match(await text('#again'), /^Bot1 wants a rematch/);
+      await until(() => /wants a rematch/.test(document.querySelector('#rematchStatus').textContent), 'rematch offer');
+      assert.match(await text('#rematchStatus'), /^Bot1 wants a rematch/);
+      assert.equal(await text('#again'),'Join rematch');
+      assert.equal(await text('#setup'),'No thanks');
       await click('#again');
       await until(c => (document.querySelector('.sheet h2') || {}).textContent === 'Table ' + c, 'rematch waiting room', r.body.code);
       await until(() => /Bot1/.test(document.querySelector('#olSeats').textContent) && /Matt/.test(document.querySelector('#olSeats').textContent), 'both at the rematch');
@@ -514,6 +516,7 @@ function decide(g, seen) {
     return;
   }
   await scenario('2 players', 1, { players: 2 });
+  if (process.argv.includes('--rematch')) { await browser.close(); assert.deepEqual(errors,[]); return; }
   await scenario('4 players, house rules, reload', 3, { players: 4, transparentOn: true, skipOn: true }, 25);
   await scenario('2 players, face-down follow-up', 1, { players: 2, blindFollow: true });
 

@@ -99,12 +99,18 @@ export function watchFriends(t, screen, openInvite, code, identify) {
           row(x,x.sent ? 'Invited' : button('invite','Invite',true))).join('');
       if (!hidden) html += button('match','Invite a new player');
     } else {
+      const quick = $('#onlineFriends');
+      const availableFriends = online.filter(x => !invites.some(y=>y.id===x.id));
+      const rows = hidden || !availableFriends.length ? '' : '<h3>Friends online</h3>' +
+        availableFriends.map(x=>row(x,x.sent ? 'Invited' :
+          '<button class="btn sm primary" data-quick-invite>Invite</button>')).join('');
+      if (quick && quick.dataset.view !== rows) { quick.innerHTML = rows; quick.dataset.view = rows; }
       if (!hidden && !looking) html += button('look','Open to new players · 10 min');
-      $('#friendSummary').textContent = 'Friends & recent players' + (online.length ? ' · ' + online.length + ' online' : '');
+      $('#friendSummary').textContent = 'Add & manage friends' + (online.length ? ' · ' + online.length + ' online' : '');
       const contents = (sent.length ? '<h3>Sent requests</h3>' + sent.map(x=>row(x,button('cancel_request','Cancel'),'Waiting for a reply')).join('') : '') +
         (recent?.length ? '<h3>Recently played</h3>' + recent.map(x => row(x,button('request','Add friend'),'')).join('') : '') +
         (friends.length ? '<h3>My friends</h3>' + friends.map(x=>row(x,button('confirm','Remove'))).join('') +
-          '<p>Make a table to invite online friends.</p>' : '<p>Tap Add friend next to a player at your table or in Recently played. They’ll need to accept.</p>') +
+          '<p>Invite online friends using the rules below.</p>' : '<p>Tap Add friend next to a player at your table or in Recently played. They’ll need to accept.</p>') +
         '<h3>My visibility</h3><p>' + (hidden ? 'You appear offline to friends.' : 'Friends can see when you’re online.') + '</p>' +
         button(hidden ? 'show':'hide',hidden ? 'Appear online':'Appear offline');
       if (contents !== last) { $('#friendList').innerHTML = contents; last = contents; }

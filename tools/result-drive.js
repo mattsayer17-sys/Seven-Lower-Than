@@ -38,6 +38,12 @@ const url = require('node:url').pathToFileURL(require('node:path').resolve(proce
         });
       };
       const one=await finish('trialA',1);
+      if (seat) {
+        await page.waitForSelector('.finalAwards',{visible:true,timeout:2000});
+        await new Promise(resolve=>setTimeout(resolve,5000));
+        assert.ok(await page.$eval('.finalAwards',el=>el.offsetHeight>0 && el.querySelectorAll('b').length>1));
+        assert.ok(await page.$('[data-e="Bugsy"]'));
+      }
       assert.deepEqual(one.record,[1,seat,1-seat]);
       assert.equal(one.score,seat?'1 – 0':'0 – 1');
       assert.match(one.text,/Head-to-head wins/);

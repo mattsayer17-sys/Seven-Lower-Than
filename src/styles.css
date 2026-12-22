@@ -1136,3 +1136,12 @@ dialog.securityCheck:not([open]){display:block;opacity:0;pointer-events:none;wid
 
 @media (prefers-reduced-motion: no-preference){#ring.target{animation:pileGlow 1.8s ease-in-out infinite}}
 @keyframes pileGlow{50%{box-shadow:0 0 12px rgba(242,199,92,.4)}}
+
+.finalAwards{margin:10px 0;padding:10px 12px;background:#fff3ce;color:#172343;border-radius:12px;font-size:14px;line-height:1.35}
+.finalAwards strong{color:#784500;font-size:12px}
+.finalAwards div{margin-top:5px}
+
+#rematchStatus:empty{display:none}
+#rematchStatus{flex:0 0 100%;margin:0;overflow-wrap:anywhere}
+.sheet .btns:has(#rematchStatus){flex-wrap:wrap}
+#onlineFriends .btn{min-height:44px}

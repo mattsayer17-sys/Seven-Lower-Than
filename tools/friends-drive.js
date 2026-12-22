@@ -48,8 +48,11 @@ const { FakeDb,lobbyOf } = require('../server/fakedb.js');
     const a=await player(0);
     await a.click('#friendSummary'); await a.click('[data-social="accept"]');
     await a.click('[data-social="hide"]'); await a.click('[data-social="show"]');
-    await a.click('#olMake'); await a.click('[data-social="invite"]');
+    await a.page.waitForSelector('[data-quick-invite]',{visible:true,timeout:5000});
+    await a.page.$eval('[data-quick-invite]',b=>{b.click();b.click();});
+
     await a.page.waitForFunction(()=>document.querySelector('#friendBox').textContent.includes('Invited'));
+    assert.equal(db.t.shed_tables.length,1);
     assert.ok(await a.page.$('#olWa[href*="wa.me"]'));
     const b=await player(1);
     await b.click('[data-social="look"]');
