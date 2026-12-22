@@ -33,5 +33,8 @@
     "@capacitor/status-bar": "^8.0.4",
     "mediabunny": "1.66.8",
     "qrcode-generator": "^1.4.4"
+  },
+  "overrides": {
+    "plist": "5.0.1"
   }
 }
