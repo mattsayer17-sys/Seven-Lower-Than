@@ -20,6 +20,9 @@ workflows:
         - pattern: 'main'
           include: true
           source: true
+        - pattern: 'release/testflight-51'
+          include: true
+          source: true
       tag_patterns:
         - pattern: 'ios-*'
     scripts:
@@ -48,7 +51,7 @@ workflows:
           if [ "$CM_TAG" = "ios-1.0-b48" ]; then number=48; fi
           if [ "$CM_TAG" = "ios-1.0-b49" ]; then number=49; fi
           if [ "$CM_TAG" = "ios-1.0-b50" ]; then number=50; fi
-          if [ "$CM_TAG" = "ios-1.0-b51" ]; then number=51; fi
+          if [ "$CM_TAG" = "ios-1.0-b51" ] || [ "$CM_BRANCH" = "release/testflight-51" ]; then number=51; fi
           echo "TestFlight build $number"
           cd ios/App && agvtool new-version -all "$number"
       - name: Build the app
