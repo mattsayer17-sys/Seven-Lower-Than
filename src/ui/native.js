@@ -48,6 +48,8 @@ export function initNative({ onJoin, onAuth, onPlay, onResume }) {
 // Returns a promise of true when a token was registered.
 let asked = false;
 export function askForPush(send) {
+  // The server currently accepts APNs tokens only. Never register an FCM token as iOS.
+  if (cap()?.getPlatform?.() === 'android') return Promise.resolve(false);
   const P = plug('PushNotifications');
   if (!isNative() || !P || asked) return Promise.resolve(false);
   asked = true;
