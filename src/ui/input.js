@@ -95,40 +95,36 @@ function humanTap(id) {
     return;
   }
   buzz('tick');
-  // Pairs (Matt, 11 Dec): the first tap lifts every card of that rank. Tap a lifted card to keep it back, or tap a kept
-  // card to add it again. Play sends whatever is lifted, so you can play 1, 2, 3 or all of a rank.
-  const pool = taking ? me.up.filter(o => !humanLegal(o)) : Shed.legalGroups(g, 0).flat();
-  const sel = store.ui.sel;
-  if (sel.length && sel.includes(id)) {
-    if (sel.length === 1) return humanPlay(null, 'repeat');
-    // Keeping a hand card back also keeps every face-up card back.
-    const remaining = sel.filter(x => x !== id && (!me.hand.includes(c) || me.hand.includes(findCard(x))));
-    if (!taking && remaining.length && !Shed.canPlayGroup(g.rules, remaining.map(x => findCard(x)), g.pile)) {
-      hint('Keep at least one red card in the play');
+  const pool = taking ? me.up : Shed.legalGroups(g, 0).flat();
+  const matches = pool.filter(o => o.rank === c.rank);
+  const sel = store.ui.sel.filter(x => matches.some(o => o.id === x));
+  if (matches.length === 1) {
+    if (sel.includes(id)) return humanPlay(null, 'repeat');
+    if (store.settings.oneTap) return humanPlay([id]);
+    store.ui.sel = [id];
+    hint('');
+  } else {
+    const removing = sel.includes(id);
+    const next = removing ? sel.filter(x => x !== id) : sel.concat(id);
+    if (next.some(x => me.up.includes(findCard(x))) && me.hand.some(h => !next.includes(h.id))) {
+      hint(removing ? 'Deselect face-up cards first.' : 'Select your hand cards first.');
       return;
     }
-    store.ui.sel = remaining;
-    if (!store.ui.sel.length) { render(); return; }
-    hint('Kept one back. Play ' + store.ui.sel.length + ' ' + c.rank + (store.ui.sel.length > 1 ? 's' : ''));
-    render();
-    return;
+    if (!taking && next.length && !Shed.canPlayGroup(g.rules, next.map(x => findCard(x)), g.pile)) {
+      hint(removing ? 'Deselect black cards first.' : 'Select a red card first.');
+      return;
+    }
+    store.ui.sel = next;
+    store.ui.playTip = false;
+    hint(!next.length || taught || taking || store.tour ? '' : next.length === 1 ?
+      'Tap matching cards to add or remove them.' : 'Tap the pile or drag to play.');
   }
-  if (sel.length && pool.includes(findCard(sel[0])) && findCard(sel[0]).rank === c.rank) {
-    store.ui.sel = me.up.includes(c) ? [...new Set([...me.hand.map(h => h.id), ...sel, id])] : sel.concat(id);
-    hint('Play ' + store.ui.sel.length + ' ' + c.rank + 's');
-    render();
-    return;
-  }
-  const twins = pool.filter(o => o.id !== id && o.rank === c.rank);
-  if (store.settings.oneTap && !twins.length) {
-    store.ui.sel = [];
-    return humanPlay([id]);
-  }
-  store.ui.sel = [id].concat(twins.map(o => o.id));
-  store.ui.one = id;
-  if (twins.length) hint('Tap a card to keep it back. Play sends the rest.');
   render();
 }
+
+const matchKey = 'ms.matchSelectionShown';
+let taught = false;
+try { taught = localStorage.getItem(matchKey) === '1'; } catch { /* session only */ }
 
 // Persist across games. If storage is unavailable, remember for this session.
 const tipKey = 'ms.doubleTapTip';
@@ -155,6 +151,15 @@ function humanPlay(ids, method) {
   if (!ids.length || store.ui.busy) return;
   if (store.game.pending && !Shed.canAdd(store.game, 0, findCard(ids[0]))) return;
   const me = store.game.players[0];
+  const rank = findCard(ids[0])?.rank;
+  const matching = Shed.playPool(store.game, me).filter(c => c.rank === rank).length > 1;
+  function played() {
+    if (!matching) return recordPlay(method);
+    if (store.tour) return;
+    taught = true;
+    hint('');
+    try { localStorage.setItem(matchKey, '1'); } catch { /* session only */ }
+  }
   // Recheck at dispatch too. A selection or drag can span a remote turn change.
   if (Shed.zone(store.game,me) === 'up' && Shed.canAnyPlay(store.game,0) &&
       !Shed.canAdd(store.game,0,findCard(ids[0])) &&
@@ -165,19 +170,19 @@ function humanPlay(ids, method) {
   if (me.up.some(c => ids.includes(c.id)) && me.hand.length) {
     const pool = Shed.playPool(store.game, me);
     if (!me.up.filter(c => ids.includes(c.id)).every(c => pool.includes(c))) return;
-    ids = [...new Set([...me.hand.map(c => c.id), ...ids])];
+    if (me.hand.some(c => !ids.includes(c.id))) return hint('Select your hand cards first.');
   }
   store.ui.sel = [];
   store.ui.busy = true;
   if (store.remote && store.game.follow && store.game.follow.pi!==0) {
     return store.remote.contest({type:'play',ids},()=>{
       const result=Shed.play(store.game,0,ids);
-      if(result.ok) recordPlay(method);
+      if(result.ok) played();
       return result;
     });
   }
   const r = Shed.play(store.game, 0, ids);
-  if (r.ok) recordPlay(method);
+  if (r.ok) played();
   if (r.ok && store.remote) store.remote.send({ type: 'play', ids });
   afterAction(r);
 }
@@ -307,7 +312,7 @@ window.addEventListener('pointermove', e => {
 });
 window.addEventListener('pointerup', e => endDrag(e, false));
 window.addEventListener('pointercancel', e => endDrag(e, true));
-// with a group lifted, Play is "just one" (the card you tapped) and Play all is the whole group
+// Both the pile and Play commit the current selection.
 $('#bPlay').onclick = () => humanPlay(null, 'button');
 $('#bAll').onclick = () => humanPlay();
 // the pot outline takes a tap too, for when the pile is empty

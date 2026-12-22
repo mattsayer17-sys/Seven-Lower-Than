@@ -255,7 +255,7 @@ function computeLayout(model = store, replay = false) {
       pos[c.id] = {
         zone: 'hand',
         cx: x,
-        cy: cy + (isMe && model.ui.handRaise ? 0 : Math.min(mm * mm * .9, 16)) * (isMe ? 1 : -.3) * (isMe ? 1 : scale) - (sel ? model.ch * .3 : twin ? model.ch * .2 : 0),
+        cy: cy + (isMe && model.ui.handRaise ? 0 : Math.min(mm * mm * .9, 16)) * (isMe ? 1 : -.3) * (isMe ? 1 : scale) - (sel ? model.ch * .3 : 0),
         rot: isMe && model.ui.handRaise ? 0 : mm * (n > 6 ? 1.1 : 2.2) * (isMe ? 1 : -1),
         s: scale,
         z: zBase + i + (sel || twin ? 500 : 0),
@@ -476,10 +476,8 @@ function render() {
   // a lifted group: Play sends exactly the lifted cards (keep any back by tapping them)
   if (store.ui.sel.length) {
     const c = findCard(store.ui.sel[0]), n = store.ui.sel.length;
-    // how many of this rank stay in hand, so the button says what happens to them (Matt, 11 Dec)
-    const g0 = store.game, all = Shed.playPool(g0, g0.players[0]);
-    const held = all.filter(o => o.rank === c.rank && !store.ui.sel.includes(o.id)).length;
-    $('#bPlay').textContent = (n > 1 ? 'Play ' + n + ' ' + c.rank + 's' : 'Play ' + c.rank) + (n > 1 && held ? ', keep ' + held : '') // 14 Dec: 'keep' only when a group is played and some stay back;
+    const name = ({ J:'Jack', Q:'Queen', K:'King', A:'Ace' })[c.rank] || c.rank;
+    $('#bPlay').textContent = 'Play ' + (n > 1 || name !== c.rank ? n + ' ' : '') + name + (n > 1 ? 's' : '');
     if (z === 'up' && !humanLegal(c)) $('#bPlay').textContent = 'Take ' + n + ' + pile';
     $('#bPlay').classList.toggle('primary', true);
   }
