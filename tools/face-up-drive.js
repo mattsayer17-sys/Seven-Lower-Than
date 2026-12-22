@@ -44,8 +44,6 @@ const url = require('node:url').pathToFileURL(require('node:path').resolve('dist
         await page.mouse.move(to.x+to.width/2,to.y+to.height/2,{steps:12});await page.mouse.up();
       }else await page.tap(card);
       if(pair){
-        assert.equal(await page.$eval('#bPlay',b=>b.textContent),'Take 1 + pile');
-        await page.tap('#cards .card[data-id="'+ids[2]+'"]');
         assert.equal(await page.$eval('#bPlay',b=>b.textContent),'Take 2 + pile');
         await page.tap('#bPlay');
       }

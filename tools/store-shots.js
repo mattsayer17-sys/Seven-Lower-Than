@@ -20,7 +20,7 @@ const SHOTS = [
     await p.click('#capNext');
     await sleep(900);
   } },
-  { k: 'pair', head: 'Play one or both', sub: 'Tap each Queen you want to play. Tap again to deselect.', scene: 0, tap: 'Q', wait: 700 },
+  { k: 'pair', head: 'Play one or both', sub: 'Tap a Queen to lift the pair. Tap one again to keep it back.', scene: 0, tap: 'Q', wait: 700 },
   { k: 'burn', head: 'Burn the pile', sub: 'A 10 clears the table and gives you another turn.', scene: 3, tap: '10', play: true, wait: 500 },
   { k: 'rules', head: 'Your house rules', sub: 'Choose which cards skip, sting or turn invisible. Share your rules with a code.', prep: async p => {
     await p.click('#hPlay');
@@ -56,10 +56,6 @@ async function capture(browser, shot) {
   }
   if (shot.tap) {
     await page.evaluate(r => { const g = window.__ms.game(); const c = g.players[0].hand.find(x => x.rank === r); document.querySelector('#cards .card[data-id="' + c.id + '"]').click(); }, shot.tap);
-    if (shot.k === 'pair') await page.evaluate(() => {
-      const other = window.__ms.game().players[0].hand.find(c => c.rank === 'Q' && !window.__ms.ui().sel.includes(c.id));
-      document.querySelector('#cards .card[data-id="' + other.id + '"]').click();
-    });
     if (shot.play) { await sleep(250); await page.evaluate(() => { const b = document.querySelector('#bPlay'); if (b && !b.disabled) b.click(); }); }
   }
   if (shot.tapDown) await page.evaluate(() => { const g = window.__ms.game(); const c = g.players[0].down[0]; document.querySelector('.card[data-id="' + c.id + '"]').click(); });

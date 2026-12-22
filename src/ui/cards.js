@@ -38,35 +38,9 @@ const RSYM = {
   blackNext: '<svg viewBox="0 0 100 100"><path d="M50 12C40 34 18 46 18 64A18 18 0 0 0 54 70L46 86H54L62 70A18 18 0 0 0 82 64C82 46 60 34 50 12Z" fill="currentColor"/></svg>'
 };
 
-// Keep the reference badges in guides. On a powered card the symbol owns the centre.
-const actionFaces = {
-  joker: `<svg viewBox="-55 -55 110 110">
-    <path fill="#c42640" d="M-24 19L-37 31L-15 30L0 44L15 30L37 31L24 19"/>
-    <circle cy="4" r="26" fill="#ffdfae" stroke="#122947" stroke-width="4"/>
-    <path fill="#122947" d="M-27 0Q-30 -24 -44 -20Q-36 -42 -12 -25L0 -45L12 -25Q36 -42 44 -20Q30 -24 27 0Q0 -12 -27 0"/>
-    <path fill="#c42640" d="M-24 -5Q-27 -22 -39 -23Q-17 -37 -7 -10M24 -5Q27 -22 39 -23Q17 -37 7 -10"/>
-    <path d="M-26 -3Q0 -13 26 -3" fill="none" stroke="#f6b839" stroke-width="5"/>
-    <circle cy="-43" r="5" fill="#d89928"/>
-    <g fill="#c42640"><use href="#s-H" x="-52" y="-26" width="20" height="20"/><use href="#s-D" x="32" y="-26" width="20" height="20"/></g>
-    <circle class="wink" cx="-10" cy="4" r="4"/><circle cx="10" cy="4" r="4"/>
-    <g fill="#ef8869"><circle cx="-18" cy="12" r="3.5"/><circle cx="18" cy="12" r="3.5"/></g>
-    <g class="laugh"><path d="M-15 11Q0 16 15 11Q0 35 -15 11"/><path fill="white" d="M-10 13Q0 16 10 13Q0 21 -10 13"/><path fill="#c42640" d="M-6 21Q0 16 6 21Q0 25 -6 21"/></g>
-  </svg>`,
-  reset: '<svg viewBox="-50 -50 100 100" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><circle r="30" stroke-dasharray="157 200"/><path d="M17 -12L30 1L43 -12" transform="rotate(300)"/></svg>',
-  burn: `<svg viewBox="-50 -50 100 100">
-    <path fill="#e63420" d="M0 40C-27 40 -42 17 -26 -10Q-24 1 -16 0Q-5 -14 -10 -41Q17 -24 16 -5Q22 -7 23 -19C42 9 29 40 0 40"/>
-    <path fill="#ff8a17" d="M0 37Q-24 35 -18 6L-10 13Q2 0 1 -23Q34 31 0 37"/>
-    <path fill="#ffdc57" d="M0 36Q-16 32 1 1Q19 32 0 36"/>
-    <path fill="#fffdf6" d="M0 35Q-6 32 2 19Q9 34 0 35"/>
-    <g fill="#f68619" opacity="0"><circle cx="-24" cy="-14" r="3"/><circle cx="19" cy="-23" r="2.5"/><circle cx="-16" cy="-27" r="2"/></g>
-  </svg>`,
-  lower: RSYM.lower, skip: RSYM.skip, transparent: RSYM.transparent, stinger: RSYM.stinger
-};
-
 function ruleSym(c) {
   const r = store.game && store.game.rules;
   const eff = r && r.ranks && r.ranks[c.rank] && r.ranks[c.rank].effect;
-  if (actionFaces[eff]) return '<div class="rsym action ' + eff + '" aria-hidden="true">' + actionFaces[eff] + '</div>';
   return eff && RSYM[eff] ? '<div class="rsym ' + eff + '" aria-hidden="true">' + RSYM[eff] + '</div>' : '';
 }
 
@@ -100,17 +74,14 @@ export function displayCard(rank, suit) {
 
 function faceHTML(c, effects = true) {
   if (c.hidden) return '<div class="front"></div>';
-  const badge = effects ? ruleSym(c) : '';
-  if (badge && c.rank === 'Joker') return '<div class="front jokerFace"><b>JOKER</b>' + badge + '<b>JOKER</b></div>';
-  if (c.rank==='Joker') return '<div class="front jokerFace"><svg viewBox="0 0 100 140" aria-label="Joker"><rect x="4" y="4" width="92" height="132" rx="7" fill="#fffaf0" stroke="#c69442"/><g fill="#132344" font-family="Georgia,serif" font-size="12" font-weight="bold" text-anchor="middle"><text x="50" y="19" letter-spacing="2">JOKER</text><text transform="rotate(180 50 70)" x="50" y="19" letter-spacing="2">JOKER</text></g><g stroke="#132344" stroke-width="2"><path fill="#c5253c" d="M24 68Q23 45 12 43Q30 34 40 51Q39 40 50 29Q61 40 60 51Q70 34 88 43Q77 45 76 68Z"/><path fill="#14264b" d="M40 62Q44 36 50 30Q56 36 60 62Z"/><path d="M26 64Q50 53 74 64L68 84 50 100 32 84Z" fill="#f4d094"/><path d="M30 69 46 74 50 81 54 74 70 69 63 81H37Z" fill="#192849"/><path d="M41 86Q50 95 59 86" fill="none"/><g fill="#f4c558"><circle cx="12" cy="43" r="4"/><circle cx="50" cy="29" r="4"/><circle cx="88" cy="43" r="4"/></g></g><path fill="#c5253c" d="M50 118 42 108Q40 101 50 105Q60 101 58 108Z"/></svg>'+(effects?ruleSym(c):'')+'</div>';
+  if (c.rank==='Joker') return '<div class="front jokerFace"><svg viewBox="0 0 100 140" aria-label="Joker"><rect x="4" y="4" width="92" height="132" rx="7" fill="#fffaf0" stroke="#c69442"/><g fill="#132344" font-family="Georgia,serif" font-size="12" font-weight="bold" text-anchor="middle"><text x="50" y="19" letter-spacing="2">JOKER</text><text transform="rotate(180 50 70)" x="50" y="19" letter-spacing="2">JOKER</text></g><g class="jester" stroke="#132344" stroke-width="2"><path fill="#c5253c" d="M24 68Q23 45 12 43Q30 34 40 51Q39 40 50 29Q61 40 60 51Q70 34 88 43Q77 45 76 68Z"/><path fill="#14264b" d="M40 62Q44 36 50 30Q56 36 60 62Z"/><path d="M26 64Q50 53 74 64L68 84 50 100 32 84Z" fill="#f4d094"/><path d="M30 69 46 74 50 81 54 74 70 69 63 81H37Z" fill="#192849"/><path d="M41 86Q50 95 59 86" fill="none"/><g fill="#f4c558"><circle cx="12" cy="43" r="4"/><circle cx="50" cy="29" r="4"/><circle cx="88" cy="43" r="4"/></g></g><path fill="#c5253c" d="M50 118 42 108Q40 101 50 105Q60 101 58 108Z"/></svg>'+(effects?ruleSym(c):'')+'</div>';
   const red = Shed.RED[c.suit] ? ' red' : '';
   let art = '';
-  if (badge) art = badge;
-  else if (PIPS[c.rank]) art = '<div class="art">' + PIPS[c.rank].map(([x, y]) => '<span class="p' + (y > 50 ? ' f' : '') + '" style="left:' + x + '%;top:' + y + '%">' + sv(c.suit) + '</span>').join('') + '</div>';else if (c.rank === 'A') art = '<div class="art"><span class="p ace" style="left:50%;top:50%">' + sv(c.suit) + '</span></div>';else {
+  if (PIPS[c.rank]) art = '<div class="art">' + PIPS[c.rank].map(([x, y]) => '<span class="p' + (y > 50 ? ' f' : '') + '" style="left:' + x + '%;top:' + y + '%">' + sv(c.suit) + '</span>').join('') + '</div>';else if (c.rank === 'A') art = '<div class="art"><span class="p ace" style="left:50%;top:50%">' + sv(c.suit) + '</span></div>';else {
     art = portrait(c);
   }
   const idx = '<b>' + c.rank + '</b>' + sv(c.suit);
-  return '<div class="front s' + c.suit + red + '"><div class="idx tl">' + idx + '</div><div class="idx br">' + idx + '</div>' + art + '</div>';
+  return '<div class="front s' + c.suit + red + '"><div class="idx tl">' + idx + '</div><div class="idx br">' + idx + '</div>' + art + (effects ? ruleSym(c) : "") + '</div>';
 }
 
 function buildCard(c) {

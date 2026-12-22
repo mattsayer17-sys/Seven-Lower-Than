@@ -36,7 +36,7 @@ export function guideHTML(rules) {
     <h2>How to play</h2>
     <p><strong>Get rid of all your cards.</strong> The last player holding cards is the Shiphead.</p>
     <div class="guideMoves">${moves}</div>
-    <p>Match the pile or play higher. Tap matching cards to add or remove them. Tap the pile, press Play or drag your selection onto the pile. If you can’t play, pick up the pile.</p>
+    <p>Match the pile or play higher. Play cards of the same rank together. If you can’t play, pick up the pile.</p>
     <h3>Your path to the last card</h3>
     <ol>
       <li><strong>Swap first.</strong> Trade cards between your hand and your three face-up cards. Lock in when you’re ready.</li>

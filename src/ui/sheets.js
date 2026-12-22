@@ -187,7 +187,7 @@ function showLegend() {
     + steps
     + '<h3>Action cards</h3><div class="rl-grid">' + tiles + '</div>'
     + '<h3>Ordinary cards, low to high</h3>' + ranks
-    + '<h3>Pairs</h3><p class="rl-p">Tap each match to select or deselect it. Tap the pile, press Play or drag to play. If you have or draw another match, tap it before the next player plays.</p>'
+    + '<h3>Pairs</h3><p class="rl-p">Tap a card to lift all its matches. Tap any you want to keep, then tap Play. If you have or draw another match, tap it before the next player plays.</p>'
     + (r.blindFollow ? '<h3>Face-down tries</h3><p class="rl-p">Try a blind match before the next player plays. On a miss, keep only the card you flipped. Your last flip is public and the same rule applies. The next player can take their turn immediately. If they flip and miss, they pick up the pile.</p>' : '')
     + '<label class="row"><span>Move hints<small>What you can play each turn. Your turn always shows</small></span><input type="checkbox" id="lTips"' + (store.settings.tips ? ' checked' : '') + '></label>' + '<label class="row"><span>Card reminders<small>The first time an action card lands, say what it does</small></span><input type="checkbox" id="lHints"' + (store.settings.ruleHints !== false ? ' checked' : '') + '></label>' + '<label class="row"><span>Sound<small>Card sounds and effects</small></span><input type="checkbox" id="lSnd"' + (store.settings.sound ? ' checked' : '') + '></label>' + '<div class="btns"><button class="btn" id="lClose">Close</button><button class="btn primary" id="lSetup">Change rules</button></div>');
   document.querySelectorAll('[data-report]').forEach(b => b.onclick = () => playerSheet(+b.dataset.report));

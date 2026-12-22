@@ -181,7 +181,7 @@ async function finishExample(g) {
     if (g.lastEvent === before) throw new Error('Blind reveal did not finish');
     await proceed();
   }
-  capShow('Three Queens', 'Select your hand Queen first. Tap each matching Queen to add or remove it. Tap the pile to play.');
+  capShow('Three Queens', 'Play matching ranks together. Your last hand card can bring both face-up Queens with it.');
   const queens = Shed.playPool(g, me);
   store.ui.sel = queens.map(c => c.id);
   render();
@@ -395,7 +395,7 @@ async function startLearn() {
     capShow('They play a 9', 'Their 9 beats your 5. Your 10 can clear both cards.');
     await cpuMove();
     await play('10H', '5 of 5 · Burn the pile', 'Play your 10 to move the pile to the discard pile. You go again.');
-    await guide('Your turn again', store.settings.oneTap ? 'Tap any card to start again.' : 'Tap each card you want, then tap the pile or Play.', null);
+    await guide('Your turn again', store.settings.oneTap ? 'Tap any card to start again.' : 'Tap a card to select it. Tap it again or press Play.', null);
     await finishExample(g0);
     }
     capShow('You’re out!', 'You played every card. The last player holding cards is the Shiphead.');

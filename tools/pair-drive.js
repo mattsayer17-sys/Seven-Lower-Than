@@ -1,4 +1,4 @@
-// Matching cards toggle individually.
+// One tap lifts a group. Tap a lifted card to keep it back, then Play sends the selection.
 // Usage: node tools/pair-drive.js dist/index.html
 'use strict';
 const puppeteer = require('puppeteer-core');
@@ -36,20 +36,21 @@ const assert = require('node:assert/strict');
     return nines.map(c => c.id);
   });
   let [a, b] = await deal();
-  const tap = id => ev(i => document.querySelector('.card[data-id="'+i+'"]').click(),id);
-  const selected = () => ev(() => window.__ms.ui().sel);
-  const msg = () => ev(() => document.querySelector('#msg').textContent);
+  // tap the right-hand 9 once: both lift, nothing played
+  await ev(id => document.querySelector('.card[data-id="' + id + '"]').click(), b);
+  assert.deepEqual((await ev(() => window.__ms.ui().sel)).sort(), [a, b].sort(), 'one tap lifts both 9s');
+  assert.equal(await ev(() => window.__ms.game().pile.length), 0);
+  // tap the left 9 again: it is kept back, the right 9 stays lifted, nothing played yet
+  await ev(id => document.querySelector('.card[data-id="' + id + '"]').click(), a);
+  assert.deepEqual(await ev(() => window.__ms.ui().sel), [b], 'tapping a lifted card keeps it back');
+  assert.equal(await ev(() => window.__ms.game().pile.length), 0);
+  assert.match(await ev(() => document.querySelector('#bPlay').textContent), /Play 9/);
+  const tap = id => ev(x => document.querySelector('.card[data-id="' + x + '"]').click(), id);
   await tap(b);
-  assert.deepEqual(await selected(),[b]);
-  assert.match(await msg(),/matching cards/);
+  assert.deepEqual(await ev(() => window.__ms.ui().sel), [], 'last matching card can be deselected');
+  assert.equal(await ev(() => window.__ms.game().pile.length), 0);
+  await tap(b);
   await tap(a);
-  assert.match(await msg(),/Tap the pile/);
-  await tap(a);
-  assert.deepEqual(await selected(),[b]);
-  await tap(b);
-  assert.deepEqual(await selected(),[]);
-  assert.equal(await ev(() => window.__ms.game().pile.length),0);
-  await tap(b);
   // Read the result in the same browser task as Play. FAST can run a CPU
   // reply before a second DevTools request, including a pickup or burn.
   const play = () => ev(() => {
@@ -65,37 +66,16 @@ const assert = require('node:assert/strict');
   // a pair lifted and played whole
   [a, b] = await deal();
   await ev(id => document.querySelector('.card[data-id="' + id + '"]').click(), a);
-  await tap(b);
-  assert.doesNotMatch(await msg(),/Tap the pile/);
-  assert.deepEqual((await ev(() => window.__ms.ui().sel)).sort(), [a, b].sort(), 'two taps lift both');
+  assert.deepEqual((await ev(() => window.__ms.ui().sel)).sort(), [a, b].sort(), 'tap a 9 lifts both');
   assert.match(await ev(() => document.querySelector('#bPlay').textContent), /Play 2 9s/);
   assert.deepEqual((await play()).pile.sort(), [a,b].sort(), 'both 9s played');
   console.log('ok  pair lifted and played as Play 2 9s');
   await until(() => { const g = window.__ms.game(); return g.phase === 'play' && g.turn === 0 && !window.__ms.ui().busy; }, 'my go again');
   [a, b] = await deal();
   await ev(id => document.querySelector('.card[data-id="' + id + '"]').click(), b);
-  await tap(a);
   assert.match(await ev(() => document.querySelector('#bPlay').textContent), /Play 2 9s/);
   assert.ok(await ev(() => document.querySelector('#bAll').classList.contains('hidden')), 'no separate Play all button');
   console.log('ok  one Play button sends whatever is lifted');
-  const queens = await ev(() => {
-    const me = window.__ms.game().players[0];
-    window.__ms.ui().sel = [];
-    window.__ms.setSettings({oneTap:true});
-    me.hand.slice(0,3).forEach(c=>{ c.rank='Q'; });
-    window.__ms.render();
-    return me.hand.slice(0,3).map(c=>c.id);
-  });
-  for (const n of [1,2,3,2,1]) {
-    await tap(queens[Math.max(n,(await selected()).length)-1]);
-    assert.deepEqual(await selected(),queens.slice(0,n));
-    assert.equal(await ev(()=>document.querySelector('#bPlay').textContent),'Play '+n+' Queen'+(n===1?'':'s'));
-  }
-  assert.deepEqual(await ev(()=>{
-    document.querySelector('#ring').click();
-    return window.__ms.game().pile.map(c=>c.id);
-  }),[queens[0]]);
-  console.log('ok  three Queens, one-tap enabled, pile plays only one');
   assert.deepEqual(errors, []);
   console.log('page errors: 0');
   await browser.close();

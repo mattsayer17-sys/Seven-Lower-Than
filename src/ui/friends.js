@@ -18,6 +18,7 @@ function formatName(format) {
 
 function invitation(x) {
   return '<div class="gameInvite" data-peer="' + esc(x.id) + '">' +
+    '<div class="inviteLabel">Game invitation</div>' +
     '<div class="inviteHeading"><b>' + esc(x.name) + '</b>' +
     '<span role="timer" aria-live="off"></span></div>' +
     '<div class="inviteDetails">' + (x.stranger ? 'New player' : 'Friend') +
@@ -84,6 +85,7 @@ export function watchFriends(t, screen, openInvite, code, identify) {
     if (!lobby) html += requests.map(requestCard).join('');
     if (home) {
       const detail = $('#hOnline small');
+      detail?.parentElement.closest('#hOnline')?.classList.toggle('friendsHere', online.length > 0);
       if (detail) detail.textContent = online.length ? online.length + (online.length === 1 ? ' friend online' : ' friends online') : 'Friends & tables';
     } else if (lobby) {
       const here = seats.filter(x => !x.bot && x.id !== t.uid);
