@@ -335,8 +335,9 @@ function render() {
     if (!p) return;
     moveCard(el, +id, p, cascade?.get(el));
     const liveTop = p.zone === 'pile' && !store.ui.hold && g.pile.at(-1)?.id === +id;
+    el.classList.toggle('table-back', p.zone === 'down' && p.down);
     el.classList.toggle('on-pile', liveTop);
-    el.classList.toggle('at-rest', !p.down && (p.zone === 'up' || p.zone === 'hand'));
+    el.classList.toggle('at-rest', !p.down && (p.zone === 'up' || p.zone === 'hand' || p.peek));
     el.classList.toggle('quad-burn', !!p.quad);
     el.style.translate = p.cx - store.cw / 2 + 'px ' + (p.cy - store.ch / 2) + 'px';
     el.style.rotate = p.rot + 'deg';
