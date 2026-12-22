@@ -291,6 +291,48 @@ test('the deployed bundle carries the current engine, not an old copy', () => {
 const flip = { type: 'flag', key: 'fourBurns', value: false };
 const row = (db, code) => db.t.shed_tables.find(t => t.code === code);
 
+test('a guest can switch Classic to Extreme with consent, including late arrivals',async()=>{
+  const db=new FakeDb(), code=await lobby(db,2,{format:'classic'});
+  const call=(id,op,extra={})=>handle(db,id,{op,code,v:3,...extra});
+  const propose=value=>call('u2','propose',{change:{type:'format',value}});
+  assert.equal((await propose('unknown')).status,400);
+  assert.equal((await propose('classic')).status,400);
+  assert.equal((await call('u1','propose',{change:flip})).status,400);
+  assert.equal((await propose('extreme')).status,200);
+  assert.equal((await call('u1','start')).status,409);
+  assert.equal((await call('u1','vote',{choice:'yes',v:1})).status,426);
+  await call('u3','profile',{name:'Cat'});
+  assert.equal((await call('u3','join',{v:1})).status,426);
+  assert.equal((await call('u3','join')).status,200);
+  await call('u1','vote',{choice:'yes'});
+  assert.equal(row(db,code).rules.format,'classic');
+  await call('u3','vote',{choice:'no'});
+  assert.equal(row(db,code).vote,null);
+  assert.equal(row(db,code).rules.format,'classic');
+  await propose('extreme');
+  await call('u1','vote',{choice:'yes'});
+  row(db,code).vote.deadline=Date.now()-1;
+  await call('u2','tick');
+  assert.equal(row(db,code).rules.format,'classic');
+  await propose('extreme');
+  for(const id of ['u1','u3']) await call(id,'vote',{choice:'yes'});
+  assert.equal(row(db,code).rules.format,'extreme');
+  assert.equal(row(db,code).rules.jokers,true);
+  assert.equal((await call('u1','start')).status,200);
+  for(const {view} of views(db,code)) assert.ok(view.rules.ranks.Joker);
+});
+
+test('switching back restores this table’s House settings and excludes bots from voting',async()=>{
+  const db=new FakeDb(), code=await lobby(db,1,{format:'house',fourBurns:false});
+  await handle(db,'u1',{op:'add_bot',code});
+  for(const value of ['extreme','classic','house']){
+    assert.equal((await handle(db,'u1',{op:'propose',code,v:3,change:{type:'format',value}})).status,200);
+    assert.equal(row(db,code).rules.format,value);
+  }
+  assert.equal(row(db,code).rules.fourBurns,false);
+  assert.ok(!row(db,code).rules.jokers);
+});
+
 test('legacy online tables restore fixed cards and reject proposals to change them', async () => {
   const db = new FakeDb();
   const code = await lobby(db, 2, { sevensLower: false, lowerRank: 'A', transparentOn: true });

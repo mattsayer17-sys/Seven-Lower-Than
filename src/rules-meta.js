@@ -32,6 +32,17 @@ function applyChange(opts, change) {
   const o = clone(opts);
   if (!change || typeof change !== 'object') return fail('not a change');
   switch (change.type) {
+    case 'format': {
+      if (!['classic','extreme','house'].includes(change.value)) return fail('unknown format');
+      if ((o.format || 'house') === change.value) return fail('already playing this format');
+      // A fixed format owns all its rules. Keep this table's House choices
+      // separately so switching back never imports Jokers or discards edits.
+      const house = o.format === 'classic' || o.format === 'extreme' ? o.savedHouse : o;
+      if (change.value === 'house') return {ok:true,opts:house || {format:'house',skipOn:true,skipRank:'8',blindFollow:true,fourBurns:true,custom:[]}};
+      const opts = Shed.formatOptions({format:change.value});
+      if (house) opts.savedHouse = {...house,format:'house'};
+      return {ok:true,opts};
+    }
     case 'flag': {
       if (!FLAGS.includes(change.key) || typeof change.value !== 'boolean') return fail('unknown rule');
       // turning transparent or skip on can also say which card it goes on, in the same vote
@@ -102,6 +113,7 @@ function applyChange(opts, change) {
 function describeChange(change, opts) {
   let o = opts || {};
   switch (change && change.type) {
+    case 'format': return 'Switch to ' + ({classic:'Classic',extreme:'Extreme (two Jokers)',house:'House Rules'})[change.value];
     case 'flag': {
       const on = change.value;
       if (change.rank !== undefined) o = Object.assign({}, o, { transparentRank: change.key === 'transparentOn' ? change.rank : o.transparentRank, skipRank: change.key === 'skipOn' ? change.rank : o.skipRank });

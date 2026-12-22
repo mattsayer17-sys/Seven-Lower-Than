@@ -23,6 +23,11 @@ function resolve(v, final) {
   const t = tally(v);
   const done = (status, by) => Object.assign({}, v, { status, by });
   if (t.total === 0) return done('cancelled', null);
+  // Changing the whole game requires agreement from everyone who joined it.
+  if (v.change?.type === 'format') {
+    if (t.no || (final && t.pending)) return done('failed', final ? 'deadline' : 'unanimous');
+    return t.pending ? v : done('passed','unanimous');
+  }
   if (t.yes * 2 > t.total) return done('passed', 'majority');
   if (t.no * 2 > t.total) return done('failed', 'majority');
   if (t.pending === 0 || final) {

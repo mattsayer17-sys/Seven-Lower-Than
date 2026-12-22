@@ -749,7 +749,23 @@ html.land #app{max-width:none}
 .inviteHeading [role=timer]{white-space:nowrap;color:#ffe1a9;font-size:14px;font-variant-numeric:tabular-nums}
 .inviteDetails{color:#cfdef6;font-size:14px;margin:2px 0 10px}
 .inviteChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-#friendBox .gameInvite .btn,#friendList .friendRow .btn,#friendSeats .friendRow .btn{min-height:46px;padding:8px 6px;font-size:16px;white-space:normal;line-height:1.2}
+#friendBox .gameInvite .btn,#friendList .friendRow .btn,.seatFriend .btn{min-height:46px;padding:8px 10px;font-size:16px;white-space:normal;line-height:1.2}
+#friendPanel{border:1px solid #5373ae;border-radius:12px;padding:0 12px;background:#14264a}
+#friendPanel[open]{padding-bottom:12px}
+#friendPanel #friendSummary,#olPropBox>summary{font-size:16px;font-weight:700;padding:14px 0}
+#friendList h3{margin-top:14px}
+#friendBox .friendRequest .inviteHeading{color:#9bf0ce}
+#friendBox .friendRequest .inviteDetails{font-size:14px;line-height:1.35}
+.seatRow,.seatFriend{display:flex;align-items:center;gap:6px;flex-wrap:wrap;overflow-wrap:anywhere}
+.seatFriend:has(.inviteChoices),.seatFriend .inviteChoices{width:100%}
+.seatFriend small{color:#9bf0ce;font-size:14px}
+#olFormats button.on:disabled{opacity:1}
+#olFormats{gap:5px}
+#olFormats button{padding:6px 2px}
+#olLast:empty{display:none}
+#olVote .btn,#olVote .lnk,#olInv .btn,#friendBox>.btn,#friendList>.btn{min-height:46px}
+#olVote{scroll-margin-bottom:80px}
+#olSeats,#olFormats,#friendList{scroll-margin-bottom:80px}
 .inviteSafety{margin-top:12px;border-top:1px solid #506580;padding-top:6px;flex-wrap:wrap;justify-content:center;font-size:14px}
 .inviteSafety span{width:100%;text-align:center}
 #friendBox .inviteSafety .btn{min-width:88px;font-size:14px;padding-inline:10px}

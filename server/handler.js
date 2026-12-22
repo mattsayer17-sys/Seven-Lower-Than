@@ -5,7 +5,6 @@ const SaveFields = require('../src/savefields.js');
 const Shed = require('../src/engine.js');
 const T = require('./table.js');
 const Room = require('../src/room.js');
-const Presets = require('../src/presets.js');
 const Names = require('../src/names.js');
 const Reactions = require('../src/reactions.js');
 
@@ -51,8 +50,12 @@ async function roomAct(db, table, seats, uid, action) {
   const nm = Object.fromEntries((pr.data || []).map(x => [x.id, x.name]));
   const bot = new Set((pr.data || []).filter(x => x.bot).map(x => x.id));
   // the computer players sit at the table but don't vote
-  const room = Room.createRoom({ hostId: table.host, players: seats.filter(x => !bot.has(x.user_id)).map(x => ({ id: x.user_id, name: nm[x.user_id] || 'Player' })), opts: Presets.normalise(table.rules) });
+  const room = Room.createRoom({ hostId: table.host, players: seats.filter(x => !bot.has(x.user_id)).map(x => ({ id: x.user_id, name: nm[x.user_id] || 'Player' })), opts: table.rules });
   room.vote = table.vote || null;
+  if (room.vote?.change.type === 'format') {
+    const arrivals = room.players.map(p=>p.id).filter(id=>!room.vote.voters.includes(id));
+    if (arrivals.length) room.vote = {...room.vote,voters:room.vote.voters.concat(arrivals)};
+  }
   room.voteSeq = table.vote_seq || 0;
   const now = Date.now();
   let r = Room.reduce(room, { type: 'tick' }, now), state = r.state, events = r.events;
@@ -64,14 +67,13 @@ async function roomAct(db, table, seats, uid, action) {
     events = events.concat(r.events);
   }
   const result = events.filter(e => e.type === 'result').pop();
-  const opts = Presets.normalise(state.opts);
-  const changed = JSON.stringify([opts, state.vote, state.voteSeq]) !== JSON.stringify([Presets.normalise(table.rules), table.vote || null, table.vote_seq || 0]);
+  const changed = result?.applied || state.vote !== (table.vote || null) || state.voteSeq !== room.voteSeq;
   let next = table;
   if (changed) {
-    // The vote reducer only knows House settings. Keep the table format too.
-    const rules = table.rules.format === 'house' ? { ...opts, format: 'house' } : opts;
+    const rules = result?.applied ? T.cleanRules(state.opts) : table.rules;
+    if (result?.applied && state.opts.savedHouse) rules.savedHouse = T.cleanRules(state.opts.savedHouse);
     const patch = { rules, vote: state.vote, vote_seq: state.voteSeq, note: result ? result.text : table.note || '', rev: (table.rev || 0) + 1 };
-    const up = await db.from('shed_tables').update(patch).eq('code', table.code).eq('rev', table.rev || 0).select('code');
+    const up = await db.from('shed_tables').update(patch).eq('code', table.code).eq('status','lobby').eq('rev', table.rev || 0).select('code');
     if (!up.data || !up.data.length) return { status: 409, body: { error: 'Out of date, try again' } };
     next = Object.assign({}, table, patch);
   }
@@ -169,11 +171,19 @@ async function handle(db, uid, b, ip, ctx) {
     return reply({ ok: true, ...grant });
   }
   if (b.op === 'friends') {
-    const action = b.action;
+    let action = b.action;
     const peer = b.peer || null;
-    if (!['sync','list','hide','show','request','remove','accept','invite','decline','open','away','look','stop','match'].includes(action) ||
+    if (!['sync','list','hide','show','request','cancel_request','remove','accept','invite','decline','open','away','look','stop','match'].includes(action) ||
         (peer && !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(peer)))
       return reply({ error: 'Invalid friend request' }, 400);
+    if (action === 'cancel_request') {
+      if (!peer || typeof peer !== 'string') return reply({error:'Invalid friend request'},400);
+      const [a,bId] = [uid,peer.toLowerCase()].sort();
+      // Recheck ownership and pending status in the delete, even if acceptance just won the race.
+      const {error} = await db.from('shed_friends').delete().eq('a',a).eq('b',bId).eq('sender',uid).eq('accepted',false);
+      if (error) return reply({error:'Cannot cancel request. Try again.'},503);
+      action = 'sync';
+    }
     if (action === 'request' && await over(db, 'friends:' + uid, [15, 3600]))
       return reply({ error: 'Too many friend requests. Try again later.' }, 429);
     const { data, error } = await db.rpc('shed_social', {
@@ -334,6 +344,7 @@ async function handle(db, uid, b, ip, ctx) {
   if (b.op === 'join') {
     if (seats.some(s => s.user_id === uid)) return reply({ ok: true, code });
     if (table.status !== 'lobby') return reply({ error: 'That game has already started' }, 409);
+    if (table.vote?.change?.value === 'extreme' && !(b.v>=2)) return reply({error:'Update Shiphead to join a Joker table.',update:true},426);
     if (await over(db, 'j:' + uid, LIMITS.join)) return reply({ error: 'Too many tables joined, try again later' }, 429);
     if (table.host && (await db.from('shed_blocks').select('blocker').eq('blocker', table.host).eq('blocked', uid)).data.length) return reply({ error: "You can't join that table" }, 403);
     if ((await openCounts(db, uid)).seated >= MAX_SEATED) return reply({ error: 'You are at too many tables. Finish or leave one first' }, 409);
@@ -349,10 +360,12 @@ async function handle(db, uid, b, ip, ctx) {
     if (!seats.some(x => x.user_id === uid)) return reply({ error: 'You are not at this table' }, 403);
     let action = null;
     if (b.op === 'propose') {
-      if (['classic','extreme'].includes(table.rules.format)) return reply({error:'Choose House Rules to change the rules.'},400);
       if (!b.change || typeof b.change !== 'object' || Array.isArray(b.change)) return reply({ error: 'Not a change' }, 400);
-      action = { type: 'propose', change: b.change };
+      if (b.change.type !== 'format' && ['classic','extreme'].includes(table.rules.format)) return reply({error:'Choose House Rules to change the rules.'},400);
+      if (b.change.type === 'format' && b.change.value === 'extreme' && !(b.v>=2)) return reply({error:'Update Shiphead to play Extreme.',update:true},426);
+      action = { type: 'propose', change: b.change.type==='format' ? {type:'format',value:b.change.value} : b.change };
     } else if (b.op === 'vote') {
+      if (table.vote?.change?.value === 'extreme' && b.choice==='yes' && !(b.v>=2)) return reply({error:'Update Shiphead to play Extreme.',update:true},426);
       if (b.choice !== 'yes' && b.choice !== 'no') return reply({ error: 'Vote yes or no' }, 400);
       action = { type: 'vote', choice: b.choice };
     } else if (b.op === 'cancel') action = { type: 'cancel' };

@@ -22,3 +22,18 @@ test('opening an invitation requires a current invitation from this host to this
     assert.equal((await call('open',{data:{items:[{id,invite}]}})).status,status);
   }
 });
+
+test('cancel only deletes an outgoing request that is still pending',async()=>{
+  const owner='00000000-0000-4000-b000-000000000002';
+  for(const [sender,accepted,remaining] of [[owner,false,0],[owner,true,1],[peer,false,1]]){
+    const store=new (require('../server/fakedb').FakeDb)();
+    store.t.shed_friends=[{a:peer,b:owner,sender,accepted}];
+    store.rpc=async(name,p)=>{
+      if(name==='shed_hit') return {data:true};
+      assert.equal(p.p_action,'sync');
+      return {data:{items:[]}};
+    };
+    assert.equal((await handle(store,owner,{op:'friends',action:'cancel_request',peer})).status,200);
+    assert.equal(store.t.shed_friends.length,remaining);
+  }
+});

@@ -26,10 +26,14 @@ function invitation(x) {
     (x.stranger ? '<div class="inviteSafety">' + button('block','Block') + '</div>' : '') + '</div>';
 }
 
-function manage(x) {
-  if (x.state === 'Requested') return row(x, button('remove','Cancel'));
-  if (x.state === 'Request') return row(x, button('accept','Accept',true) + button('remove','Decline'),'Friend request');
-  return row(x, button('confirm','Remove'));
+function requestChoices() {
+  return '<div class="inviteChoices">' + button('accept','Accept',true) + button('remove','Decline') + '</div>';
+}
+
+function requestCard(x) {
+  return '<div class="gameInvite friendRequest" data-peer="' + esc(x.id) + '">' +
+    '<div class="inviteHeading"><b>' + esc(x.name) + ' wants to be friends</b></div>' +
+    '<div class="inviteDetails">Friends can see when you’re online and invite you to play.</div>' + requestChoices() + '</div>';
 }
 
 export async function social(t, action, available, peer, code) {
@@ -49,17 +53,18 @@ export function watchFriends(t, screen, openInvite, code, identify) {
   const away = () => {
     if (t.uid && !disabled(t)) t.call({op:'friends',action:'away'}).catch(() => {});
   };
-  let timer, expiry, seq = 0, busy = false, seats = [], data, last = '';
+  let timer, expiry, seq = 0, busy = false, seats = [], data, last = '', noticeUntil = 0;
   const formats = new Map();
-  // Friend invitations only include a code. Read the host's rules once per
-  // active table without delaying either response or replacing the buttons.
+  // A table can switch formats while the invitation is open. Peek once per sync.
   async function showFormat(x, label) {
     if (!formats.has(x.invite)) {
       formats.set(x.invite, t.call({op:'peek',code:x.invite}).then(r =>
         r.status === 200 && r.body?.rules ? formatName(r.body.rules.format) : null
       ).catch(() => null));
     }
-    const name = await formats.get(x.invite);
+    const pending = formats.get(x.invite);
+    const name = await pending;
+    if (formats.get(x.invite) !== pending) return;
     if (!name) formats.delete(x.invite);
     if (active() && label.isConnected) label.textContent = name || 'Rules unavailable';
   }
@@ -71,39 +76,42 @@ export function watchFriends(t, screen, openInvite, code, identify) {
     const items = data.items.filter(x => !x.stranger);
     const invites = data.items.filter(x => x.invite && x.until > Date.now());
     const requests = items.filter(x => x.state === 'Request');
+    const sent = items.filter(x => x.state === 'Requested');
+    const friends = items.filter(x => !['Request','Requested'].includes(x.state));
     const online = items.filter(x => x.state === 'Online');
     let html = invites.map(invitation).join('');
     if (looking && !lobby) html += button('stop','Stop new player invites');
+    if (!lobby) html += requests.map(requestCard).join('');
     if (home) {
       const detail = $('#hOnline small');
-      if (detail) detail.textContent = requests.length ? 'Friend requests · ' + requests.length :
-        online.length ? online.length + ' online' : 'Host or join';
+      if (detail) detail.textContent = online.length ? online.length + (online.length === 1 ? ' friend online' : ' friends online') : 'Friends & tables';
     } else if (lobby) {
       const here = seats.filter(x => !x.bot && x.id !== t.uid);
-      const add = here.map(x => {
-        const found = items.find(y => y.id === x.id);
-        if (!found) return row(x,button('request','Add friend'),'At this table');
-        return ['Request','Requested'].includes(found.state) ? manage(found) : '';
-      }).join('');
-      const extras = $('#friendSeats');
-      if (extras && extras.innerHTML !== add) extras.innerHTML = add;
+      modal.querySelectorAll('.seatFriend').forEach(slot => {
+        const found = items.find(y => y.id === slot.dataset.peer);
+        const controls = !found ? button('request','Add friend') :
+          found.state === 'Request' ? '<small>Wants to be friends</small>' + requestChoices() :
+          found.state === 'Requested' ? '<small>Request sent</small>' + button('cancel_request','Cancel') : '<small>Friends ✓</small>';
+        if (slot.dataset.view !== controls) { slot.innerHTML = controls; slot.dataset.view = controls; }
+      });
       html += hidden ? '<p>Appear offline is on. ' + button('show','Go online') + '</p>' :
         online.filter(x => !here.some(y => y.id === x.id)).map(x =>
           row(x,x.sent ? 'Invited' : button('invite','Invite',true))).join('');
       if (!hidden) html += button('match','Invite a new player');
     } else {
       if (!hidden && !looking) html += button('look','Open to new players · 10 min');
-      $('#friendSummary').textContent = 'Friends · ' + online.length + ' online' + (requests.length ? ' · ' + requests.length + ' new' : '');
-      const list = items.map(manage).join('') || '<p>Add someone at a shared table or after a game. They’ll need to accept.</p>';
-      const contents = '<p>Friends can see when you’re here. Make a table to invite them. Invites last one minute.</p>' +
-        button(hidden ? 'show':'hide',hidden ? 'Appear online':'Appear offline') +
-        (hidden ? ' · Offline to friends' : '') + list +
-        (recent?.length ? '<h3>Recently played</h3>' + recent.map(x => row(x,button('request','Add friend'),'')).join('') : '');
+      $('#friendSummary').textContent = 'Friends & recent players' + (online.length ? ' · ' + online.length + ' online' : '');
+      const contents = (sent.length ? '<h3>Sent requests</h3>' + sent.map(x=>row(x,button('cancel_request','Cancel'),'Waiting for a reply')).join('') : '') +
+        (recent?.length ? '<h3>Recently played</h3>' + recent.map(x => row(x,button('request','Add friend'),'')).join('') : '') +
+        (friends.length ? '<h3>My friends</h3>' + friends.map(x=>row(x,button('confirm','Remove'))).join('') +
+          '<p>Make a table to invite online friends.</p>' : '<p>Tap Add friend next to a player at your table or in Recently played. They’ll need to accept.</p>') +
+        '<h3>My visibility</h3><p>' + (hidden ? 'You appear offline to friends.' : 'Friends can see when you’re online.') + '</p>' +
+        button(hidden ? 'show':'hide',hidden ? 'Appear online':'Appear offline');
       if (contents !== last) { $('#friendList').innerHTML = contents; last = contents; }
     }
     if (box.dataset.view !== html) { box.innerHTML = html; box.dataset.view = html; }
     for (const key of formats.keys()) if (!invites.some(x => x.invite === key)) formats.delete(key);
-    const cards = box.querySelectorAll('.gameInvite');
+    const cards = box.querySelectorAll('.gameInvite:not(.friendRequest)');
     cards.forEach((card,i) => {
       if (!invites[i].format) showFormat(invites[i],card.querySelector('strong'));
     });
@@ -130,7 +138,10 @@ export function watchFriends(t, screen, openInvite, code, identify) {
     const n = ++seq;
     clearTimeout(timer);
     busy = !!action;
-    const table = data?.items.find(x => x.id === peer && x.invite)?.invite || code;
+    const person = data?.items.find(x => x.id === peer);
+    const table = person?.invite || code;
+    const name = person?.name || seats.find(x=>x.id===peer)?.name || data?.recent?.find(x=>x.id===peer)?.name;
+    const blocking = action === 'block';
     try {
       if (action === 'block') {
         const r = await t.call({op:'block',user:peer});
@@ -140,16 +151,35 @@ export function watchFriends(t, screen, openInvite, code, identify) {
       const result = await social(t,action || (panel?.open ? 'list' : 'sync'),available,peer,table);
       if (seq !== n || !active() || document.hidden) return;
       if (action === 'open') return await openInvite(table);
+      if (panel?.open && action && data?.recent) {
+        result.recent = data.recent.filter(x=>!result.items.some(y=>y.id===x.id));
+      }
+      formats.clear();
       data = result;
       const now = Date.now();
       for (const item of data.items) if (item.invite) item.until = now + item.seconds * 1000;
       draw();
-      note(action === 'request' ? 'Friend request sent.' : action === 'match' ? 'Invite sent. They have a minute to join.' : '');
+      const updated = result.items.find(x=>x.id===peer);
+      const message = blocking ? 'Player blocked. New player invites stopped.' :
+        action === 'accept' ? (updated && !['Request','Requested'].includes(updated.state) ? 'You and ' + name + ' are now friends.' : 'This request is no longer available.') :
+        action === 'cancel_request' ? (updated ? 'Request changed. Check your friends list.' : 'Friend request cancelled.') :
+        action === 'remove' ? (person?.state === 'Request' ? 'Friend request declined.' : person?.state === 'Requested' ? 'Friend request cancelled.' : 'Friend removed.') :
+        action === 'request' ? (updated?.state === 'Requested' ? 'Friend request sent to ' + name + '.' : 'Check your friend requests.') :
+        action === 'decline' ? (result.looking ? 'Invite declined. Still open to new players.' : 'Game invite declined.') :
+        action === 'match' || action === 'invite' ? 'Invite sent. They have a minute to join.' : '';
+      if (action || Date.now() >= noticeUntil) {
+        note(message);
+        noticeUntil = message ? Date.now() + 4000 : 0;
+      }
     } catch (err) {
       if (n !== seq || !active()) return;
-      data = null;
-      box.innerHTML = ''; delete box.dataset.view;
-      if (panel) { $('#friendList').textContent = 'Couldn’t load friends.'; last = ''; }
+      if (!action) {
+        data = null;
+        modal.querySelectorAll('.seatFriend').forEach(slot=>{ slot.innerHTML=''; delete slot.dataset.view; });
+        box.innerHTML = ''; delete box.dataset.view;
+        if (panel) { $('#friendList').textContent = 'Couldn’t load friends.'; last = ''; }
+      }
+      noticeUntil = Date.now()+4000;
       note(action ? err.message : 'Friends unavailable. Reconnecting…');
     } finally {
       if (seq === n) {
@@ -183,7 +213,11 @@ export function watchFriends(t, screen, openInvite, code, identify) {
       finally { b.disabled = false; }
     }
     if (action === 'confirm') { b.textContent = 'Confirm removal'; b.dataset.social = 'remove'; return; }
-    refresh(action,b.closest('[data-peer]')?.dataset.peer);
+    const label = b.textContent;
+    b.disabled = true;
+    b.textContent = action === 'open' ? 'Joining…' : 'Please wait…';
+    try { await refresh(action,b.closest('[data-peer]')?.dataset.peer); }
+    finally { if (b.isConnected) { b.disabled = false; b.textContent = label; } }
   }
   const visibility = () => {
     if (!document.hidden) return refresh();

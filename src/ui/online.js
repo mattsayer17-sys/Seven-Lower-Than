@@ -747,7 +747,7 @@ function showOnline(opts) {
   stopLobby();
   const p = prof();
   showModal('<h2>Play with friends</h2>' + identHTML(defaultName(p), (p && p.av) || '🦊') +
-    '<div id="friendBox" aria-live="polite"></div><details class="fold" id="friendPanel"><summary id="friendSummary">Friends</summary><div id="friendList">Loading…</div></details><div class="note" id="friendNote" role="status"></div>' +
+    '<div id="friendBox" aria-live="polite"></div><div class="note" id="friendNote" role="status"></div><details class="fold" id="friendPanel"><summary id="friendSummary">Friends & recent players</summary><div id="friendList">Loading…</div></details>' +
     '<h3>Rules for your table</h3><div class="seg" id="olRuleSeg" role="radiogroup" aria-label="Rules for your table"><button type="button" data-r="classic" role="radio">Classic</button><button type="button" data-r="extreme" role="radio">Extreme</button><button type="button" data-r="house" role="radio">House Rules</button></div><div class="invrules" id="olRuleSum"></div>' +
     '<div class="btns col"><button class="btn primary big" id="olMake">Make a table<small>Invite online friends or share a link</small></button></div>' +
     '<div class="joinrow"><span>Got a code?</span><div class="inp"><input id="olCode" maxlength="5" placeholder="ABCDE" aria-label="Table code" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase"><button class="btn" id="olJoin">Join</button></div></div>' +
@@ -847,11 +847,14 @@ function showWaiting(c) {
   // and the rules and the vote form are folded away until someone wants them.
   showModal('<h2>Table ' + esc(code) + '</h2><p class="olstatus" id="olStatus" role="status">Getting the table…</p>' +
     '<details open id="olInv" class="fold hidden"><summary>Invite friends</summary><div id="friendBox" aria-live="polite"></div>' + inviteHTML(code) + '</details>' +
-    '<div class="note" id="friendNote" role="status"></div><div id="friendSeats"></div>' +
-    '<h3>Players</h3><div id="olSeats"></div><div id="olVote"></div><div id="olLast" class="note"></div>' +
+    '<div id="olVote"></div><div id="olLast" class="note" role="status"></div>' +
+    '<h3>Game format</h3><div class="seg" id="olFormats" role="group" aria-label="Game format">' +
+    Object.entries(formats).map(([key,[name]])=>'<button disabled data-format="'+key+'">'+name+'</button>').join('') +
+    '</div><p id="olFormatHint" class="ex"></p><div id="olNote" class="note" role="status"></div>' +
+    '<details class="fold" id="olPropBox"><summary>Change a house rule</summary>' + proposeHTML() +
+    '<p class="ex">Everyone votes. The majority wins and the host settles a tie.</p></details>' +
+    '<h3>Players</h3><div id="olSeats"></div><div class="note" id="friendNote" role="status"></div>' +
     '<div class="invrules" id="olBrief"></div><details class="fold" id="olRulesBox"><summary id="olRulesSum">House rules</summary><div id="olRules"></div><div class="btns"><button class="btn sm primary" id="olGotIt">Got it</button></div></details>' +
-    '<details class="fold" id="olPropBox"><summary>Suggest a change</summary>' + proposeHTML() +
-    '<p class="ex">Only if you want one. Everyone gets a quick yes or no, the majority wins, and the host settles a tie.</p></details><div id="olNote" class="note" role="status"></div>' +
     '<div class="btns stick"><button class="btn" id="olLeave">Leave</button><button class="btn primary" id="olStart" disabled>Start game</button></div>');
   wireInvite(code);
   let cur = null, ticked = null, request = 0, applied = 0, joined = false;
@@ -859,6 +862,15 @@ function showWaiting(c) {
   const friends = watchFriends(c.t,'lobby',joinLive,code);
   $('#olGotIt').onclick = () => { $('#olRulesBox').open = false; };
   const act = fn => async () => { note(''); try { await fn(); } catch (e) { note(friendly(e)); } tick(); };
+  const choices = Array.from(document.querySelectorAll('#olFormats button'));
+  let proposing = false;
+  for (const choice of choices) choice.onclick = act(async () => {
+    if (proposing || !cur || cur.vote) return;
+    proposing = true;
+    choices.forEach(b=>{ b.disabled = true; });
+    try { await c.propose({type:'format', value:choice.dataset.format}); }
+    finally { proposing = false; }
+  });
   $('#tblChange').onchange = () => { if (cur) fillChange(cur.rules); };
   $('#tblPropose').onclick = act(async () => { const ch = cur && readChange(cur.rules); if (ch) await c.propose(ch); });
   const tick = async () => {
@@ -870,10 +882,12 @@ function showWaiting(c) {
     applied = seq;
     if (!lob) { stopLobby(); return showOnline(), note('That table has closed'); }
     const host = c.t.uid === lob.host;
-    friends(lob.seats);
-    $('#olSeats').innerHTML = lob.seats.map((s, i) => '<div class="row"><span><b>' + esc(s.name) + '</b>' + (s.bot ? ' · computer' : s.id === lob.host ? ' · host' : '') + '</span><span class="ctl">' +
-      (s.bot && host ? '<button class="linkbtn" data-unbot="' + esc(s.id) + '" aria-label="Remove ' + esc(s.name) + '">Remove</button>' : '<small>Seat ' + (i + 1) + '</small>') + '</span></div>').join('') +
+    const roster = lob.seats.map(s => '<div class="row seatRow"><span><b>' + esc(s.name) + '</b>' + (s.id === c.t.uid ? ' · you' : '') + (s.bot ? ' · computer' : s.id === lob.host ? ' · host' : '') + '</span>' +
+      (s.bot && host ? '<button class="linkbtn" data-unbot="' + esc(s.id) + '" aria-label="Remove ' + esc(s.name) + '">Remove</button>' :
+        !s.bot && s.id !== c.t.uid ? '<span class="seatFriend" data-peer="' + esc(s.id) + '"></span>' : '') + '</div>').join('') +
       (host && lob.seats.length < (lob.max || 5) ? '<div class="btns"><button class="btn" id="olBot">Add a computer player</button></div>' : '');
+    if (seats.dataset.roster !== roster) { seats.innerHTML = roster; seats.dataset.roster = roster; }
+    friends(lob.seats);
     document.querySelectorAll('[data-unbot]').forEach(b => b.onclick = act(() => c.t.call({ op: 'remove_bot', code, user: b.dataset.unbot })));
     if ($('#olBot')) $('#olBot').onclick = act(async () => { $('#olBot').disabled = true; const x = await c.t.call({ op: 'add_bot', code }); if (x.status !== 200) throw new Error(x.body.error || 'Could not add'); });
     const lines = Meta.summarise(lob.rules), changes = Meta.houseLines(lob.rules).length;
@@ -886,7 +900,7 @@ function showWaiting(c) {
     const hostName = (lob.seats.find(s => s.id === lob.host) || {}).name || 'the host';
     const others = lob.seats.filter(s => s.id !== c.t.uid).map(s => s.name);
     const guests = lob.seats.filter(s => s.id !== lob.host && !s.bot);
-    const status = lob.vote ? 'A rule change is being voted on'
+    const status = lob.vote ? (lob.vote.change.type === 'format' ? 'Vote on a change of game format' : 'A rule change is being voted on')
       : !mine ? 'You\'re in. Waiting for ' + hostName + ' to start'
       : guests.length ? guests.map(s => s.name).join(', ') + ' joined. Ready to start.'
       : others.length ? 'Ready to start. You can still invite friends.'
@@ -905,8 +919,19 @@ function showWaiting(c) {
       }
     }
     const room = { players: lob.seats.filter(s => !s.bot), hostId: lob.host, opts: lob.rules, vote: lob.vote }; // the computer doesn't vote
-    $('#olVote').innerHTML = lob.vote ? voteCard(room, c.t.uid) : '';
+    if (room.vote?.change.type === 'format') {
+      const arrivals = room.players.map(p=>p.id).filter(id=>!room.vote.voters.includes(id));
+      room.vote = {...room.vote,voters:room.vote.voters.concat(arrivals)};
+    }
+    const voteBox = $('#olVote');
+    const voteKey = lob.vote ? JSON.stringify([lob.vote,room.players,lob.host]) : '';
+    if (voteBox.dataset.view !== voteKey) {
+      voteBox.innerHTML = lob.vote ? voteCard(room, c.t.uid) : '';
+      voteBox.dataset.view = voteKey;
+      if (lob.vote) voteBox.scrollIntoView({block:'nearest'});
+    }
     if (lob.vote) {
+      $('#vSeconds').textContent = Math.max(0,Math.ceil((lob.vote.deadline-Date.now())/1000));
       $('#vYes').onclick = act(() => c.vote('yes'));
       $('#vNo').onclick = act(() => c.vote('no'));
       const w = $('#vWithdraw'); if (w) w.onclick = act(() => c.cancelVote());
@@ -915,6 +940,16 @@ function showWaiting(c) {
     }
     $('#olLast').textContent = lob.note || '';
     const fixed = ['classic','extreme'].includes(lob.rules?.format);
+    const current = lob.rules.format || 'house';
+    for (const b of choices) {
+      const selected = b.dataset.format === current;
+      b.classList.toggle('on',selected);
+      b.setAttribute('aria-pressed',String(selected));
+      b.disabled = selected || !!lob.vote || proposing;
+    }
+    $('#olFormatHint').textContent = lob.vote ? 'Finish the vote to change format.' :
+      (room.players.length === 1 ? 'Choose a format before you start.' : 'Tap another format to ask everyone to switch.') +
+      (fixed ? ' Choose House Rules to edit individual rules.' : '');
     $('#tblPropose').closest('details')?.classList.toggle('hidden',fixed);
     $('#tblPropose').disabled = fixed || !!lob.vote;
     if(fixed) $('#olRulesSum').textContent = formats[lob.rules.format][0]+' · Fixed rules';

@@ -74,12 +74,13 @@ function voteCard(room, me) {
   const t = { yes: 0, no: 0, left: 0 };
   for (const id of v.voters) { if (v.votes[id] === 'yes') t.yes++; else if (v.votes[id] === 'no') t.no++; else t.left++; }
   const mine = v.votes[me];
+  const rule = v.change.type === 'format' ? 'Everyone needs to agree.' : 'A tie goes to ' + esc(nameOf(room, room.hostId)) + ' (host).';
   const secs = Math.max(0, Math.ceil((v.deadline - Date.now()) / 1000));
   const who = v.voters.map(id => '<span class="chip"><b>' + esc(nameOf(room, id)) + '</b> ' + (v.votes[id] === 'yes' ? 'yes' : v.votes[id] === 'no' ? 'no' : '…') + '</span>').join('');
   return '<div class="votecard"><small>' + esc(nameOf(room, v.proposer)) + ' proposes</small><div class="vt">' + esc(v.text) + '</div><div class="chips">' + who + '</div>' +
-    '<div class="vsub">Yes ' + t.yes + ' · No ' + t.no + (t.left ? ' · ' + t.left + ' to go' : '') + ' · ' + secs + 's. A tie goes to ' + esc(nameOf(room, room.hostId)) + ' (host).</div>' +
-    '<div class="btns" style="margin-top:8px"><button class="btn primary" id="vYes"' + (mine ? ' disabled' : '') + '>Yes</button><button class="btn" id="vNo"' + (mine ? ' disabled' : '') + '>No</button></div>' +
-    (v.proposer === me || room.hostId === me ? '<div style="margin-top:6px"><button class="lnk" id="vWithdraw">Withdraw</button></div>' : '') + '</div>';
+    '<div class="vsub">Yes ' + t.yes + ' · No ' + t.no + (t.left ? ' · ' + t.left + ' to go' : '') + ' · <span id="vSeconds">' + secs + '</span>s. ' + rule + '</div>' +
+    '<div class="btns" style="margin-top:8px"><button class="btn primary" id="vYes"' + (mine || !v.voters.includes(me) ? ' disabled' : '') + '>Yes</button><button class="btn" id="vNo"' + (mine || !v.voters.includes(me) ? ' disabled' : '') + '>No</button></div>' +
+    (v.proposer === me || (room.hostId === me && v.change.type !== 'format') ? '<div style="margin-top:6px"><button class="lnk" id="vWithdraw">Withdraw</button></div>' : '') + '</div>';
 }
 
 function draw() {
@@ -106,8 +107,8 @@ function draw() {
 function fillChange(opts) {
   const sel = $('#tblChange');
   const items = Table.menu(opts);
-  const key = items.map(i => i.id).join('|');
-  if (sel.dataset.key === key) return;
+  const key = items.map(i => i.id + i.label).join('|');
+  if (sel.dataset.key === key) return syncPickers(opts);
   const cur = sel.value;
   sel.dataset.key = key;
   sel.innerHTML = items.map(i => '<option value="' + i.id + '">' + esc(i.label) + '</option>').join('') + '<option value="custom">Add a rule of your own…</option>';
