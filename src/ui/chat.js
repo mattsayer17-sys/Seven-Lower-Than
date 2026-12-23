@@ -88,12 +88,12 @@ function chips(list) {
   chipT = setTimeout(() => { if (el.parentNode) el.remove(); }, 4500);
 }
 function moment(ev) {
-  const big = ev.type === 'pickup' ? ev.count : ev.type === 'blind' && !ev.success ? ev.picked : ev.forced ? ev.forced.count : 0;
-  const them = ev.forced ? ev.forced.pi !== 0 : ev.pi !== 0;
-  if (ev.stung && them) return chips(['😂', 'Unlucky!', '🔥']);
-  if (ev.stung) return chips(['😬', 'Ouch', 'Nice one']);
-  if (big >= 5 && them) return chips(['😂', 'Unlucky!', 'Ouch']);
-  if (big >= 5) return chips(['🤡', 'Plot twist!', '😭']);
+  const setback = ev.stung || ev.forced || ev.type === 'pickup' ||
+    (ev.type === 'blind' && !ev.success) || ev.skipped != null;
+  if (setback) {
+    const affected = ev.skippedAll || [ev.skipped ?? ev.forced?.pi ?? ev.pi];
+    return chips(affected.includes(0) ? ['Bugsy', '😬', 'Ouch'] : ['Bugsy', '😂', 'Unlucky!']);
+  }
   if (ev.burned && ev.pi !== 0) return chips(['Nice one', '😬']);
   if (ev.burned) return chips(['🔥', 'Plot twist!']);
 }
@@ -101,8 +101,8 @@ function moment(ev) {
 // CPUs react to the big moments, not every card.
 function reactTo(ev) {
   if (!chatOn()) return;
+  moment(ev);
   if (online()) {
-    moment(ev);
     const reply = CpuChat.onlineReaction(store.game, ev);
     if (reply && Date.now() - lastBanter >= 3500) {
       lastBanter = Date.now();
