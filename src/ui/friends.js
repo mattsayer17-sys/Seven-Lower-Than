@@ -6,10 +6,34 @@ const disabled = t => offlineReview() && !(t === window.__MS_TRANSPORT && t.test
 const button = (action, label, primary = false) =>
   '<button class="btn sm' + (primary ? ' primary' : '') + '" data-social="' + action + '">' + label + '</button>';
 
-function row(x, controls, status = x.state) {
+// Best of three is a personal scorecard, never a second source of official wins.
+// The profile records each match code before the result sheet is rendered.
+export function recordDuel(p, g) {
+  if (!g?.online || g.stalemate || g.left?.length || g.bots?.length ||
+      g.players.length !== 2 || !g.seats?.[1] || !g.matchCode ||
+      p?.onlineResults?.[0] !== g.matchCode || ![0,1].includes(g.finished?.[0])) return;
+  const h = p.h2h['h:' + g.seats[1]];
+  if (!h) return;
+  const previous = h.duel;
+  if (previous?.code === g.matchCode) return previous;
+  const reset = !previous || previous.w === 2 || previous.l === 2;
+  const won = g.finished[0] === 0;
+  const w = (reset ? 0 : previous.w) + Number(won);
+  const l = (reset ? 0 : previous.l) + Number(!won);
+  h.duel = { code:g.matchCode, w, l,
+    setsWon:(previous?.setsWon || 0) + Number(w === 2),
+    setsLost:(previous?.setsLost || 0) + Number(l === 2) };
+  return h.duel;
+}
+
+function row(x, controls, status = x.state, h) {
+  const d = h?.duel;
+  const score = h && (h.w || h.l) ? '<small>You ' + Number(h.w) + ' · ' + Number(h.l) + ' them' +
+    (d ? '<br>1v1 ' + (d.w === 2 || d.l === 2 ? 'sets ' + Number(d.setsWon) + '–' + Number(d.setsLost) :
+      'set ' + Number(d.w) + '–' + Number(d.l) + (d.w === d.l ? ' · Decider' : '')) : '') + '</small>' : '';
   return '<div class="row friendRow" data-peer="' + esc(x.id) + '"><span><b>' + esc(x.name) +
     '</b><small' + (status === 'Online' ? ' class="friendLive"' : '') + '>' + esc(status) +
-    '</small></span><span class="ctl">' + controls + '</span></div>';
+    '</small>' + score + '</span><span class="ctl">' + controls + '</span></div>';
 }
 
 function formatName(format) {
@@ -47,7 +71,7 @@ export async function social(t, action, available, peer, code) {
 }
 
 // One heartbeat for the visible screen. Never start guest authentication from Home.
-export function watchFriends(t, screen, openInvite, code, identify) {
+export function watchFriends(t, screen, openInvite, code, identify, scores = {}) {
   const box = $('#friendBox'), modal = $('#modal');
   const home = screen === 'home', lobby = screen === 'lobby', available = !lobby;
   const panel = $('#friendPanel');
@@ -105,13 +129,13 @@ export function watchFriends(t, screen, openInvite, code, identify) {
       const availableFriends = online.filter(x => !invites.some(y=>y.id===x.id));
       const rows = hidden || !availableFriends.length ? '' : '<h3>Friends online</h3>' +
         availableFriends.map(x=>row(x,x.sent ? 'Invited' :
-          '<button class="btn sm primary" data-quick-invite>Invite</button>')).join('');
+          '<button class="btn sm primary" data-quick-invite>Invite</button>',x.state,scores['h:' + x.id])).join('');
       if (quick && quick.dataset.view !== rows) { quick.innerHTML = rows; quick.dataset.view = rows; }
       if (!hidden && !looking) html += button('look','Open to new players · 10 min');
       $('#friendSummary').textContent = 'Add & manage friends' + (online.length ? ' · ' + online.length + ' online' : '');
       const contents = (sent.length ? '<h3>Sent requests</h3>' + sent.map(x=>row(x,button('cancel_request','Cancel'),'Waiting for a reply')).join('') : '') +
         (recent?.length ? '<h3>Recently played</h3>' + recent.map(x => row(x,button('request','Add friend'),'')).join('') : '') +
-        (friends.length ? '<h3>My friends</h3>' + friends.map(x=>row(x,button('confirm','Remove'))).join('') +
+        (friends.length ? '<h3>My friends</h3>' + friends.map(x=>row(x,button('confirm','Remove'),x.state,scores['h:' + x.id])).join('') +
           '<p>Invite online friends using the rules below.</p>' : '<p>Tap Add friend next to a player at your table or in Recently played. They’ll need to accept.</p>') +
         '<h3>My visibility</h3><p>' + (hidden ? 'You appear offline to friends.' : 'Friends can see when you’re online.') + '</p>' +
         button(hidden ? 'show':'hide',hidden ? 'Appear online':'Appear offline');

@@ -13,6 +13,7 @@ import { savedDaily, dailyDate, dailyStreak, dailyTried, dayKey, nextDealIn, sha
 import { newGame } from './flow.js';
 import { hideModal, showModal } from './sheets.js';
 import { RSYM } from './cards.js';
+import { challenge, recentForm } from './dailychallenge.mjs';
 
 // the third value is the card's symbol (the same one the cards wear), so the rules and the cards match (Matt, 12 Dec)
 const RULES = [['2', 'resets play. The pile stays', 'reset'], ['7', 'next card must be 7 or lower', 'lower'], ['8', 'skips your opponent. Go again', 'skip'], ['10', 'burns the pile. Go again', 'burn'], ['4×', 'four of a kind burns', 'quad'], ['Ace', 'is high, 3 is low', null]];
@@ -139,8 +140,21 @@ export function resultHTML(day, counted) {
     (counted ? outcome(d.res, d.stalemate ? 'Recorded under the previous rules.' : d.res === 'mouse' ? lossDetail(d.left) : d.res === 'win' ? 'You were first out.' : 'You finished before the last player.') : '<p>' + esc(resLine(d)) + '</p>') +
     '<div class="dfacts"><div><b>' + d.turns + '</b><small>turns</small></div><div><b>' + (d.picked || 0) + '</b><small>picked up</small></div><div><b>' + st + '</b><small>day streak</small></div></div>' +
     '<p class="drank" id="dRank">Checking how everyone else did…</p><div class="dhist" id="dHist"></div><ol class="dtop" id="dTop"></ol><button type="button" class="lnk" id="dailyEditName">Edit display name</button>' +
+    formStrip(p.daily, day) +
     '<p class="dnext">Next deal in ' + nextDealIn() + '</p>' +
-    '<div class="btns" style="margin:4px 0 6px"><button class="btn primary big" id="dShare2">' + (counted ? 'Share result' : 'Share counted result') + '</button></div></div>';
+    '<div class="btns" style="margin:4px 0 6px"><button class="btn primary big" id="dShare2">' + (day !== dayKey() ? 'Share result' : counted ? 'Challenge a friend' : 'Share counted result') + '</button></div></div>';
+}
+
+function formStrip(daily, day) {
+  const form = recentForm(daily, day);
+  const wins = form.filter(d => d.result === 'W').length;
+  const words = { W: 'Won', L: 'Lost', S: 'Safe', '': 'No result' };
+  return '<div style="margin:10px auto 0;max-width:330px"><small>Last 7 days · ' + wins +
+    (wins === 1 ? ' win' : ' wins') + '</small><div style="display:flex;gap:4px;margin-top:5px">' +
+    form.map(({ label, result }) => '<span aria-label="' + label + ' ' + words[result] +
+      '" style="flex:1;border-radius:8px;padding:4px 0;background:' +
+      (result === 'W' ? '#ffdf84;color:#202017' : '#8882') + '"><small>' +
+      label + '</small><br><b>' + (result || '·') + '</b></span>').join('') + '</div></div>';
 }
 
 let lastBoard = null;
@@ -186,8 +200,8 @@ export function shareTextFor(day) {
   const d = prof().daily[day];
   if (!d) return '';
   const st = dailyStreak(prof());
-  const better = lastBoard?.day === day && lastBoard.profile === prof().id && lastBoard.better != null && lastBoard.players >= 10 ? '\nBetter than ' + lastBoard.better + '% of players today' : '';
-  return 'Shiphead Daily Deal ' + dailyDate(day) + ' ' + resIcon(d) + '\n' + resLine(d) + better + (st > 1 ? '\n🔥 ' + st + ' day streak' : '') + '\nplayshiphead.com';
+  const better = day === dayKey() && lastBoard?.day === day && lastBoard.profile === prof().id && lastBoard.better != null && lastBoard.players >= 10 ? '\nBetter than ' + lastBoard.better + '% of players today' : '';
+  return 'Shiphead Daily Deal ' + dailyDate(day) + ' ' + resIcon(d) + '\n' + resLine(d) + better + (st > 1 ? '\n🔥 ' + st + ' day streak' : '') + '\n' + challenge(day, dayKey(), d);
 }
 
 export function wireResult(day) {

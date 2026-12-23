@@ -13,7 +13,7 @@ import CFG from '../online-config.js';
 import Reactions from '../reactions.js';
 import Names from '../names.js';
 import { $, esc } from './dom.js';
-import { social, watchFriends } from './friends.js';
+import { recordDuel, social, watchFriends } from './friends.js';
 import { FAST, later, save, store, who } from './state.js';
 import { AVATARS, avHTML, prof, unlock, updateStats } from './profile.js';
 import { hideModal, showModal } from './sheets.js';
@@ -480,6 +480,10 @@ function makeRemote(client, code) {
     fresh.replayName = fresh.players[0].name;
     fresh.players[0].name = 'You';
     fresh.meta = { tour: false, daily: null, keys: [], online: true };
+    if (g()?.matchCode === code) {
+      fresh._fbDeal = g()._fbDeal;
+      fresh._fbEnd = g()._fbEnd;
+    }
     carryReplay(g(),fresh);
     adoptElements(fresh);
     store.game = fresh;
@@ -808,7 +812,7 @@ function showOnline(opts) {
   // tables I am already in, so a game can be picked up again later
   const t = getTransport();
   const box = $('#olMine');
-  watchFriends(t,'online',joinLive,null,ident);
+  watchFriends(t,'online',joinLive,null,ident,prof()?.h2h);
   if (t.mine) t.mine().then(list => {
     if (!box.isConnected || !list.length) return;
     box.innerHTML = '<h3>Your tables</h3>' + list.map(x => '<div class="row"><span><b>' + esc(x.code) + '</b><small>' + (x.status === 'lobby' ? 'Waiting to start' : x.swapping ? 'Choose your cards' : x.myTurn ? 'Your turn' : 'Their turn') + '</small></span><span class="ctl"><button class="btn sm' + (x.myTurn ? ' primary' : '') + ' olRes" data-code="' + esc(x.code) + '">' + (x.status === 'lobby' ? 'Open' : 'Resume') + '</button></span></div>').join('');
@@ -1028,6 +1032,24 @@ function wireRematch() {
   $('#setup').textContent = 'Back to online';
   $('#setup').onclick = showOnline;
   $('#again').textContent = 'Rematch';
+  const duel = recordDuel(prof(),store.game);
+  if (duel) {
+    save();
+    const {w,l,setsWon,setsLost} = duel;
+    const done = w === 2 || l === 2;
+    const verdict = done ? (w === 2 ? 'You won the set' : 'Set lost') :
+      w === l ? 'Decider next' : w > l ? 'One win to seal it' : 'Win to stay in it';
+    const card = document.createElement('div');
+    card.className = 'soloScore';
+    card.id = 'duelScore';
+    card.innerHTML = '<small>Your 1v1 · Best of three</small><span>You <b>' + Number(w) + ' – ' +
+      Number(l) + '</b> ' + esc(store.game.players[1].name) + '</span><small>' + verdict +
+      (done ? ' · Sets ' + Number(setsWon) + '–' + Number(setsLost) : '') + '</small>';
+    const anchor = $('#rivals') || again.parentElement;
+    anchor.before(card);
+    again.textContent = done ? 'Rematch · New set' : w === l ? 'Rematch · Decider' :
+      w > l ? 'Rematch · Game 2' : 'Rematch · Get even';
+  }
   const go = async () => {
     if (!current() || again.disabled) return;
     again.disabled = true;

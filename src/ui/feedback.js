@@ -22,7 +22,7 @@ keep();
 
 const cap = () => window.Capacitor;
 const platform = () => { const c = cap(); return c && c.isNativePlatform && c.isNativePlatform() ? (c.getPlatform ? c.getPlatform() : 'ios') : 'web'; };
-let build = null;
+let build = platform() === 'ios' ? '1.0(60)' : null;
 (function () { try { const A = cap() && cap().Plugins && cap().Plugins.App; if (A && A.getInfo) A.getInfo().then(i => { build = i && (i.version + '(' + i.build + ')'); }).catch(() => {}); } catch (e) { /* web */ } })();
 const today = () => new Date().toISOString().slice(0, 10);
 // A local HTTP test must be as isolated as one loaded from disk. Capacitor serves the real app on localhost.
@@ -53,6 +53,8 @@ export function sendRecord(table, row) {
 
 function post(table, row) {
   if (off() || erasing) return;
+  if (table === 'shed_events') row.data = { ...row.data, release:60,
+    channel:dry() ? 'review' : platform() === 'ios' ? 'ios-beta' : platform() };
   if (window.__fbLog) window.__fbLog.push([table, row]);
   if (dry()) return;
   try {
@@ -64,15 +66,20 @@ const modeOf = g => !g ? null : g.online ? 'online' : (g.meta && g.meta.daily) ?
 function store_tour(g) { return !!(g && g.meta && g.meta.tour); }
 
 export function trackOpen() {
-  if (st.opened === today()) return;
+  if (st.opened === today() && st.release === 60) return;
+  st.release = 60;
   st.opened = today(); keep();
   post('shed_events', { kind: 'open' });
 }
 
 // a new deal: if the last game was still going, that was a quit part-way (where people give up is the key number)
 export function trackStart(g, prev) {
-  if (prev && !prev.meta?.counted && prev.phase && prev.phase !== 'over' && !prev._fbEnd) post('shed_events', { kind: 'quit', mode: modeOf(prev), n: prev.turns || prev.turnCount || null });
-  if (g) post('shed_events', { kind: 'start', mode: modeOf(g) });
+  if (prev && !prev.meta?.counted && prev.phase && prev.phase !== 'over' && !prev._fbEnd) post('shed_events', { kind: 'quit', mode: modeOf(prev), data: {deal:prev._fbDeal}, n: prev.turns || prev.turnCount || null });
+  if (g && !g._fbDeal) {
+    // Random per deal. Never upload the join code, opponent identifiers or seed.
+    g._fbDeal = Array.from(crypto.getRandomValues(new Uint32Array(3)), n => n.toString(16).padStart(8,'0')).join('');
+    post('shed_events', { kind:'start', mode:modeOf(g), data:{ deal:g._fbDeal, previousFinishes:st.games } });
+  }
 }
 
 export function trackEnd(g) {
@@ -81,7 +88,7 @@ export function trackEnd(g) {
   if (modeOf(g) === 'tour') return;
   st.games++; keep();
   const lost = g.loser === 0, place = g.finished ? g.finished.indexOf(0) : -1;
-  post('shed_events', { kind: 'end', mode: modeOf(g), n: place, data: { lost, players: g.players.length } });
+  post('shed_events', { kind: 'end', mode: modeOf(g), n: place, data: { deal:g._fbDeal, lost, players: g.players.length } });
 }
 
 export function trackShare(mode) { post('shed_events', { kind: 'share', mode: mode || null }); }

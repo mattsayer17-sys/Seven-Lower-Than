@@ -9,7 +9,7 @@ import { render } from './render.js';
 import { SFX, setSound } from './audio.js';
 import { RSYM } from './cards.js';
 import { newGame } from './flow.js';
-import { finalAwardsHTML, keyName, prof, scoreName, recordGame, rivalryHTML, syncRivals } from './profile.js';
+import { finalAwardsHTML, keyName, prof, scoreName, recordGame, rivalryHTML, syncRivals, voyageResultHTML } from './profile.js';
 import { saveNudgeHTML, wireSaveNudge } from './saveprogress.js';
 import { headerDot, resultHTML, submitDaily, wireResult } from './dailyshow.js';
 import { showHome } from './home.js';
@@ -141,7 +141,7 @@ function showOver() {
       (g.online ? 'Rematch' : dh ? 'New game' : 'Play again') + '</button>' +
       (g.online ? '' : '<button class="btn" id="endHome">Home</button>') +
       '<button class="btn" id="setup">' + (g.online ? 'Back to online' : 'Setup') + '</button></div>';
-    showModal(body + extra + actions);
+    showModal(body + voyageResultHTML(g) + extra + actions);
     wireReplay($('.resultActions'), lastCard(g, prof()?.name));
     // an ad break, when one is due, comes here: after the tap on Play again and before the deal, so it never meets a card tap
     $('#again').onclick = g.online ? showOnline : async ev => {

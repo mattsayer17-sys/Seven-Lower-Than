@@ -42,6 +42,87 @@ const mkProfile = (id, name, old) => ({
 
 const prof = () => store.P.list.find(p => p.id === store.P.cur);
 
+// Derive the whole voyage from the existing profile. No balance to migrate or
+// reconcile when an old backup is restored or a result is shown twice.
+const ranks = [
+  [0, 'Deckhand', '#97b6e9', '#4668b3'],
+  [10, 'Lookout', '#75ffec', '#25a8c4'],
+  [60, 'Navigator', '#ffcc9e', '#eb7758'],
+  [180, 'First Mate', '#edd5ff', '#9864ff'],
+  [500, 'Captain', '#fff1ab', '#d8922a'],
+  [1200, 'Admiral', '#e1fcff', '#76aaff'],
+  [3000, 'Sea Legend', '#ffe783', '#f960ae']
+];
+export function voyage(p) {
+  const xp = 10 * (p.g || 0) + 10 * (p.w || 0) + 5 * Object.keys(p.daily || {}).length;
+  const level = ranks.filter(([min]) => xp >= min).length - 1;
+  const chosen = p.flags?.frame;
+  const frame = Number.isInteger(chosen) && chosen >= 0 && chosen <= level ? chosen : level;
+  const [min, title] = ranks[level];
+  const next = ranks[level + 1];
+  return { xp, level, frame, title, next: next?.[1], remaining: next ? next[0] - xp : 0,
+    progress: next ? Math.floor(100 * (xp - min) / (next[0] - min)) : 100 };
+}
+
+function ring(i) {
+  const [, , light, dark] = ranks[i];
+  return 'linear-gradient(145deg,' + light + ',' + dark + ' 55%,' + light + ')';
+}
+
+function voyageHTML(p) {
+  const v = voyage(p);
+  const frames = ranks.map(([min, title], i) => {
+    const locked = i > v.level;
+    return '<button class="chip' + (v.frame === i ? ' on' : '') + '" data-frame="' + i +
+      '" aria-pressed="' + (v.frame === i) + '"' + (locked ? ' disabled' : '') +
+      ' style="min-height:44px"><span aria-hidden="true" style="display:inline-block;width:18px;height:18px;border-radius:50%;margin-right:5px;background:' +
+      ring(i) + ';box-shadow:inset 0 0 0 4px #ffffff29"></span>' + title +
+      (locked ? ' · ' + min + ' XP' : '') + '</button>';
+  }).join('');
+  return '<section style="margin:12px 0;padding:12px 14px;border-radius:16px;background:linear-gradient(120deg,#203761,#101d3c)">' +
+    '<div style="display:flex;justify-content:space-between"><strong>' + v.title + '</strong><b>' + v.xp + ' XP</b></div>' +
+    '<div style="height:6px;margin:8px 0;background:#080f23;border-radius:6px"><div style="height:100%;border-radius:6px;width:' +
+    v.progress + '%;background:' + ring(v.level) + '"></div></div><small>' +
+    (v.next ? v.remaining + ' XP to ' + v.next : 'Every frame unlocked') +
+    '</small><details class="fold"><summary>Profile frames · ' + (v.level + 1) + '/' + ranks.length +
+    '</summary><p class="note">10 XP per counted game, 10 extra for a win and 5 extra for a Daily Deal. Your frame surrounds your account icon on this device.</p>' +
+    '<div class="chips">' + frames + '</div><button class="linkbtn" id="autoFrame" style="min-height:44px">Use highest rank automatically</button>' +
+    '<div role="status" id="frameNote"></div></details></section>';
+}
+
+function wireFrames(p) {
+  const options = document.querySelectorAll('[data-frame]');
+  const choose = i => {
+    if (i > voyage(p).level) return;
+    p.flags ||= {};
+    if (i === null) delete p.flags.frame;
+    else p.flags.frame = i;
+    save();
+    backupSoon();
+    updateStats();
+    const { frame } = voyage(p);
+    options.forEach(b => {
+      const on = +b.dataset.frame === frame;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    $('#frameNote').textContent = ranks[frame][1] + ' equipped' + (i === null ? ' · Automatic' : '');
+  };
+  options.forEach(b => b.onclick = () => choose(+b.dataset.frame));
+  $('#autoFrame').onclick = () => choose(null);
+}
+
+const voyageResults = new WeakMap();
+export function voyageResultHTML(game) {
+  const reward = voyageResults.get(game);
+  if (!reward) return '';
+  const { before, after } = reward;
+  return '<div style="text-align:center;color:var(--brass2);margin:8px 0;font-size:14px"><strong>+' +
+    (after.xp - before.xp) + ' XP</strong> · ' +
+    (after.level > before.level ? after.title + ' frame unlocked' :
+      after.next ? after.remaining + ' XP to ' + after.next : after.title) + '</div>';
+}
+
 export const scoreName = () => {
   const name = prof()?.name;
   return name && name !== 'Player 1' ? name : 'You';
@@ -321,6 +402,7 @@ function recordGame(g, meIdx, youMouse) {
   if (!g.meta.daily) {
     (p.finishes ||= []).push([Date.now(), meIdx + 1, g.players.length, code || '', g.turns || 0]);
   }
+  const before = voyage(p);
   p.g++;
   if (meIdx === 0) p.w++;
   const finish = meIdx === 0 && !g.left?.length && g.finishStats;
@@ -356,6 +438,7 @@ function recordGame(g, meIdx, youMouse) {
     picked: g.meta.picked || 0,
     left: lo ? lo.hand.length + lo.up.length + lo.down.length : 0
   };
+  voyageResults.set(g, { before, after: voyage(p) });
   p.bestWins = Math.max(p.bestWins || 0, p.ws || 0);
   p.ws = meIdx === 0 ? (p.ws || 0) + 1 : 0;
   p.bestWins = Math.max(p.bestWins, p.ws);
@@ -576,6 +659,8 @@ function showProfile() {
   const names = ['Spade','Heart','Club','Diamond','Crown','Anchor'];
   const avs = AVATARS.map((a, i) => '<button class="av' + (a === p.av ? ' on' : '') + '" data-a="' + a + '" aria-label="' + names[i] + ' avatar" aria-pressed="' + (a === p.av) + '">' + avHTML(a) + '</button>').join('');
   showModal('<div class="phead"><h2>My account</h2><button class="x phx" id="pClose" aria-label="Close">×</button></div>' + '<label class="flab" for="pName">Display name</label><div class="inp"><input id="pName" maxlength="16" value="' + esc(p.name) + '"><button class="btn" id="pSave">Save name</button></div><div class="note err" id="pNote" role="status"></div>' + saveCardHTML() + '<h3 id="recordName">' + esc(p.name) + ' · My record</h3><div class="stat3"><div><b>' + p.g + '</b><small>Played</small></div><div><b>' + p.w + '</b><small>Won</small></div><div><b>' + p.m + '</b><small>Lost (last)</small></div></div><button class="btn gamesOpen" id="gamesOpen">Game history</button>' + run + history + (human ? '<h3>Lifetime rivalries</h3><p class="note">Head-to-head wins · Your score comes first. In group games, whoever finishes ahead gets the point.</p>' + rows : '') + highlights + '<h3>Players on this device</h3><div class="chips">' + profs + '</div><details class="localPlayer"><summary>Add another local player</summary><p class="note">Create and switch to a separate game record. This keeps your current name and uses the same backup account.</p><label class="flab" for="pNew">New player’s name</label><div class="inp"><input id="pNew" maxlength="16"><button class="btn" id="pAdd">Create and switch</button></div><div class="note err" id="pNewNote" role="status"></div></details>' + '<h3>Avatar</h3><div class="avs">' + avs + '</div>' + (human ? '' : '<h3>Head to head</h3>' + rows + '<p class="note" style="margin-top:8px">Play friends online and your record against each of them builds here, the same on their phone as on yours.</p>') + '<h3>Achievements ' + Object.keys(p.ach).length + '/' + ACH.length + '</h3>' + ach + adsProfileHTML() + fbButtonHTML() + LEGAL);
+  $('#recordName').insertAdjacentHTML('beforebegin', voyageHTML(p));
+  wireFrames(p);
   wireAdsProfile(showProfile);
   wireFbButton(showModal, showProfile);
   wireLegal();
@@ -678,6 +763,8 @@ function updateStats() {
   $('#stats').innerHTML = esc(p.name) + ' <span class="st" title="Games won">' + win + p.w + '</span> <span class="st" title="Times last">' + last + p.m + '</span>';
   $('#stats').setAttribute('aria-label', p.name + ', ' + p.w + ' wins, ' + p.m + ' times last');
   // a plain person icon, top right, so Profile reads as Profile (Matt, 7 Dec: the avatar there looked like a random heart)
+  const v = voyage(p);
+  $('#bProf').style.background = 'radial-gradient(circle,#182b5a 57%,transparent 59%),' + ring(v.frame);
   $('#bProf').innerHTML = '<svg class="avsvg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4.8 20c.6-3.9 3.6-6.2 7.2-6.2s6.6 2.3 7.2 6.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 }
 
