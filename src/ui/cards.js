@@ -88,7 +88,7 @@ function buildCard(c) {
   const d = document.createElement('div');
   d.className = 'card down nt';
   d.dataset.id = c.id;
-  d.style.setProperty('--drift', '-' + (c.id * 317 % 5300) + 'ms');
+  d.style.setProperty('--drift', '-' + ((Number(c.id) || 0) * 317 % 3800) + 'ms');
   d.innerHTML = '<div class="inner">' + faceHTML(c) + '<div class="back"></div></div>';
   // read the id off the element, because online a card element can be handed to a different card
   let pressed;

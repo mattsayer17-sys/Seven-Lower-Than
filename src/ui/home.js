@@ -68,6 +68,7 @@ function quickGame() {
   const settings = store.settings;
   let count = Math.min(4, Math.max(1, settings.players - 1));
   let level = settings.cpu[0];
+  let format = settings.format;
   const tips = {
     easy: 'Makes one swap at most and takes more chances.',
     normal: 'Plans swaps and plays cautiously on big piles.',
@@ -75,9 +76,11 @@ function quickGame() {
   };
   const choices = (id, title, values, selected) =>
     `<h3 id="${id}Title">${title}</h3><div id="${id}" class="seg" role="group" aria-labelledby="${id}Title">` +
-    values.map(([value, label]) => `<button data-value="${value}" class="${selected === value ? 'on' : ''}">${label}</button>`).join('') + '</div>';
+    values.map(([value, label]) => `<button data-value="${value}" aria-pressed="${selected === value}" class="${selected === value ? 'on' : ''}">${label}</button>`).join('') + '</div>';
   showModal(`<div class="quickGame">
     <h2>Quick game</h2>
+    ${choices('qFormat','Rules', [['classic','Standard'],['house','House'],['extreme','Extreme']], format)}
+    <small id="qHouse" class="${format === 'house' ? '' : 'hidden'}">Uses your saved House Rules.</small>
     ${choices('qCount','Computer opponents', [1,2,3,4].map(n => [n,n]), count)}
     ${choices('qLevel','Difficulty', [['easy','Easy'],['normal','Medium'],['hard','Hard']], level)}
     <p id="qTip" aria-live="polite">${tips[level]}</p>
@@ -86,7 +89,10 @@ function quickGame() {
   document.querySelectorAll('.quickGame .seg button').forEach(button => {
     button.onclick = () => {
       const group = button.parentElement;
-      if (group.id === 'qCount') count = Number(button.dataset.value);
+      if (group.id === 'qFormat') {
+        format = button.dataset.value;
+        $('#qHouse').classList.toggle('hidden', format !== 'house');
+      } else if (group.id === 'qCount') count = Number(button.dataset.value);
       else {
         level = button.dataset.value;
         $('#qTip').textContent = tips[level];
@@ -99,6 +105,7 @@ function quickGame() {
   });
   $('#qBack').onclick = showHome;
   $('#qDeal').onclick = () => {
+    settings.format = format;
     settings.players = count + 1;
     settings.cpu.fill(level, 0, count);
     save();
