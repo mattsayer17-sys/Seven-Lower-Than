@@ -125,8 +125,8 @@ function computeLayout(model = store, replay = false) {
   });
   const holdSet = new Set((model.ui.hold || []).map(c => c.id));
   // a card you play while a burn or pick-up is still playing out sits on top of it straight away (taps are never held back)
-  const pileList = model.ui.hold ? model.ui.hold.concat(g.pile.filter(c => !holdSet.has(c.id))) : g.pile;
-  // Keep the class stable across renders so the cycle never restarts mid-turn.
+  const rawPile = model.ui.hold ? model.ui.hold.concat(g.pile.filter(c => !holdSet.has(c.id))) : g.pile;
+  const pileList = visiblePile(g.rules, rawPile);
   let ghostFrom = pileList.length;
   if (!model.ui.hold) while (ghostFrom > 0 && Shed.effect(g.rules, pileList[ghostFrom - 1]) === 'transparent') ghostFrom--;
   // a live stinger smoulders round its edge until it's picked up or covered by another stinger
@@ -156,6 +156,8 @@ function computeLayout(model = store, replay = false) {
       down: false,
       nosh: i < pileList.length - 4,
       ghost: i >= ghostFrom,
+      liveFace: i === pileList.length - 1,
+      below: i >= ghostFrom && ghostFrom ? pileList[ghostFrom - 1].rank : null,
       sting: fire.has(c.id)
     };
   });
@@ -334,7 +336,7 @@ function render() {
       p = pos[id];
     if (!p) return;
     moveCard(el, +id, p, cascade?.get(el));
-    const liveTop = p.zone === 'pile' && !store.ui.hold && g.pile.at(-1)?.id === +id;
+    const liveTop = p.zone === 'pile' && !store.ui.hold && p.liveFace;
     el.classList.toggle('table-back', p.zone === 'down' && p.down);
     el.classList.toggle('on-pile', liveTop);
     el.classList.toggle('at-rest', !p.down && (p.zone === 'up' || p.zone === 'hand' || p.peek));
@@ -348,6 +350,8 @@ function render() {
     el.classList.toggle('mydown', !!(p.down && p.mine));
     el.classList.toggle('nosh', !!p.nosh);
     el.classList.toggle('ghosting', !!p.ghost);
+    if (p.below) el.dataset.below = p.below;
+    else delete el.dataset.below;
     el.classList.toggle('stinging', !!p.sting);
     el.classList.toggle('peek', !!p.peek);
     const bg = store.ui.big && store.ui.big.id === +id ? store.ui.big : null;
@@ -585,3 +589,16 @@ function refreshStatus() {
 }
 
 export { hint, humanLegal, refreshStatus, render, setMsg };
+
+// Only reorder the drawing layer. Card IDs and chronological game history stay intact.
+function visiblePile(rules, pile) {
+  const last = pile.length - 1;
+  if (last < 2 || Shed.RED[pile[last].suit]) return pile;
+  let first = last;
+  while (first && pile[first - 1].rank === pile[last].rank) first--;
+  if (!first || first === last) return pile;
+  const prior = Shed.effectiveTop(rules, pile.slice(0, first));
+  if (!prior || Shed.effect(rules, prior) !== 'joker') return pile;
+  const red = pile.slice(first).find(c => Shed.RED[c.suit]);
+  return red ? pile.filter(c => c !== red).concat(red) : pile;
+}

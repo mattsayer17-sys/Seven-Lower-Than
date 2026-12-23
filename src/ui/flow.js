@@ -224,6 +224,9 @@ function describe(ev) {
   } else {
     const c = ev.cards;
     t = n + ' played ' + (c.length > 1 ? c.length + ' × ' : '') + c[0].rank;
+    if (c.length > 1 && c.some(card => Shed.RED[card.suit]) && c.some(card => !Shed.RED[card.suit])) {
+      t += ' (' + c.map(card => ({ H:'♥', D:'♦', C:'♣', S:'♠' })[card.suit]).join(' ') + ')';
+    }
   }
   if (ev.burned) t += ' and burned the pile' + (fourOfAKindBurn(ev) ? ' (4 of a kind)' : '');
   if (ev.forced) t += '. ' + who(ev.forced.pi) + ' must pick up ' + ev.forced.count + stingerNote(ev.forced.stingers);
@@ -249,7 +252,7 @@ function flashLabel(ev) {
   if (ev.burned) return fourOfAKindBurn(ev) ? '4 OF A KIND' : 'BURN';
   if (ev.stung) return fxOn() ? '' : 'STUNG'; // with effects on, STUNG bursts into flame over the pile instead
   if (ev.forced) return 'PICK UP!';
-  if (ev.skipped != null) return 'SKIP';
+  if (ev.skipped != null) return ev.skipped === 0 ? 'YOU SKIP' : 'SKIP';
   if (ev.reversed) return 'REVERSE';
   if (ev.again) return 'AGAIN';
   const c = ev.cards && ev.cards[ev.cards.length - 1];
@@ -460,7 +463,8 @@ function advance() {
     const busy = g.players.length > 2;
     // its last card on the line: let the heartbeat run a little before it plays
     const onLine = store.ui.beat === g.turn && fxOn();
-    schedule(cpuStep, (g.players[0].out ? 350 : busy ? 450 : 750) + Math.random() * (busy ? 250 : 350), false, onLine);
+    const showSkip = busy && g.lastEvent?.skipped != null;
+    schedule(cpuStep, (showSkip ? 1250 : g.players[0].out ? 350 : busy ? 450 : 750) + Math.random() * (busy ? 250 : 350), false, onLine);
   } else {
     store.ui.busy = false;
     render();
