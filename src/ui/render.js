@@ -350,8 +350,7 @@ function render() {
     el.classList.toggle('mydown', !!(p.down && p.mine));
     el.classList.toggle('nosh', !!p.nosh);
     el.classList.toggle('ghosting', !!p.ghost);
-    if (p.below) el.dataset.below = p.below;
-    else delete el.dataset.below;
+
     el.classList.toggle('stinging', !!p.sting);
     el.classList.toggle('peek', !!p.peek);
     const bg = store.ui.big && store.ui.big.id === +id ? store.ui.big : null;

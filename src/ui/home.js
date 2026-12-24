@@ -1,3 +1,5 @@
+import { showCrews, crewPreview } from './crews.js';
+import { showCollection, collectionSummary } from './collection.js';
 import { $, esc } from './dom.js';
 import { showModal } from './sheets.js';
 import { showSetup } from './setup.js';
@@ -24,6 +26,7 @@ function dailyDetail(p) {
 
 export function showHome() {
   const p = prof();
+  const rank = voyage(p);
   const opponents = Math.max(2, Math.min(5, store.settings.players | 0)) - 1;
   const key = 'cpu-' + (store.settings.cpu[0] || 'normal');
   const score = p.h2h[key];
@@ -37,27 +40,36 @@ export function showHome() {
     <h2 aria-label="Shiphead">${$('.brand .word').outerHTML}</h2>
     <button id="hProfile" class="accountBar">
       <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 5 0 0 1 16 0v2"/></svg>
-      My account <span>${p.g ? voyage(p).title + ' · ' + voyage(p).xp + ' XP' : signedIn() ? 'Game history' : 'Sign in or sign up'}</span>
+      ${esc(scoreName())} <span>${p.g ? 'Lv ' + (rank.level+1) + ' · ' + rank.title + ' · ' + voyage(p).xp + ' XP' : signedIn() ? 'Game history' : 'Sign in or sign up'}</span><i class="rankLine" style="width:${rank.progress}%"></i>
     </button>
     <div class="spread formation" aria-hidden="true">${fan}</div>
     </div>
     <div class="homeBtns">
       <div id="friendBox" aria-live="polite"></div>
       <div id="friendNote" class="note" role="status"></div>
-      ${choice('hQuick','Quick game',solo)}
+      ${choice('hQuick','Play now',solo)}
       ${choice('hDaily','Daily Deal',dailyDetail(p))}
+      ${choice('hOnline','Play friends','Host or join')}
       <div class="homeExtras">
-        ${choice('hOnline','Play online','Host or join')}
-        ${choice('hPlay','Game setup','House rules')}
+        ${choice('hCrews','My crews','Weekly standings')}
+        ${choice('hCollection','Collection',esc(collectionSummary()))}
       </div>
     </div>
-    <div class="homeHelp"><button class="lnk" id="hHow">How to play</button></div>
+    <div class="homeHelp"><button class="lnk" id="hPlay">Game setup</button><button class="lnk" id="hHow">How to play</button></div>
   </div>`);
   $('.club').dataset.day = dayKey();
   $('.club').style.setProperty('--backimg', getComputedStyle($('#table')).getPropertyValue('--backimg'));
   $('#hQuick').onclick = quickGame;
   $('#hOnline').onclick = () => showOnline({back:showHome});
   homeInvites();
+  $('#hCrews').onclick = () => showCrews(showHome);
+  $('#hCollection').onclick = () => showCollection(showHome);
+  const home = $('.club');
+  crewPreview().then(info => {
+    if (!home.isConnected || !info) return;
+    if (info.crew) $('#hCrews small').textContent = info.crew;
+    if (info.daily) $('#hDaily small').textContent = info.daily;
+  }).catch(()=>{});
   $('#hDaily').onclick = () => openDaily(showHome);
   $('#hPlay').onclick = () => showSetup('game',showHome);
   $('#hProfile').onclick = showProfile;

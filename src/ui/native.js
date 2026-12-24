@@ -31,7 +31,7 @@ export function initNative({ onJoin, onAuth, onPlay, onResume }) {
         return;
       }
       const code = joinCodeFrom(url);
-      if (code) return onJoin(code);
+      if (code) return onJoin(code,url);
       let parsed;
       try { parsed = new URL(url); } catch { return; }
       if (parsed.protocol !== 'https:' || parsed.pathname !== '/') return;
@@ -46,24 +46,42 @@ export function initNative({ onJoin, onAuth, onPlay, onResume }) {
 
 // Ask for notifications at a moment of value (after a first online game), once. The token goes to the server through `send`.
 // Returns a promise of true when a token was registered.
-let asked = false;
+let registering;
 export function askForPush(send) {
   const P = plug('PushNotifications');
-  if (!isNative() || !P || asked) return Promise.resolve(false);
-  asked = true;
-  return new Promise(resolve => {
-    P.addListener('registration', t => { send(t.value).then(() => resolve(true), () => resolve(false)); });
-    P.addListener('registrationError', () => resolve(false));
-    P.requestPermissions().then(r => { if (r.receive === 'granted') P.register(); else resolve(false); }).catch(() => resolve(false));
-  });
+  if (!isNative() || !P) return Promise.resolve(false);
+  if (registering) return registering;
+  registering = (async () => {
+    const listeners = [];
+    let timeout;
+    try {
+      const permission = await P.requestPermissions();
+      if (permission.receive !== 'granted') return false;
+      let finish;
+      const token = new Promise(resolve => { finish = resolve; });
+      listeners.push(await P.addListener('registration', t => finish(t.value)));
+      listeners.push(await P.addListener('registrationError', () => finish(null)));
+      timeout = setTimeout(() => finish(null),12000);
+      await P.register();
+      const value = await token;
+      return !!value && (await send(value))?.status === 200;
+    } catch { return false; }
+    finally {
+      clearTimeout(timeout);
+      for (const listener of listeners) await listener?.remove?.();
+    }
+  })().finally(() => { registering = null; });
+  return registering;
 }
 
-// Tapping a notification opens its table.
+// The inbox revalidates direct invitations, so a cancelled invite cannot be
+// resurrected by tapping an old notification. Ordinary game alerts use codes.
 export function onPushOpen(onJoin) {
   const P = plug('PushNotifications');
   if (!P) return;
   P.addListener('pushNotificationActionPerformed', a => {
-    const code = a && a.notification && a.notification.data && a.notification.data.code;
-    if (code) onJoin(String(code));
+    const data = a?.notification?.data;
+    if (data?.invite) onJoin('');
+    else if (data?.code) onJoin(String(data.code));
   });
 }

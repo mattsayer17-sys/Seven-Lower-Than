@@ -23,7 +23,8 @@ function firstName(p, finish) {
     '" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-describedby="firstNameError"></div>' +
     '<div class="note err" id="firstNameError" role="status"></div>' +
     '<button type="submit" id="firstSave" class="btn primary big">Save name</button>' +
-    '<button type="button" id="firstRandom" class="lnk">Use a random nickname</button></form>');
+    '<button type="button" id="firstRandom" class="lnk">Use a random nickname</button><button type="button" class="lnk" id="skipNickname">Play as guest</button></form>');
+  $('#skipNickname').onclick = () => { p.name = Names.suggest(); finish(); };
   const field = $('#firstName'), error = $('#firstNameError');
   field.oninput = () => { error.textContent = ''; };
   $('#firstNameForm').onsubmit = e => {

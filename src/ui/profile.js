@@ -1,3 +1,4 @@
+import { applyCollection, showCollection, newRewards } from './collection.js';
 import { showHome } from './home.js';
 import Shed from '../engine.js';
 import Names from '../names.js';
@@ -117,10 +118,11 @@ export function voyageResultHTML(game) {
   const reward = voyageResults.get(game);
   if (!reward) return '';
   const { before, after } = reward;
+  const earned = newRewards?.(before.xp,after.xp) || [];
   return '<div style="text-align:center;color:var(--brass2);margin:8px 0;font-size:14px"><strong>+' +
     (after.xp - before.xp) + ' XP</strong> · ' +
     (after.level > before.level ? after.title + ' frame unlocked' :
-      after.next ? after.remaining + ' XP to ' + after.next : after.title) + '</div>';
+      after.next ? after.remaining + ' XP to ' + after.next : after.title) + (earned.length ? '<br>'+earned.join(', ')+' unlocked in Collection' : '') + '</div>';
 }
 
 export const scoreName = () => {
@@ -661,6 +663,8 @@ function showProfile() {
   showModal('<div class="phead"><h2>My account</h2><button class="x phx" id="pClose" aria-label="Close">×</button></div>' + '<label class="flab" for="pName">Display name</label><div class="inp"><input id="pName" maxlength="16" value="' + esc(p.name) + '"><button class="btn" id="pSave">Save name</button></div><div class="note err" id="pNote" role="status"></div>' + saveCardHTML() + '<h3 id="recordName">' + esc(p.name) + ' · My record</h3><div class="stat3"><div><b>' + p.g + '</b><small>Played</small></div><div><b>' + p.w + '</b><small>Won</small></div><div><b>' + p.m + '</b><small>Lost (last)</small></div></div><button class="btn gamesOpen" id="gamesOpen">Game history</button>' + run + history + (human ? '<h3>Lifetime rivalries</h3><p class="note">Head-to-head wins · Your score comes first. In group games, whoever finishes ahead gets the point.</p>' + rows : '') + highlights + '<h3>Players on this device</h3><div class="chips">' + profs + '</div><details class="localPlayer"><summary>Add another local player</summary><p class="note">Create and switch to a separate game record. This keeps your current name and uses the same backup account.</p><label class="flab" for="pNew">New player’s name</label><div class="inp"><input id="pNew" maxlength="16"><button class="btn" id="pAdd">Create and switch</button></div><div class="note err" id="pNewNote" role="status"></div></details>' + '<h3>Avatar</h3><div class="avs">' + avs + '</div>' + (human ? '' : '<h3>Head to head</h3>' + rows + '<p class="note" style="margin-top:8px">Play friends online and your record against each of them builds here, the same on their phone as on yours.</p>') + '<h3>Achievements ' + Object.keys(p.ach).length + '/' + ACH.length + '</h3>' + ach + adsProfileHTML() + fbButtonHTML() + LEGAL);
   $('#recordName').insertAdjacentHTML('beforebegin', voyageHTML(p));
   wireFrames(p);
+  $('#recordName').insertAdjacentHTML('beforebegin','<button class="btn gamesOpen" id="pCollection">Open collection</button>');
+  $('#pCollection').onclick=()=>showCollection(showProfile);
   wireAdsProfile(showProfile);
   wireFbButton(showModal, showProfile);
   wireLegal();
@@ -755,6 +759,7 @@ function showProfile() {
 // ---------- daily deal ----------
 
 function updateStats() {
+  applyCollection?.();
   const p = prof();
   // drawn icons, not emoji, in the app's own chrome (6 Dec design review): wins and last places
   const ic = d => '<svg class="sic" viewBox="0 0 16 16" aria-hidden="true">' + d + '</svg>';

@@ -90,12 +90,19 @@ function chips(list) {
 function moment(ev) {
   const setback = ev.stung || ev.forced || ev.type === 'pickup' ||
     (ev.type === 'blind' && !ev.success) || ev.skipped != null;
+  if ((ev.forced?.count || ev.count || ev.picked || 0) >= 10 && setback) {
+    const target = ev.forced?.pi ?? ev.pi;
+    return chips(target === 0 ? ['Bugsy','Absolute robbery'] : ['Enjoy those!','Bugsy']);
+  }
+  if (ev.type === 'blind' && ev.success) return chips(['Absolute robbery','Nice one']);
   if (setback) {
     const affected = ev.skippedAll || [ev.skipped ?? ev.forced?.pi ?? ev.pi];
     return chips(affected.includes(0) ? ['Bugsy', '😬', 'Ouch'] : ['Bugsy', '😂', 'Unlucky!']);
   }
   if (ev.burned && ev.pi !== 0) return chips(['Nice one', '😬']);
-  if (ev.burned) return chips(['🔥', 'Plot twist!']);
+  if (!ev.burned && store.game.players.some(p=>!p.out && p.hand.length+p.up.length+p.down.length===1))
+    return chips(['No pressure','Bugsy']);
+  if (ev.burned) return chips(['🔥', 'Goodbye!']);
 }
 
 // CPUs react to the big moments, not every card.

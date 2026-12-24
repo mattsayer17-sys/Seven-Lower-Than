@@ -3,7 +3,7 @@ import Shed from '../engine.js';
 import { FAST, applyFelt, store } from './state.js';
 import { showSetup } from './setup.js';
 import { showHome } from './home.js';
-import { showOnline, syncRecordOwnership } from './online.js';
+import { showOnline, syncRecordOwnership, getTransport } from './online.js';
 import { render } from './render.js';
 import { advance, newGame } from './flow.js';
 import { initInput } from './input.js';
@@ -19,12 +19,12 @@ import { humanTap } from './input.js';
 import { initDialogs } from './sheets.js';
 import { tableForTest } from './vote.js';
 import Online from '../online.js';
-import { initNative, onPushOpen } from './native.js';
+import { initNative, onPushOpen, askForPush } from './native.js';
 import { initAds } from './ads.js';
 import { finishSocialReturn, resumeBackup, secondOpen, offerBackup } from './saveprogress.js';
 import { dayKey as currentDeal } from './daily.js';
 import { maybeDailyPrompt, retryDaily, headerDot as refreshDot } from './dailyshow.js';
-import { trackOpen } from './feedback.js';
+import { trackOpen, acceptReferral } from './feedback.js';
 import { initShowcase } from './showcase.js';
 
 
@@ -104,7 +104,8 @@ function openPlayLink(mode) {
 }
 if (!params.has('join') && ['learn','home'].includes(params.get('play'))) openPlayLink(params.get('play'));
 const authReturn = url => finishSocialReturn(url, showHome);
-initNative({ onPlay: openPlayLink, onResume: () => wakeSound(true), onJoin: join => {
+initNative({ onPlay: openPlayLink, onResume: () => wakeSound(true), onJoin: (join,url) => {
+  acceptReferral(url);
   document.getElementById('boot')?.remove();
   showOnline({ join });
 }, onAuth: url => {
@@ -132,7 +133,52 @@ setInterval(refreshDate, 30000);
 initAds();
 trackOpen();
 syncRecordOwnership().catch(() => {});
-onPushOpen(join => showOnline({ join }));
+// Refresh changed APNs tokens silently only when the player already opted in.
+const push = window.Capacitor?.Plugins?.PushNotifications;
+if (push?.checkPermissions && getTransport().uid) push.checkPermissions().then(p => {
+  if (p.receive === 'granted') return askForPush(token => getTransport().call({op:'push_token',token,platform:'ios'}));
+}).catch(()=>{});
+// Keep a non-blocking notice for signed-in players outside the three inbox screens.
+import { social } from './friends.js';
+let checkingInvite=false;
+const noticed=new Map();
+setInterval(async () => {
+  if (checkingInvite || document.hidden || FAST || navigator.webdriver || !getTransport().uid ||
+      document.querySelector('#modal:not(.hidden) #friendBox') || !navigator.onLine) return;
+  checkingInvite=true;
+  try {
+    const data=await social(getTransport(),'sync',false);
+    if (document.hidden || document.querySelector('#modal:not(.hidden) #friendBox')) return;
+    for (const [code,until] of noticed) if (until<Date.now()) noticed.delete(code);
+    const x=data.items.find(item=>item.invite && !noticed.has(item.invite));
+    if (x) {
+      noticed.set(x.invite,Date.now()+1000*x.seconds);
+      inviteNote(x.name+' invited you. Open Play friends.');
+    }
+  } catch { /* A missing connection must never interrupt a hand. */ }
+  finally { checkingInvite=false; }
+},15000);
+// In the foreground iOS can suppress the system alert. Keep the table usable.
+function inviteNote(message) {
+  if (document.getElementById('pendingAlert')) return;
+  const note = document.createElement('div');
+  note.id='pendingAlert';
+  note.setAttribute('role','status');
+  note.textContent=message;
+  document.body.appendChild(note);
+  setTimeout(()=>note.remove(),4500);
+}
+push?.addListener?.('pushNotificationReceived', n => {
+  if (n.data?.invite && !document.querySelector('#modal:not(.hidden) #friendBox'))
+    inviteNote('Invitation waiting in Play friends');
+});
+onPushOpen(join => {
+  document.getElementById('boot')?.remove();
+  if (store.game?.meta?.lobby && !document.querySelector('#olLeave')) return showOnline({join});
+  // Don't abandon an active hand or close an open waiting room.
+  if (document.querySelector('#olLeave')) return;
+  inviteNote(join ? 'Game waiting in Play friends' : 'Invitation waiting in Play friends');
+});
 // once the first deal has settled, say hello (once per profile)
 const welcomeTimer = setInterval(() => { maybeWelcome(); const p = prof(); if (p && p.flags.knowAsked === true) clearInterval(welcomeTimer); }, 500);
 // the Daily is offered once a day on first open, after any welcome card (it never stacks on one)
@@ -164,7 +210,7 @@ const dailyTimer = setInterval(() => { if (maybeDailyPrompt() || ++dailyTries > 
       };
       boot.addEventListener('pointerdown', hide, {once:true});
       // The final 240 ms of the Shiphead slot fade to the ready menu.
-      setTimeout(hide, 6760);
+      setTimeout(hide, 3960);
     }
   }
 }

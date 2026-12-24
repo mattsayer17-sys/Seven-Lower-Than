@@ -330,8 +330,8 @@ input,textarea{user-select:text;-webkit-user-select:text}
 .card.ghosting .back{visibility:hidden}
 .card.ghosting .front{opacity:1}
 @keyframes ghosting{
-  0%,50%{opacity:1}
-  51%,100%{opacity:.12}
+  0%,45%,100%{opacity:1}
+  50%,95%{opacity:0}
 }
 html[data-fx=off] .card.ghosting .front{animation:none}
 @media(prefers-reduced-motion:reduce){.card.ghosting .front{animation:none}}
@@ -1163,7 +1163,7 @@ html:not([data-fx=off]) .quad-burn .front{animation:quad-gold .92s ease-out both
 
 /* Keep movement inside the original printed faces. Hidden cards share one neutral sheen. */
 html:not([data-fx=off]) .card:is(.at-rest,.on-pile):not(.down,.turning,.big) .front{
-  --idle:3s var(--drift,0s) ease-in-out infinite;
+  --idle:3s 0s ease-in-out infinite;
 }
 .card .front .rsym>svg{animation:var(--motif,quiet-lift) var(--idle,0s);transform-origin:center}
 .card .front .rsym.lower>svg{--motif:arrow-down;transform-origin:50% 16%}
@@ -1184,7 +1184,7 @@ html:not([data-fx=off]) .card.table-back.down:not(.big,.turning,.ghosting) .back
 @keyframes quiet-lift{0%,100%{transform:none}50%{transform:translateY(-8%)}}
 @keyframes arrow-down{0%,80%,100%{transform:none}40%{transform:translateY(6%) scaleY(1.18)}}
 @keyframes reset-twist{0%,82%,100%{transform:none}39%{transform:rotate(52deg)}69%{transform:rotate(-4deg)}}
-@keyframes flame-wave{0%,50%,100%{transform:none}25%{transform:skewX(-7deg) scaleY(1.045)}75%{transform:skewX(7deg) scaleY(.98)}}
+@keyframes flame-wave{0%,50%,100%{transform:none}25%{transform:skewX(-13deg) scaleY(1.14)}75%{transform:skewX(12deg) scaleY(.91)}}
 @keyframes flame-core{0%,50%,100%{transform:none}25%{transform:scaleY(.86)}75%{transform:scaleY(1.08)}}
 @keyframes wink-eye{0%,28%,42%,100%{transform:none}33%,37%{transform:scaleY(.12)}}
 @keyframes leapfrog{0%,12%{transform:none}32%{transform:translate(18px,-23px)}52%,100%{transform:translateX(36px)}}
@@ -1212,11 +1212,30 @@ html:not([data-fx=off]) .card.table-back.down:not(.big,.turning,.ghosting) .back
 .card .front:has(.rsym):not(.jokerFace){background:linear-gradient(135deg,#fffef9,#fffaf0 65%,#efe6d4)}
 .card .front:has(.rsym):not(.jokerFace):before{content:"";position:absolute;inset:4%;border:1px solid #b2925655;border-radius:7%;pointer-events:none}
 .card .front .rsym:not(.joker){width:49%}
-.card.on-pile.ghosting[data-below] .front:after{content:"ON " attr(data-below);position:absolute;bottom:10%;left:50%;transform:translateX(-50%);font:bold calc(var(--cw)*.14)/1.2 Arial;color:#152947;white-space:nowrap}
+
 @media(prefers-reduced-motion:no-preference){
- html:not([data-fx=off]) .card:is(.at-rest,.on-pile):not(.down,.turning,.big) .front .rsym:not(.burn){
- animation:badge-drift 3s ease-in-out var(--drift,0s) infinite}
+ html:not([data-fx=off]) .card:is(.at-rest,.on-pile):not(.down,.turning,.big) .front .rsym{
+ animation:badge-drift 3s ease-in-out 0s infinite}
 }
 @keyframes badge-drift{0%,100%{transform:translate(-50%,-50%)}50%{transform:translate(-50%,-57%) scale(1.055)}}
 .card.twin:not(.sel) .front{box-shadow:inset 0 0 0 1px #b3965b,0 2px 4px #0004}
 .card.sel:not(.down) .front:after{content:"\2713";position:absolute;right:4%;top:3%;background:#ffdf96;color:#10284e;border-radius:50%;font:bold calc(var(--cw)*.17)/1.25 Arial;width:1.25em;text-align:center}
+
+@media(prefers-reduced-motion:no-preference){
+ html:not([data-fx=off]) .card.ghosting:not(.down,.turning,.big) .front{animation:ghosting 4s ease-in-out infinite}
+}
+.card.ghosting{background:transparent;box-shadow:none}
+.club .homeBtns{gap:clamp(6px,1.1dvh,11px)}
+.club .homeBtns .btn.big{min-height:clamp(55px,8dvh,68px);padding-block:6px}
+.club .accountBar{position:relative;overflow:hidden}
+.club .rankLine{position:absolute;bottom:0;left:0;height:3px;background:#f6ce80}
+.club .homeDeck .formation{--cw:min(14vw,5.4dvh);margin:3px 0 5px}
+.club .homeHelp{display:flex;gap:18px;justify-content:center}
+.club .homeHelp button{min-height:44px}
+.club:has(.inviteHeading) .formation{display:none}
+@media(max-height:680px){.club .homeDeck .formation{display:none}}
+#pendingAlert{position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:50%;transform:translateX(-50%);z-index:6000;background:#ffe4a9;color:#101c35;border-radius:18px;padding:10px 16px;text-align:center;pointer-events:none}
+.endStory{text-align:center;padding:14px 0;overflow-wrap:anywhere}
+.endStory .finalAwards{margin:12px 0}
+.endStory .endBadge{letter-spacing:.14em;font-size:12px;text-transform:uppercase}
+.endStory .btn{margin-top:18px}

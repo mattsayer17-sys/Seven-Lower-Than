@@ -95,6 +95,8 @@ export function watchFriends(t, screen, openInvite, code, identify, scores = {})
   }
   const active = () => box.isConnected && !modal.classList.contains('hidden');
   const note = msg => { if (active() && $('#friendNote')) $('#friendNote').textContent = msg; };
+  const sentControls = x => 'Invited' + (x.sentCode ? ' ' + button('cancel_invite','Cancel') : '');
+  const pending = x => 'Table ' + (x.sentCode || code || '') + ' · ' + Math.max(0,Math.ceil(x.seconds / 60)) + ' min left';
   function draw() {
     if (!active() || !data) return;
     const { hidden, recent, looking } = data;
@@ -104,13 +106,21 @@ export function watchFriends(t, screen, openInvite, code, identify, scores = {})
     const sent = items.filter(x => x.state === 'Requested');
     const friends = items.filter(x => !['Request','Requested'].includes(x.state));
     const online = items.filter(x => x.state === 'Online');
-    let html = invites.map(invitation).join('');
+    const incoming = invites.map(invitation).join('');
+    const inbox = lobby && $('#lobbyInbox');
+    if (inbox && inbox.dataset.view !== incoming) {
+      inbox.innerHTML = incoming + (incoming ? '<p class="note">Accepting leaves this table.</p>' : '');
+      inbox.dataset.view = incoming;
+    }
+    let html = inbox ? '' : incoming;
+    if (!home && !lobby) html += friends.filter(x=>x.sent).map(x=>row(x,sentControls(x),pending(x))).join('');
     if (looking && !lobby) html += button('stop','Stop new player invites');
     if (!lobby) html += requests.map(requestCard).join('');
     if (home) {
+      const waiting = friends.filter(x=>x.sent);
       const detail = $('#hOnline small');
       detail?.parentElement.closest('#hOnline')?.classList.toggle('friendsHere', online.length > 0);
-      if (detail) detail.textContent = online.length ? online.length + (online.length === 1 ? ' friend online' : ' friends online') : 'Friends & tables';
+      if (detail) detail.textContent = waiting.length ? 'Waiting for ' + waiting[0].name + (waiting.length>1?' + '+(waiting.length-1):'') : online.length ? online.length + (online.length === 1 ? ' friend online' : ' friends online') : 'Friends & tables';
     } else if (lobby) {
       const here = seats.filter(x => !x.bot && x.id !== t.uid);
       modal.querySelectorAll('.seatFriend').forEach(slot => {
@@ -121,13 +131,13 @@ export function watchFriends(t, screen, openInvite, code, identify, scores = {})
         if (slot.dataset.view !== controls) { slot.innerHTML = controls; slot.dataset.view = controls; }
       });
       html += hidden ? '<p>Appear offline is on. ' + button('show','Go online') + '</p>' :
-        online.filter(x => !here.some(y => y.id === x.id)).map(x =>
-          row(x,x.sent ? 'Invited' : button('invite','Invite',true))).join('');
+        friends.filter(x => !x.invite && !here.some(y => y.id === x.id)).map(x =>
+          row(x,x.sent ? sentControls(x) : button('invite','Invite',true), x.sent ? pending(x) : x.state)).join('');
       if (!hidden) html += button('match','Invite a new player');
     } else {
       const quick = $('#onlineFriends');
-      const availableFriends = online.filter(x => !invites.some(y=>y.id===x.id));
-      const rows = hidden || !availableFriends.length ? '' : '<h3>Friends online</h3>' +
+      const availableFriends = friends.filter(x => !x.sent && !x.invite);
+      const rows = hidden || !availableFriends.length ? '' : '<h3>Invite a friend</h3>' +
         availableFriends.map(x=>row(x,x.sent ? 'Invited' :
           '<button class="btn sm primary" data-quick-invite>Invite</button>',x.state,scores['h:' + x.id])).join('');
       if (quick && quick.dataset.view !== rows) { quick.innerHTML = rows; quick.dataset.view = rows; }
@@ -136,14 +146,14 @@ export function watchFriends(t, screen, openInvite, code, identify, scores = {})
       const contents = (sent.length ? '<h3>Sent requests</h3>' + sent.map(x=>row(x,button('cancel_request','Cancel'),'Waiting for a reply')).join('') : '') +
         (recent?.length ? '<h3>Recently played</h3>' + recent.map(x => row(x,button('request','Add friend'),'')).join('') : '') +
         (friends.length ? '<h3>My friends</h3>' + friends.map(x=>row(x,button('confirm','Remove'),x.state,scores['h:' + x.id])).join('') +
-          '<p>Invite online friends using the rules below.</p>' : '<p>Tap Add friend next to a player at your table or in Recently played. They’ll need to accept.</p>') +
+          '<p>Friends can accept for five minutes, even if they’re offline now.</p>' : '<p>Tap Add friend next to a player at your table or in Recently played. They’ll need to accept.</p>') +
         '<h3>My visibility</h3><p>' + (hidden ? 'You appear offline to friends.' : 'Friends can see when you’re online.') + '</p>' +
         button(hidden ? 'show':'hide',hidden ? 'Appear online':'Appear offline');
       if (contents !== last) { $('#friendList').innerHTML = contents; last = contents; }
     }
     if (box.dataset.view !== html) { box.innerHTML = html; box.dataset.view = html; }
     for (const key of formats.keys()) if (!invites.some(x => x.invite === key)) formats.delete(key);
-    const cards = box.querySelectorAll('.gameInvite:not(.friendRequest)');
+    const cards = (inbox || box).querySelectorAll('.gameInvite:not(.friendRequest)');
     cards.forEach((card,i) => {
       if (!invites[i].format) showFormat(invites[i],card.querySelector('strong'));
     });
@@ -154,7 +164,7 @@ export function watchFriends(t, screen, openInvite, code, identify, scores = {})
       if (invites.some(x => x.until <= now)) return draw();
       cards.forEach((card,i) => {
         const seconds = Math.ceil((invites[i].until - now) / 1000);
-        card.querySelector('[role=timer]').textContent = seconds + 's left';
+        card.querySelector('[role=timer]').textContent = seconds >= 60 ? Math.floor(seconds/60) + ':' + String(seconds%60).padStart(2,'0') + ' left' : seconds + 's left';
       });
       expiry = setTimeout(tick,Math.min(...invites.map(x => (x.until - now - 1) % 1000 + 1)));
     }
@@ -171,7 +181,7 @@ export function watchFriends(t, screen, openInvite, code, identify, scores = {})
     clearTimeout(timer);
     busy = !!action;
     const person = data?.items.find(x => x.id === peer);
-    const table = person?.invite || code;
+    const table = action === 'cancel_invite' ? person?.sentCode : person?.invite || code;
     const name = person?.name || seats.find(x=>x.id===peer)?.name || data?.recent?.find(x=>x.id===peer)?.name;
     const blocking = action === 'block';
     try {
@@ -186,6 +196,7 @@ export function watchFriends(t, screen, openInvite, code, identify, scores = {})
       if (panel?.open && action && data?.recent) {
         result.recent = data.recent.filter(x=>!result.items.some(y=>y.id===x.id));
       }
+      const ended = data?.items.filter(x=>x.sent && !result.items.some(y=>y.id===x.id && y.sent) && !seats.some(s=>s.id===x.id)) || [];
       formats.clear();
       data = result;
       const now = Date.now();
@@ -198,10 +209,13 @@ export function watchFriends(t, screen, openInvite, code, identify, scores = {})
         action === 'remove' ? (person?.state === 'Request' ? 'Friend request declined.' : person?.state === 'Requested' ? 'Friend request cancelled.' : 'Friend removed.') :
         action === 'request' ? (updated?.state === 'Requested' ? 'Friend request sent to ' + name + '.' : 'Check your friend requests.') :
         action === 'decline' ? (result.looking ? 'Invite declined. Still open to new players.' : 'Game invite declined.') :
-        action === 'match' || action === 'invite' ? 'Invite sent. They have a minute to join.' : '';
-      if (action || Date.now() >= noticeUntil) {
-        note(message);
-        noticeUntil = message ? Date.now() + 4000 : 0;
+        action === 'cancel_invite' ? 'Invitation cancelled.' :
+        action === 'match' ? 'Invite sent. They have a minute to join.' :
+        action === 'invite' ? (updated?.invite ? 'They invited you first. Check your inbox above.' : 'Invite sent. They have five minutes to join.') : '';
+      if (action || ended.length || Date.now() >= noticeUntil) {
+        const update = message || (ended.length ? 'Invitation no longer pending for ' + ended.map(x=>x.name).join(', ') + '.' : '');
+        note(update);
+        noticeUntil = update ? Date.now() + 4000 : 0;
       }
     } catch (err) {
       if (n !== seq || !active()) return;
@@ -209,6 +223,7 @@ export function watchFriends(t, screen, openInvite, code, identify, scores = {})
         data = null;
         modal.querySelectorAll('.seatFriend').forEach(slot=>{ slot.innerHTML=''; delete slot.dataset.view; });
         box.innerHTML = ''; delete box.dataset.view;
+        if (lobby && $('#lobbyInbox')) { $('#lobbyInbox').innerHTML=''; delete $('#lobbyInbox').dataset.view; }
         if (panel) { $('#friendList').textContent = 'Couldn’t load friends.'; last = ''; }
       }
       noticeUntil = Date.now()+4000;

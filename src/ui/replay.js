@@ -203,6 +203,13 @@ export function wireReplay(host, moment) {
   const box=document.createElement('div');
   box.className='clip';
   box.innerHTML='<button class="btn">Watch &amp; share replay</button>';
+  const highlight = moment.blind ? 'Blind finish' : moment.burnedOut ? 'Burn to finish' :
+    moment.moves?.length >= 3 ? 'Winning run' : moment.played?.length > 1 ? 'Multi-card finish' : '';
+  if (highlight) {
+    const tag=document.createElement('strong');
+    tag.textContent=highlight;
+    box.prepend(tag);
+  }
   host.before(box);
   const button=box.querySelector('button');
   let cached;

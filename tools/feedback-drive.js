@@ -44,7 +44,7 @@ const assert = require('node:assert/strict');
   await ev(() => { const b = [...document.querySelectorAll('#modal button')].find(b => /^(Deal|Play|Start)/i.test(b.textContent.trim()) && b.id !== 'dPlay'); if (b) b.click(); });
   await wait(600);
   const events = await ev(() => window.__fbLog.filter(x => x[0] === 'shed_events').map(x => x[1]));
-  assert.ok(events.every(e => e.data.channel === 'review' && e.data.release === 60));
+  assert.ok(events.every(e => e.data.channel === 'review' && e.data.release === 61));
   const deals = events.filter(e => e.kind === 'start').map(e => e.data.deal);
   assert.equal(new Set(deals).size, deals.length);
   assert.ok(events.filter(e => e.kind === 'end').every(e => e.data.deal && deals.includes(e.data.deal)));

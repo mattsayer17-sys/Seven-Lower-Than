@@ -22,7 +22,7 @@ keep();
 
 const cap = () => window.Capacitor;
 const platform = () => { const c = cap(); return c && c.isNativePlatform && c.isNativePlatform() ? (c.getPlatform ? c.getPlatform() : 'ios') : 'web'; };
-let build = platform() === 'ios' ? '1.0(60)' : null;
+let build = platform() === 'ios' ? '1.0(61)' : null;
 (function () { try { const A = cap() && cap().Plugins && cap().Plugins.App; if (A && A.getInfo) A.getInfo().then(i => { build = i && (i.version + '(' + i.build + ')'); }).catch(() => {}); } catch (e) { /* web */ } })();
 const today = () => new Date().toISOString().slice(0, 10);
 // A local HTTP test must be as isolated as one loaded from disk. Capacitor serves the real app on localhost.
@@ -53,7 +53,7 @@ export function sendRecord(table, row) {
 
 function post(table, row) {
   if (off() || erasing) return;
-  if (table === 'shed_events') row.data = { ...row.data, release:60,
+  if (table === 'shed_events') row.data = { ...row.data, release:61,
     channel:dry() ? 'review' : platform() === 'ios' ? 'ios-beta' : platform() };
   if (window.__fbLog) window.__fbLog.push([table, row]);
   if (dry()) return;
@@ -65,9 +65,26 @@ function post(table, row) {
 const modeOf = g => !g ? null : g.online ? 'online' : (g.meta && g.meta.daily) ? 'daily' : store_tour(g) ? 'tour' : 'solo';
 function store_tour(g) { return !!(g && g.meta && g.meta.tour); }
 
+// Opaque link token per shared table. Never record the table code or a player name.
+const refs = new Map();
+let incoming;
+export function acceptReferral(url) {
+  try {
+    const q = new URL(url).searchParams, id=q.get('ref');
+    if (/^[a-f0-9]{24}$/.test(id || '') && q.get('join')) incoming={code:q.get('join').toUpperCase(),id};
+  } catch { /* malformed link */ }
+}
+acceptReferral(location.href);
+export function referral(code) {
+  if (!refs.has(code)) refs.set(code,Array.from(crypto.getRandomValues(new Uint8Array(12)),v=>v.toString(16).padStart(2,'0')).join(''));
+  return refs.get(code);
+}
+export function shareTable(code) {
+  post('shed_events',{kind:'share',mode:'online',data:{ref:referral(code)}});
+}
 export function trackOpen() {
-  if (st.opened === today() && st.release === 60) return;
-  st.release = 60;
+  if (st.opened === today() && st.release === 61) return;
+  st.release = 61;
   st.opened = today(); keep();
   post('shed_events', { kind: 'open' });
 }
@@ -78,7 +95,7 @@ export function trackStart(g, prev) {
   if (g && !g._fbDeal) {
     // Random per deal. Never upload the join code, opponent identifiers or seed.
     g._fbDeal = Array.from(crypto.getRandomValues(new Uint32Array(3)), n => n.toString(16).padStart(8,'0')).join('');
-    post('shed_events', { kind:'start', mode:modeOf(g), data:{ deal:g._fbDeal, previousFinishes:st.games } });
+    post('shed_events', { kind:'start', mode:modeOf(g), data:{ deal:g._fbDeal, previousFinishes:st.games, ref: g.online && incoming?.code === g.matchCode ? incoming?.id : undefined } });
   }
 }
 

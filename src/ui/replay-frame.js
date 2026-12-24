@@ -149,6 +149,10 @@ export function frame(ctx,m,ms) {
     for(const t of [0,.47,.55,1])bg.addColorStop(t,t===0||t===1?'#001c1980':'#001c19ed');
     ctx.fillStyle=bg;ctx.fillRect(0,0,390,844);
     label(m.name,195,380+10*(1-fade),39,'white',850,352);
+    const tag=m.blind?'BLIND FINISH':m.burnedOut?'BURN TO FINISH':m.moves?.length>=3?'WINNING RUN':'FINAL PLAY';
+    label(tag,195,304,19,'#ffda72',800);
+    label('Think you can beat me?',195,546,21,'white',700);
+    label('playshiphead.com',195,579,18,'#ffda72',800);
     label(m.result,195,453,74,m.lost?'#ffa28b':'#ffda72',900);
     ctx.restore();
   }

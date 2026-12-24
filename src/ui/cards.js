@@ -88,7 +88,7 @@ function buildCard(c) {
   const d = document.createElement('div');
   d.className = 'card down nt';
   d.dataset.id = c.id;
-  d.style.setProperty('--drift', '-' + ((Number(c.id) || 0) * 317 % 3800) + 'ms');
+
   d.innerHTML = '<div class="inner">' + faceHTML(c) + '<div class="back"></div></div>';
   // read the id off the element, because online a card element can be handed to a different card
   let pressed;
@@ -198,3 +198,14 @@ function findCard(id) {
 }
 
 export { adoptElements, allCards, buildCard, findCard, RSYM, rekeyCard };
+
+// Align cards as they enter visible zones, even after a pickup, swap or late deal.
+const motifs = new Set(['badge-drift','quiet-lift','arrow-down','reset-twist','flame-wave','flame-core','leapfrog','pass-under','wink-eye']);
+document.addEventListener('animationstart', e => {
+  if (!motifs.has(e.animationName) || !e.target.closest('.card') || !e.target.getAnimations) return;
+  const now = document.timeline.currentTime;
+  if (typeof now !== 'number') return;
+  for (const a of e.target.getAnimations()) {
+    if (a.animationName === e.animationName && a.playState === 'running') a.startTime = now - now % 3000;
+  }
+});

@@ -30,10 +30,11 @@ import qrcode from 'qrcode-generator';
 import { askForPush, isNative, plugin } from './native.js';
 
 // ---------- invites: a link that opens straight into the table, sent by WhatsApp, the share sheet, a copy or a QR code ----------
+import { referral, shareTable } from './feedback.js';
 const SITE = 'https://playshiphead.com/'; // invite links: the real domain, also the iPhone app's universal-link domain
 function inviteLink(code) {
   const web = /^https?:$/.test(location.protocol) && !/localhost|127\.0\.0\.1/.test(location.hostname);
-  return (web ? location.origin + location.pathname : SITE) + '?join=' + encodeURIComponent(code);
+  return (web ? location.origin + location.pathname : SITE) + '?join=' + encodeURIComponent(code) + '&ref=' + referral(code);
 }
 const inviteText = code => 'Join my Shiphead table. Tap to sit down: ' + inviteLink(code) + ' (code ' + code + ')';
 function qrSvg(text) {
@@ -60,6 +61,7 @@ function wireInvite(code) {
     catch { $('#olNote').textContent = 'Sharing unavailable. Use Copy link instead.'; }
     finally { wa.disabled = false; }
   };
+  for (const id of ['olWa','olShare','olCopy','olQr','olSms']) document.getElementById(id)?.addEventListener('click',()=>shareTable(code));
   const sh = $('#olShare');
   if (sh) sh.onclick = () => navigator.share({ title: 'Shiphead', text: 'Join my Shiphead table (code ' + code + ')', url: inviteLink(code) }).catch(() => {});
   const copy = $('#olCopy');
@@ -752,8 +754,9 @@ function showOnline(opts) {
   const p = prof();
   showModal('<h2>Play with friends</h2>' + identHTML(defaultName(p), (p && p.av) || '🦊') +
     '<div id="friendBox" aria-live="polite"></div><div class="note" id="friendNote" role="status"></div><details class="fold" id="friendPanel"><summary id="friendSummary">Add & manage friends</summary><div id="friendList">Loading…</div></details>' +
+    (isNative() ? '<button class="btn sm" id="olAlerts">Enable invite alerts</button><div class="note" id="alertState" role="status"></div>' : '') +
     '<h3>Rules for your table</h3><div class="seg" id="olRuleSeg" role="radiogroup" aria-label="Rules for your table"><button type="button" data-r="classic" role="radio">Classic</button><button type="button" data-r="extreme" role="radio">Extreme</button><button type="button" data-r="house" role="radio">House Rules</button></div><div class="invrules" id="olRuleSum"></div><div id="onlineFriends"></div>' +
-    '<div class="btns col"><button class="btn primary big" id="olMake">Make a table<small>Invite online friends or share a link</small></button></div>' +
+    '<div class="btns col"><button class="btn primary big" id="olMake">Make a table<small>Invite friends or share a link</small></button></div>' +
     '<div class="joinrow"><span>Got a code?</span><div class="inp"><input id="olCode" maxlength="5" placeholder="ABCDE" aria-label="Table code" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase"><button class="btn" id="olJoin">Join</button></div></div>' +
     '<div id="olMine"></div><div id="olNote" class="note" role="status"></div><div class="btns"><button class="btn" id="olClose">Close</button></div>');
   const ident = wireIdent(ok => { $('#olMake').disabled = !ok; $('#olJoin').disabled = !ok; });
@@ -792,15 +795,42 @@ function showOnline(opts) {
       unlock('host');
       let failed = false;
       if (peer) {
-        try { await social(c.t,'invite',false,peer,c.code); }
-        catch { failed = true; }
+        const peers = Array.isArray(peer) ? peer : [peer];
+        for (const id of peers) {
+          try {
+            const result = await social(c.t,'invite',false,id,c.code);
+            const friend = result.items.find(x=>x.id===id);
+            if (peers.length === 1 && (friend?.invite || (friend?.sentCode && friend.sentCode !== c.code))) {
+              // A simultaneous invite or a retry must not create a second waiting room.
+              await c.leave();
+              c.code = null;
+              if (!active()) return;
+              if (friend.invite) {
+                await social(c.t,'open',true,id,friend.invite);
+                return await joinLive(friend.invite);
+              }
+              c.code = friend.sentCode;
+              break;
+            }
+            if (!friend?.sent || (friend.sentCode && friend.sentCode !== c.code)) failed = true;
+          } catch (e) { if (!c.code) throw e; failed = true; }
+        }
       }
       if (!active()) return;
       showWaiting(c);
       if (failed) note('Invite not confirmed. Check the list or share this table link.');
     } finally { creating = false; }
   }
-  make.onclick = guard(() => createTable());
+  const crew = [...new Set(opts?.crew || [])].filter(Boolean).slice(0,4);
+  make.onclick = guard(() => createTable(crew.length ? crew : null));
+  if ($('#olAlerts')) $('#olAlerts').onclick = guard(async () => {
+    const state = $('#alertState');
+    const client = await ident();
+    if (!client) return;
+    const ok = await askForPush(token => client.t.call({op:'push_token',token,platform:'ios'}));
+    state.textContent = ok ? 'Invite alerts enabled on this phone.' : 'Check Notifications for Shiphead in Settings, then retry.';
+  });
+  if (crew.length && !make.disabled) make.click();
   quick.onclick = async e => {
     const b = e.target.closest('[data-quick-invite]');
     if (!b || creating || make.dataset.busy) return;
@@ -879,6 +909,7 @@ function showWaiting(c, rematching = false) {
   // One job per screen: the status line says what happens next, Start stays in reach at the bottom,
   // and the rules and the vote form are folded away until someone wants them.
   showModal('<h2>Table ' + esc(code) + '</h2><p class="olstatus" id="olStatus" role="status">Getting the table…</p>' +
+    '<div id="lobbyInbox" aria-live="polite"></div>' +
     '<details open id="olInv" class="fold hidden"><summary>Invite friends</summary><div id="friendBox" aria-live="polite"></div>' + inviteHTML(code) + '</details>' +
     '<div id="olVote"></div><div id="olLast" class="note" role="status"></div>' +
     '<h3>Game format</h3><div class="seg" id="olFormats" role="group" aria-label="Game format">' +
@@ -888,11 +919,17 @@ function showWaiting(c, rematching = false) {
     '<p class="ex">Everyone votes. The majority wins and the host settles a tie.</p></details>' +
     '<h3>Players</h3><div id="olSeats"></div><div class="note" id="friendNote" role="status"></div>' +
     '<div class="invrules" id="olBrief"></div><details class="fold" id="olRulesBox"><summary id="olRulesSum">House rules</summary><div id="olRules"></div><div class="btns"><button class="btn sm primary" id="olGotIt">Got it</button></div></details>' +
-    '<div class="btns stick"><button class="btn" id="olLeave">Leave</button><button class="btn primary" id="olStart" disabled>Start game</button></div>');
+    '<div class="btns stick"><button class="btn" id="olPark">Home</button><button class="btn" id="olLeave">Leave</button><button class="btn primary" id="olStart" disabled>Start game</button></div>');
   wireInvite(code);
   let cur = null, ticked = null, request = 0, applied = 0, joined = false;
   const seats = $('#olSeats');
-  const friends = watchFriends(c.t,'lobby',joinLive,code);
+  const friends = watchFriends(c.t,'lobby',async target => {
+    const next = new Online.Client(c.t);
+    await next.join(target);
+    stopLobby();
+    try { await c.leave(); } catch { /* previous lobby may already have closed */ }
+    showWaiting(next);
+  },code);
   $('#olGotIt').onclick = () => { $('#olRulesBox').open = false; };
   const act = fn => async () => { note(''); try { await fn(); } catch (e) { note(friendly(e)); } tick(); };
   const choices = Array.from(document.querySelectorAll('#olFormats button'));
@@ -997,6 +1034,8 @@ function showWaiting(c, rematching = false) {
       if (res && seats.isConnected) startGame(c, code, res);
     }
   };
+  $('#olPark').title = 'Keep this table open. Return through Play friends.';
+  $('#olPark').onclick = () => { stopLobby(); showHome(); };
   $('#olLeave').onclick = async () => { stopLobby(); try { await c.leave(); } catch (e) {} showOnline(); };
   $('#olStart').onclick = async () => { note(''); try { await c.start(); tick(); } catch (e) { note(friendly(e)); } };
   const timer = lobbyTimer = setInterval(tick, POLL);

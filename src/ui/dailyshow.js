@@ -1,3 +1,4 @@
+import { showCrews } from './crews.js';
 import { outcome, lossDetail } from './outcome.js';
 // The Daily as its own game (Matt, 9 Dec: "think Wordle"). The intro (what it is, the locked rules, one go counts),
 // the in-game Daily bar, the Wordle-style result with today's leaderboard, and the header button with a dot when
@@ -139,7 +140,7 @@ export function resultHTML(day, counted) {
   return '<div class="dres" id="dRes"><p class="dkick">Daily Deal ' + dailyDate(day) + (counted ? '' : ' · your go today') + '</p>' +
     (counted ? outcome(d.res, d.stalemate ? 'Recorded under the previous rules.' : d.res === 'mouse' ? lossDetail(d.left) : d.res === 'win' ? 'You were first out.' : 'You finished before the last player.') : '<p>' + esc(resLine(d)) + '</p>') +
     '<div class="dfacts"><div><b>' + d.turns + '</b><small>turns</small></div><div><b>' + (d.picked || 0) + '</b><small>picked up</small></div><div><b>' + st + '</b><small>day streak</small></div></div>' +
-    '<p class="drank" id="dRank">Checking how everyone else did…</p><div class="dhist" id="dHist"></div><ol class="dtop" id="dTop"></ol><button type="button" class="lnk" id="dailyEditName">Edit display name</button>' +
+    '<p class="drank" id="dRank">Checking how everyone else did…</p><div class="dhist" id="dHist"></div><ol class="dtop" id="dTop"></ol><button type="button" class="btn sm" id="dailyFriends">Friends leaderboard</button> <button type="button" class="lnk" id="dailyEditName">Edit display name</button>' +
     formStrip(p.daily, day) +
     '<p class="dnext">Next deal in ' + nextDealIn() + '</p>' +
     '<div class="btns" style="margin:4px 0 6px"><button class="btn primary big" id="dShare2">' + (day !== dayKey() ? 'Share result' : counted ? 'Challenge a friend' : 'Share counted result') + '</button></div></div>';
@@ -205,6 +206,17 @@ export function shareTextFor(day) {
 }
 
 export function wireResult(day) {
+  const friends = $('#dailyFriends');
+  if (friends) friends.onclick = () => {
+    const modal = $('#modal'), sheet = modal.firstElementChild, click = modal.onclick, change = modal.onchange;
+    showCrews(() => {
+      modal.replaceChildren(sheet);
+      modal.onclick = click;
+      modal.onchange = change;
+      friends.focus({ preventScroll:true });
+      fillBoard(day);
+    }, true);
+  };
   const edit = $('#dailyEditName');
   if (edit) edit.onclick = () => {
     showProfile();

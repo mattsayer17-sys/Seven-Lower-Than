@@ -7,7 +7,7 @@
   const LIST = EMOJI.concat(PHRASES);
   const GAP_MS = 1200; // one reaction per player per this long
   // Keep accepting reactions sent by Build 46 players.
-  const allowed = t => typeof t === 'string' && (LIST.includes(t) || ['👍', 'Your go!'].includes(t));
+  const allowed = t => typeof t === 'string' && (LIST.includes(t) || ['Enjoy those!', 'No pressure', 'Absolute robbery', 'Goodbye!', 'Remember me?'].includes(t) || ['👍', 'Your go!'].includes(t));
   const api = { EMOJI, PHRASES, LIST, GAP_MS, allowed };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Reactions = api;
 })(typeof window !== 'undefined' ? window : globalThis);

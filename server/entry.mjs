@@ -37,11 +37,11 @@ function makeNotify(db) {
   return async (tokens, msg) => {
     const jwt = await apnsToken();
     const host = Deno.env.get('APNS_SANDBOX') ? 'api.sandbox.push.apple.com' : 'api.push.apple.com';
-    const body = JSON.stringify({ aps: { alert: { title: msg.title, body: msg.body }, sound: 'default' }, code: msg.code });
+    const body = JSON.stringify({ aps: { alert: { title: msg.title, body: msg.body }, sound: 'default' }, code: msg.code, invite:msg.invite, expires:msg.expires });
     const dead = [];
     await Promise.all(tokens.map(async t => {
-      const r = await fetch('https://' + host + '/3/device/' + t, { method: 'POST', body, headers: { authorization: 'bearer ' + jwt, 'apns-topic': Deno.env.get('APNS_TOPIC'), 'apns-push-type': 'alert', 'apns-priority': '10' } });
-      if (r.status === 410 || r.status === 400) dead.push(t); // uninstalled or bad token
+      const r = await fetch('https://' + host + '/3/device/' + t, { method: 'POST', body, headers: { authorization: 'bearer ' + jwt, 'apns-topic': Deno.env.get('APNS_TOPIC'), 'apns-push-type': 'alert', 'apns-priority': '10', ...(msg.expires ? {'apns-expiration':String(msg.expires), 'apns-collapse-id':'invite-'+msg.code} : {}) } });
+      if (r.status === 410 || (r.status === 400 && (await r.json()).reason === 'BadDeviceToken')) dead.push(t); // uninstalled or bad token
     }));
     if (dead.length) await db.from('shed_push').delete().in('token', dead);
   };

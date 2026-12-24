@@ -173,7 +173,7 @@ async function handle(db, uid, b, ip, ctx) {
   if (b.op === 'friends') {
     let action = b.action;
     const peer = b.peer || null;
-    if (!['sync','list','hide','show','request','cancel_request','remove','accept','invite','decline','open','away','look','stop','match'].includes(action) ||
+    if (!['sync','list','hide','show','request','cancel_request','remove','accept','invite','cancel_invite','decline','open','away','look','stop','match'].includes(action) ||
         (peer && !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(peer)))
       return reply({ error: 'Invalid friend request' }, 400);
     if (action === 'cancel_request') {
@@ -184,12 +184,20 @@ async function handle(db, uid, b, ip, ctx) {
       if (error) return reply({error:'Cannot cancel request. Try again.'},503);
       action = 'sync';
     }
+    if (action === 'invite' && (!peer || typeof peer !== 'string' || !/^[A-Z0-9]{5}$/.test(b.code)))
+      return reply({error:'Invalid invitation'},400);
+    if (action === 'invite' && await over(db,'invite:'+uid,[24,300]))
+      return reply({error:'Too many invitations. Try again later.'},429);
     if (action === 'request' && await over(db, 'friends:' + uid, [15, 3600]))
       return reply({ error: 'Too many friend requests. Try again later.' }, 429);
     const { data, error } = await db.rpc('shed_social', {
       p_uid: uid, p_action: action, p_peer: peer, p_code: String(b.code || '').slice(0, 5), p_available: b.available === true,
     });
     if (error || !data) return reply({ error: 'Friends unavailable. Try again shortly.' }, 503);
+    if (action === 'invite' && data.issued && !data.error && data.items?.some(x => x.id === peer && x.sentCode === b.code)) {
+      await tell(db,ctx,[peer],{ title:'Shiphead invitation', body:(data.hostName || 'Your friend') + ' invited you to play. Tap to view the table.',
+        code:b.code, invite:true, expires:Math.floor(Date.now()/1000)+300 });
+    }
     if (action === 'open' && !data.items?.some(x => x.id === peer && x.invite === b.code))
       return reply({ error: 'This invite is no longer available.' }, 409);
     return reply(data, data.error ? 409 : 200);
@@ -290,7 +298,8 @@ async function handle(db, uid, b, ip, ctx) {
   if (b.op === 'push_token') {
     const token = String(b.token || '');
     if (!/^[A-Za-z0-9:_-]{20,300}$/.test(token)) return reply({ error: 'Bad token' }, 400);
-    await db.from('shed_push').upsert({ token, user_id: uid, platform: b.platform === 'android' ? 'android' : 'ios', updated_at: new Date().toISOString() });
+    const registration = await db.from('shed_push').upsert({ token, user_id: uid, platform: b.platform === 'android' ? 'android' : 'ios', updated_at: new Date().toISOString() });
+    if (registration.error) return reply({error:'Registration unavailable'},503);
     return reply({ ok: true });
   }
 

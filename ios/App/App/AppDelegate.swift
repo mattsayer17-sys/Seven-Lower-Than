@@ -1,4 +1,5 @@
 import UIKit
+import StoreKit
 import Capacitor
 import AVFoundation
 import CoreHaptics
@@ -62,6 +63,7 @@ public class ShipNativePlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "ShipNativePlugin"
     public let jsName = "ShipNative"
     public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "captainPack", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "shareInvite", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "shareReplay", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "playEffect", returnType: CAPPluginReturnPromise),
@@ -110,6 +112,40 @@ public class ShipNativePlugin: CAPPlugin, CAPBridgedPlugin {
             self?.players.values.forEach { pool in pool.forEach { $0.stop() } }
             self?.players.removeAll()
             call.resolve()
+        }
+    }
+
+    @objc func captainPack(_ call: CAPPluginCall) {
+        let action = call.getString("action") ?? "check"
+        let id = "com.playshiphead.app.captain"
+        Task { @MainActor in
+            do {
+                if action == "restore" { try await AppStore.sync() }
+                let product = try? await Product.products(for: [id]).first
+                if action == "buy" {
+                    guard let item = product, item.type == .nonConsumable else {
+                        call.reject("Pack unavailable")
+                        return
+                    }
+                    switch try await item.purchase() {
+                    case .success(.verified(let transaction)):
+                        guard transaction.productID == id else { call.reject("Unexpected product"); return }
+                        await transaction.finish()
+                    case .success(.unverified(_, _)): call.reject("Purchase not verified"); return
+                    case .pending: call.reject("Approval pending"); return
+                    default: call.reject("Purchase cancelled"); return
+                    }
+                }
+                var owned = false
+                for await result in Transaction.currentEntitlements {
+                    if case .verified(let transaction) = result,
+                       transaction.productID == id, transaction.revocationDate == nil {
+                        owned = true
+                        await transaction.finish()
+                    }
+                }
+                call.resolve(["owned": owned, "price": product?.type == .nonConsumable ? (product?.displayPrice ?? "") : ""])
+            } catch { call.reject("Store unavailable") }
         }
     }
 
