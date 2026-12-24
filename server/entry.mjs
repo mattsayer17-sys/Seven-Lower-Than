@@ -40,7 +40,7 @@ function makeNotify(db) {
     const body = JSON.stringify({ aps: { alert: { title: msg.title, body: msg.body }, sound: 'default' }, code: msg.code, invite:msg.invite, expires:msg.expires });
     const dead = [];
     await Promise.all(tokens.map(async t => {
-      const r = await fetch('https://' + host + '/3/device/' + t, { method: 'POST', body, headers: { authorization: 'bearer ' + jwt, 'apns-topic': Deno.env.get('APNS_TOPIC'), 'apns-push-type': 'alert', 'apns-priority': '10', ...(msg.expires ? {'apns-expiration':String(msg.expires), 'apns-collapse-id':'invite-'+msg.code} : {}) } });
+      const r = await fetch('https://' + host + '/3/device/' + t, { method: 'POST', body, headers: { authorization: 'bearer ' + jwt, 'apns-topic': Deno.env.get('APNS_TOPIC'), 'apns-push-type': 'alert', 'apns-priority': '10', ...(msg.reminder ? {'apns-expiration':'0','apns-collapse-id':'daily-reminder'} : {}), ...(msg.expires ? {'apns-expiration':String(msg.expires), 'apns-collapse-id':'invite-'+msg.code} : {}) } });
       if (r.status === 410 || (r.status === 400 && (await r.json()).reason === 'BadDeviceToken')) dead.push(t); // uninstalled or bad token
     }));
     if (dead.length) await db.from('shed_push').delete().in('token', dead);
@@ -57,6 +57,27 @@ Deno.serve(async req => {
     // Keep verify_jwt enabled at the gateway. Independently verify the
     // caller before using the server-only database client for any action.
     const db = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+    if (new URL(req.url).searchParams.get('job')==='reminders62') {
+      const ticket=req.headers.get('x-shed-ticket');
+      if (!ticket || !/^[0-9a-f-]{36}$/.test(ticket)) return json({error:'Forbidden'},403);
+      const tick=await db.from('shed_ticks62').delete().eq('ticket',ticket)
+        .gt('expires',new Date().toISOString()).select('ticket').maybeSingle();
+      if (!tick.data) return json({error:'Forbidden'},403);
+      const send=makeNotify(db);
+      if (!send) return json({error:'Push unavailable'},503);
+      const {data:batch,error}=await db.rpc('shed_claim62');
+      if(error) return json({error:'Reminder queue unavailable'},503);
+      const copy={
+        rival:'A friend beat your Daily Deal score. See how you compare.',
+        sunday:'Sunday final. Challenge your crew before the weekly reset.',
+        drop:'You slipped down the weekly crew standings. Time for a comeback?',
+        streak:'You played yesterday. Keep your Daily Deal streak going.',
+        deal:'Your Daily Deal is waiting. Can you beat the table?'
+      };
+      const attempts=await Promise.allSettled(batch.map(({device,kind})=>
+        send([device],{title:'Shiphead',body:copy[kind],reminder:true})));
+      return json({attempted:attempts.length});
+    }
     const { data, error } = await db.auth.getClaims(token);
     const claims = data?.claims;
     if (error || !claims?.sub || claims.role !== 'authenticated' || claims.iss !== url + '/auth/v1') {

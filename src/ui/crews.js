@@ -8,7 +8,7 @@ import CFG from '../online-config.js';
 import Names from '../names.js';
 import { dailyLeaders, crewScores } from './crewscore.mjs';
 
-async function rpc(p_action='list',p_crew=null,p_peer=null,p_value=null) {
+async function rpc(p_action='list',p_crew=null,p_peer=null,p_value=null,history=false) {
   const t=getTransport(), uid=t.uid;
   if (!uid || offlineReview()) throw Error('Play online first to set up your player.');
   const send=()=>fetch(CFG.url+'/rest/v1/rpc/shed_crew61',{
@@ -20,6 +20,20 @@ async function rpc(p_action='list',p_crew=null,p_peer=null,p_value=null) {
   if (!response.ok || uid!==t.uid) throw Error('Crews unavailable. Check your connection and retry.');
   const data=await response.json();
   if(data.error) throw Error(data.error);
+  // History is additive. The Build 61 API still serves invitations during rollout.
+  if (history && data.crews?.some(c=>!c.pending)) {
+    try {
+      const r=await fetch(CFG.url+'/rest/v1/rpc/shed_hall62',{
+        method:'POST',headers:{apikey:CFG.key,Authorization:'Bearer '+t.token,'Content-Type':'application/json'},
+        body:'{}',signal:AbortSignal.timeout(4000)
+      });
+      if(r.ok) {
+        const hall=await r.json();
+        for(const c of data.crews) c.hall=hall[c.id]||[];
+      }
+    } catch { /* standings can still be viewed */ }
+  }
+  if(uid!==t.uid) throw Error('Player changed. Reopen Crews.');
   return data;
 }
 
@@ -27,12 +41,36 @@ export async function crewPreview() {
   try {
     const data=await rpc(), c=data.crews[0], rows=dailyLeaders(data,'today').filter(x=>!x.me);
     const table=c?crewScores(c,true):[], me=table.find(x=>x.me);
-    const position=me?.played ? '#'+(1+table.filter(x=>x.wins>me.wins).length)+' this week' : table.length+' members';
+    const position=me?.played && table.length>1 ? championship(c,data.monday,data.today).hint : me?.played ? '#'+(1+table.filter(x=>x.wins>me.wins).length)+' this week' : table.length+' members';
     const best=rows[0], own=dailyLeaders(data,'today').find(x=>x.me);
     const beaten=own && best?.res==='win' && (own.res!=='win'||best.turns<own.turns);
     return {crew:c?(c.pending?'Invitation · '+c.name:c.name+' · '+position):'',
       daily:beaten?best.name+' beat your score':rows.length?rows.length+' friend'+(rows.length===1?'':'s')+' played today':''};
   } catch {return {crew:'',daily:''};}
+}
+
+export function championship(c,monday,today) {
+  const table=crewScores(c,true), own=table.find(x=>x.me);
+  const gap=table[0]?.wins-own?.wins, sunday=Date.parse(today)-Date.parse(monday)===6*86400000;
+  const title=sunday?'Sunday final':'Weekly championship';
+  let hint='Take the first win';
+  if (table.length<2) hint='Invite your first challenger';
+  else if (table[0].wins) {
+    hint=gap>0 ? gap+' win'+(gap===1?'':'s')+' to draw level' :
+      table[1].wins===own?.wins?'Tied for first':'You lead by '+(own.wins-table[1].wins);
+  }
+  const defending=(c.hall||[]).filter(h=>Date.parse(monday)-Date.parse(h.week)===604800000);
+  return {title,hint,defending};
+}
+
+function hallPanel(c,defending) {
+  if(!c.hall) return '';
+  const winners=defending.map(x=>esc(x.name)+(x.me?' (you)':'')).join(', ');
+  return (winners?'<p>🏆 Reigning champion'+(defending.length>1?'s':'')+' · '+winners+'</p>':'')+
+    '<details class="fold"><summary>Hall of Fame</summary>'+
+    (c.hall.map(x=>row(x.name+(x.me?' (you)':''),'Week of '+x.week+' · '+x.wins+' win'+(x.wins===1?'':'s'))).join('')||
+    '<p>Win the most games by Monday 00:00 UTC to earn the crown. Ties share it.</p>')+
+    '<small>Past 12 weeks · current members only</small></details>';
 }
 
 function btn(id,label,active=false) {
@@ -63,8 +101,11 @@ export function showCrews(back,dailyOnly=false) {
       const crews=data.crews.filter(x=>!x.pending), c=crews.find(x=>x.id===chosen)||crews[0];
       if(c) {
         chosen=c.id;
+        const contest=championship(c,data.monday,data.today);
         html+='<div class="btns" style="flex-wrap:wrap">'+crews.map(x=>btn('pick:'+x.id,x.name,x.id===chosen)).join('')+'</div>'+
           '<h3>'+esc(c.name)+'</h3><div class="btns">'+btn('weekly','This week',week)+btn('all','All time',!week)+'</div>'+
+          (week?'<p><b>'+contest.title+'</b> · '+esc(contest.hint)+'</p>':'')+
+          hallPanel(c,contest.defending)+
           '<p class="note">Wins at tables with another crew member since joining. Weeks start Monday UTC.</p>'+
           crewScores(c,week).map(x=>row(x.name+(x.me?' (you)':''),x.wins+' wins · '+x.played+' games')).join('')+
           '<div class="btns">'+btn('play','Challenge crew',true)+btn('send','Share standings')+'</div>'+
@@ -112,7 +153,7 @@ export function showCrews(back,dailyOnly=false) {
       note.textContent='Loading…';
       const peer=['invite','remove'].includes(action);
       try {
-        data=await rpc(action,peer?chosen:id||chosen,peer?id:null,value);
+        data=await rpc(action,peer?chosen:id||chosen,peer?id:null,value,!dailyOnly);
         if (!root.isConnected) return;
         note.textContent='';
         if(action==='create') chosen=data.crews.find(x=>x.owner&&x.name===value)?.id;

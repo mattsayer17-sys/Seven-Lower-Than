@@ -17,11 +17,11 @@ function fixture() {
   } } };
   const source = fs.readFileSync('server/entry.mjs', 'utf8').replace(/^import .*;$/gm, '');
   vm.runInNewContext(source, {
-    Response, TextDecoder, Uint8Array, createClient: () => db,
+    URL, Response, TextDecoder, Uint8Array, createClient: () => db,
     Deno: { env: { get: key => key === 'SUPABASE_URL' ? url : undefined }, serve: fn => { serve = fn; } },
     handler: { handle: async (client, uid) => { calls.push(uid); return { body: {}, status: 200 }; } }
   });
-  const send = (token, body = '{}') => serve(new Request(url, {
+  const send = (token, body = '{}', path = '') => serve(new Request(url+path, {
     method: 'POST', body, headers: token ? { Authorization: 'Bearer ' + token } : {}
   }));
   return { calls, send };
@@ -38,4 +38,10 @@ test('edge rejects malformed and oversized bodies before processing', async () =
   for (const body of ['{', '[]', 'null']) assert.equal((await send('valid', body)).status, 400);
   assert.equal((await send('valid', ' '.repeat(1048577))).status, 413);
   assert.deepEqual(calls, []);
+});
+
+test('reminders cannot be triggered by a signed-in player without a scheduler ticket', async () => {
+  const {send,calls}=fixture();
+  assert.equal((await send('valid','{}','?job=reminders62')).status,403);
+  assert.deepEqual(calls,[]);
 });

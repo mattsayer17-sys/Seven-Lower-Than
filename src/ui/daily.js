@@ -1,4 +1,4 @@
-import { challenge } from './dailychallenge.mjs';
+import { challenge, shareForm } from './dailychallenge.mjs';
 import { trackShare } from './feedback.js';
 import { $ } from './dom.js';
 import Shed from '../engine.js';
@@ -90,7 +90,7 @@ function shareText(day, d) {
   const line = d.res === 'win' ? 'Won in ' + d.turns + ' turns, picked up ' + (d.picked || 0)
     : d.res === 'mouse' ? 'Shiphead with ' + d.left + ' card' + (d.left === 1 ? '' : 's') + ' left'
     : 'Safe in ' + d.turns + ' turns, picked up ' + (d.picked || 0);
-  return 'Shiphead Daily Deal ' + dailyDate(day) + '\n' + line + (st > 1 ? '\nStreak ' + st : '') + '\n' + challenge(day, dayKey(), d);
+  return 'Shiphead Daily Deal ' + dailyDate(day) + '\n' + line + '\n' + shareForm(prof().daily, day) + (st > 1 ? '\nStreak ' + st : '') + '\n' + challenge(day, dayKey(), d);
 }
 
 // time to the next deal (a new one every midnight UTC, the same for everyone)

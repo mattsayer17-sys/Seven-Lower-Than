@@ -22,7 +22,7 @@ keep();
 
 const cap = () => window.Capacitor;
 const platform = () => { const c = cap(); return c && c.isNativePlatform && c.isNativePlatform() ? (c.getPlatform ? c.getPlatform() : 'ios') : 'web'; };
-let build = platform() === 'ios' ? '1.0(61)' : null;
+let build = platform() === 'ios' ? '1.0(62)' : null;
 (function () { try { const A = cap() && cap().Plugins && cap().Plugins.App; if (A && A.getInfo) A.getInfo().then(i => { build = i && (i.version + '(' + i.build + ')'); }).catch(() => {}); } catch (e) { /* web */ } })();
 const today = () => new Date().toISOString().slice(0, 10);
 // A local HTTP test must be as isolated as one loaded from disk. Capacitor serves the real app on localhost.
@@ -51,9 +51,17 @@ export function sendRecord(table, row) {
   return request;
 }
 
+export function metricsControl() {
+  return '<label class="row"><span>Share play statistics<small>Game activity linked by a random device ID. No player names.</small></span><input type="checkbox" id="playMetrics" '+(st.optOut?'':'checked')+'></label>';
+}
+export function wireMetrics() {
+  const box = $('#playMetrics');
+  if (box) box.onchange = () => { st.optOut = !box.checked; keep(); };
+}
 function post(table, row) {
+  if (table === 'shed_events' && st.optOut) return;
   if (off() || erasing) return;
-  if (table === 'shed_events') row.data = { ...row.data, release:61,
+  if (table === 'shed_events') row.data = { ...row.data, release:62,
     channel:dry() ? 'review' : platform() === 'ios' ? 'ios-beta' : platform() };
   if (window.__fbLog) window.__fbLog.push([table, row]);
   if (dry()) return;
@@ -83,8 +91,8 @@ export function shareTable(code) {
   post('shed_events',{kind:'share',mode:'online',data:{ref:referral(code)}});
 }
 export function trackOpen() {
-  if (st.opened === today() && st.release === 61) return;
-  st.release = 61;
+  if (st.opened === today() && st.release === 62) return;
+  st.release = 62;
   st.opened = today(); keep();
   post('shed_events', { kind: 'open' });
 }

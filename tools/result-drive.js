@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const puppeteer = require('puppeteer-core');
 const url = require('node:url').pathToFileURL(require('node:path').resolve(process.argv[2] || 'dist/index.html')).href;
 (async()=>{
-  const browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH});
+  const browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH,args:['--no-sandbox','--disable-gpu']});
   try {
     for(const seat of [0,1]){
       const ctx=await browser.createBrowserContext(), page=await ctx.newPage();

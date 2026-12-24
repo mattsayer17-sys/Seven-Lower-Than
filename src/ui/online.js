@@ -754,7 +754,7 @@ function showOnline(opts) {
   const p = prof();
   showModal('<h2>Play with friends</h2>' + identHTML(defaultName(p), (p && p.av) || '🦊') +
     '<div id="friendBox" aria-live="polite"></div><div class="note" id="friendNote" role="status"></div><details class="fold" id="friendPanel"><summary id="friendSummary">Add & manage friends</summary><div id="friendList">Loading…</div></details>' +
-    (isNative() ? '<button class="btn sm" id="olAlerts">Enable invite alerts</button><div class="note" id="alertState" role="status"></div>' : '') +
+    (isNative() ? '<button class="btn sm" id="olAlerts">Enable invite alerts</button><div class="note" id="alertState" role="status"></div><details class="fold" id="extraAlerts"><summary>Optional reminders</summary><p class="note">At most one reminder per 24 hours, between 9am and 9pm in the time zone saved here. Game invitations stay immediate. Applies to the most recently registered iPhone.</p><fieldset disabled id="alertChoices"><label class="row">Evening Daily Deal and streak<input type="checkbox" id="deal62"></label><label class="row">A friend beats my shared score<input type="checkbox" id="rivals62"></label><label class="row">Crew rank drops and Sunday final<input type="checkbox" id="crew62"></label><button class="btn sm" id="saveAlerts62">Save reminders</button></fieldset><p role="status" id="alertNote62"></p></details>' : '') +
     '<h3>Rules for your table</h3><div class="seg" id="olRuleSeg" role="radiogroup" aria-label="Rules for your table"><button type="button" data-r="classic" role="radio">Classic</button><button type="button" data-r="extreme" role="radio">Extreme</button><button type="button" data-r="house" role="radio">House Rules</button></div><div class="invrules" id="olRuleSum"></div><div id="onlineFriends"></div>' +
     '<div class="btns col"><button class="btn primary big" id="olMake">Make a table<small>Invite friends or share a link</small></button></div>' +
     '<div class="joinrow"><span>Got a code?</span><div class="inp"><input id="olCode" maxlength="5" placeholder="ABCDE" aria-label="Table code" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase"><button class="btn" id="olJoin">Join</button></div></div>' +
@@ -830,6 +830,44 @@ function showOnline(opts) {
     const ok = await askForPush(token => client.t.call({op:'push_token',token,platform:'ios'}));
     state.textContent = ok ? 'Invite alerts enabled on this phone.' : 'Check Notifications for Shiphead in Settings, then retry.';
   });
+  const extra=$('#extraAlerts');
+  if (extra) {
+    const fields=$('#alertChoices'), message=$('#alertNote62'), keys=['deal','rivals','crew'];
+    let owner;
+    extra.ontoggle=async () => {
+      if(!extra.open || owner) return;
+      message.textContent='Loading.';
+      try {
+        const client=await ident();
+        if(!client) throw Error();
+        const uid=client.t.uid;
+        const result=await client.t.call({op:'alerts62'});
+        if(!extra.isConnected || !result.body?.ok || uid!==client.t.uid) throw Error();
+        owner=uid;
+        for(const key of keys) $('#'+key+'62').checked=result.body[key];
+        fields.disabled=false;
+        message.textContent='';
+      } catch {message.textContent='Reminders unavailable. Try reopening this section.';}
+    };
+    $('#saveAlerts62').onclick=guard(async () => {
+      const t=getTransport();
+      if(!owner || t.uid!==owner) {message.textContent='Reopen Play Friends first.';return;}
+      const prefs=Object.fromEntries(keys.map(key=>[key,$('#'+key+'62').checked]));
+      const on=Object.values(prefs).some(Boolean);
+      fields.disabled=true;
+      try {
+        if(on && !await askForPush(token=>t.call({op:'push_token',token,platform:'ios'}))) {
+          message.textContent='Allow notifications in Settings and retry.';
+          return;
+        }
+        if(t.uid!==owner) throw Error();
+        const result=await t.call({op:'alerts62',save:true,...prefs,zone:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'});
+        if(!result.body?.ok) throw Error();
+        message.textContent=on?'Reminders saved.':'Optional reminders off.';
+      } catch {message.textContent='Could not save. Try again.';}
+      finally {fields.disabled=false;}
+    });
+  }
   if (crew.length && !make.disabled) make.click();
   quick.onclick = async e => {
     const b = e.target.closest('[data-quick-invite]');
@@ -1087,7 +1125,7 @@ function wireRematch() {
     const anchor = $('#rivals') || again.parentElement;
     anchor.before(card);
     again.textContent = done ? 'Rematch · New set' : w === l ? 'Rematch · Decider' :
-      w > l ? 'Rematch · Game 2' : 'Rematch · Get even';
+      w > l ? 'Rematch · Game 2' : 'Revenge match';
   }
   const go = async () => {
     if (!current() || again.disabled) return;

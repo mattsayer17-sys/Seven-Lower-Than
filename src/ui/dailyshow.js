@@ -14,7 +14,7 @@ import { savedDaily, dailyDate, dailyStreak, dailyTried, dayKey, nextDealIn, sha
 import { newGame } from './flow.js';
 import { hideModal, showModal } from './sheets.js';
 import { RSYM } from './cards.js';
-import { challenge, recentForm } from './dailychallenge.mjs';
+import { challenge, recentForm, soloTarget, shareForm } from './dailychallenge.mjs';
 
 // the third value is the card's symbol (the same one the cards wear), so the rules and the cards match (Matt, 12 Dec)
 const RULES = [['2', 'resets play. The pile stays', 'reset'], ['7', 'next card must be 7 or lower', 'lower'], ['8', 'skips your opponent. Go again', 'skip'], ['10', 'burns the pile. Go again', 'burn'], ['4×', 'four of a kind burns', 'quad'], ['Ace', 'is high, 3 is low', null]];
@@ -97,6 +97,7 @@ export function showDailyIntro(showModal, hideModal, start) {
   showModal('<div class="dintro"><button class="x" id="dX" aria-label="Close">×</button>' + fan + '<p class="dkick">Today\'s deal · ' + dailyDate(k) + '</p><h2 class="dtitle">Daily Deal</h2>' +
     '<p class="dlede">Same cards for everyone. Beat the computer in <b>as few turns as possible</b>. Only your first deal counts.</p>' +
     '<div class="dfacts"><div><b>' + (st || 0) + '</b><small>day streak</small></div><div><b>' + nextDealIn() + '</b><small>next deal</small></div></div>' +
+    (used && !resume ? '' : '<p class="dnote"><b>Solo target</b> &middot; ' + soloTarget(p.daily, k).goal + '</p>') +
     '<h3 class="dlock">Same rules for everyone</h3>' +
     // a grid, no lines: each card on the left going down, what it does on the right (Matt, 12 Dec)
     '<div class="drules" role="table" aria-label="Today\'s action cards">' +
@@ -141,9 +142,24 @@ export function resultHTML(day, counted) {
     (counted ? outcome(d.res, d.stalemate ? 'Recorded under the previous rules.' : d.res === 'mouse' ? lossDetail(d.left) : d.res === 'win' ? 'You were first out.' : 'You finished before the last player.') : '<p>' + esc(resLine(d)) + '</p>') +
     '<div class="dfacts"><div><b>' + d.turns + '</b><small>turns</small></div><div><b>' + (d.picked || 0) + '</b><small>picked up</small></div><div><b>' + st + '</b><small>day streak</small></div></div>' +
     '<p class="drank" id="dRank">Checking how everyone else did…</p><div class="dhist" id="dHist"></div><ol class="dtop" id="dTop"></ol><button type="button" class="btn sm" id="dailyFriends">Friends leaderboard</button> <button type="button" class="lnk" id="dailyEditName">Edit display name</button>' +
-    formStrip(p.daily, day) +
+    soloRecap(p.daily, day, counted) + formStrip(p.daily, day) +
     '<p class="dnext">Next deal in ' + nextDealIn() + '</p>' +
     '<div class="btns" style="margin:4px 0 6px"><button class="btn primary big" id="dShare2">' + (day !== dayKey() ? 'Share result' : counted ? 'Challenge a friend' : 'Share counted result') + '</button></div></div>';
+}
+
+function soloRecap(daily, day, counted) {
+  const t = soloTarget(daily, day);
+  const history = t.dates.slice(0, 14);
+  const g = store.game;
+  const practice = !counted && g?.meta?.daily === day && g.phase === 'over'
+    ? '<p>Practice &middot; ' + Number(g.turns) + ' turns &middot; ' + Number(g.meta.picked || 0) + ' picked up</p>' : '';
+  const detail = t.record && !t.best ? 'You set the pace for tomorrow' : t.record && t.best ? 'Previous best ' + t.best + ' turns' : t.goal;
+  return practice + '<p class="dnote"><b>' + t.headline + '</b> &middot; ' + detail + '</p>' +
+    (history.length ? '<details class="fold"><summary>Daily history' +
+      (t.best ? ' &middot; Best win in ' + (t.record ? Number(daily[day].turns) : t.best) + ' turns' : '') +
+      '</summary>' + (t.target ? '<small>Your target uses the median of up to five previous wins, rounded up.</small>' : '') +
+      history.map(k => '<div class="row"><span>' + esc(dailyDate(k)) + '</span><small>' +
+        esc(resLine(daily[k])) + '</small></div>').join('') + '</details>' : '');
 }
 
 function formStrip(daily, day) {
@@ -179,6 +195,10 @@ export async function fillBoard(day) {
     return;
   }
   lastBoard = { ...b, day, profile: p.id };
+  if (b.players === 1 && b.rank === 1) {
+    rank.textContent = 'First score today. Challenge a friend to beat it.';
+    return;
+  }
   if (b.players < 10) {
     rank.textContent = b.rank ? 'Your rank today: ' + b.rank + ' of ' + b.players :
       b.players + (b.players === 1 ? ' player' : ' players') + ' today';
@@ -202,7 +222,7 @@ export function shareTextFor(day) {
   if (!d) return '';
   const st = dailyStreak(prof());
   const better = day === dayKey() && lastBoard?.day === day && lastBoard.profile === prof().id && lastBoard.better != null && lastBoard.players >= 10 ? '\nBetter than ' + lastBoard.better + '% of players today' : '';
-  return 'Shiphead Daily Deal ' + dailyDate(day) + ' ' + resIcon(d) + '\n' + resLine(d) + better + (st > 1 ? '\n🔥 ' + st + ' day streak' : '') + '\n' + challenge(day, dayKey(), d);
+  return 'Shiphead Daily Deal ' + dailyDate(day) + ' ' + resIcon(d) + '\n' + resLine(d) + better + '\n' + shareForm(prof().daily, day) + (st > 1 ? '\n🔥 ' + st + ' day streak' : '') + '\n' + challenge(day, dayKey(), d);
 }
 
 export function wireResult(day) {

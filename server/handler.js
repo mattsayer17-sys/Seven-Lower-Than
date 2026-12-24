@@ -294,6 +294,24 @@ async function handle(db, uid, b, ip, ctx) {
   if (!prof.data) return reply({ error: 'Pick a name first' }, 400);
   if (b.op === 'profile') return reply({ ok: true });
 
+  if (b.op === 'alerts62') {
+    const table = db.from('shed_alerts62');
+    if (b.save === true) {
+      const {deal,rivals,crew,zone} = b;
+      if (![deal,rivals,crew].every(v=>typeof v==='boolean') ||
+          typeof zone!=='string' || !/^(UTC|[A-Za-z_]+(?:\/[A-Za-z_0-9+-]+){1,2})$/.test(zone) || zone.length>80)
+        return reply({error:'Invalid alert settings'},400);
+      try { new Intl.DateTimeFormat('en',{timeZone:zone}); }
+      catch { return reply({error:'Invalid time zone'},400); }
+      const {error}=await table.upsert({player:uid,deal,rivals,crew,zone,changed_at:new Date().toISOString()},{onConflict:'player'});
+      if(error) return reply({error:'Could not save reminders'},503);
+      return reply({ok:true});
+    }
+    const {data,error}=await table.select('deal,rivals,crew').eq('player',uid).maybeSingle();
+    if(error) return reply({error:'Could not load reminders'},503);
+    return reply({ok:true,deal:!!data?.deal,rivals:!!data?.rivals,crew:!!data?.crew});
+  }
+
   // Register this device for notifications. A token moves to whoever registered it last.
   if (b.op === 'push_token') {
     const token = String(b.token || '');

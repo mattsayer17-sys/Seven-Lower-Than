@@ -1,3 +1,4 @@
+import { cup } from './cup.mjs';
 import { showCrews, crewPreview } from './crews.js';
 import { showCollection, collectionSummary } from './collection.js';
 import { $, esc } from './dom.js';
@@ -30,7 +31,10 @@ export function showHome() {
   const opponents = Math.max(2, Math.min(5, store.settings.players | 0)) - 1;
   const key = 'cpu-' + (store.settings.cpu[0] || 'normal');
   const score = p.h2h[key];
-  const solo = opponents > 1 ? 'You against ' + opponents + ' computer players' :
+  const round = cup(p,dayKey());
+  const solo = round.stage < 3 ? 'Solo Cup ' + (round.stage+1) + '/3 · ' + round.detail :
+    rank.remaining && rank.remaining<=20 ? rank.remaining+' XP to '+esc(rank.next) :
+    opponents > 1 ? 'You against ' + opponents + ' computer players' :
     score ? esc(scoreName()) + ' ' + Number(score.w) + ' – ' + Number(score.l) + ' ' + esc(keyName(key)) : 'You against the computer · ' + esc(keyName(key).slice(4));
   const fan = [[],[],[],['Q','H'],['10','D'],['2','S'],['J','S'],['K','H'],['A','D']].map((card,i) =>
     `<i style="--col:${i%3-1};--tilt:${i<6?0:(i-7)*13}deg">${displayCard(...card)}</i>`).join('');
@@ -91,6 +95,8 @@ function quickGame() {
     values.map(([value, label]) => `<button data-value="${value}" aria-pressed="${selected === value}" class="${selected === value ? 'on' : ''}">${label}</button>`).join('') + '</div>';
   showModal(`<div class="quickGame">
     <h2>Quick game</h2>
+    <details class="fold"><summary>Solo Cup · ${cup(prof(),dayKey()).detail}</summary>
+    <p class="note">Any difficulty. For skip challenges, use Standard or Extreme if your House Rules disable skips. Finish a game, complete the day's challenge, then win a game. Earn 5, 5 and 20 XP. Losses keep your progress. New cup at midnight UTC.</p></details>
     ${choices('qFormat','Rules', [['classic','Standard'],['house','House'],['extreme','Extreme']], format)}
     <small id="qHouse" class="${format === 'house' ? '' : 'hidden'}">Uses your saved House Rules.</small>
     ${choices('qCount','Computer opponents', [1,2,3,4].map(n => [n,n]), count)}

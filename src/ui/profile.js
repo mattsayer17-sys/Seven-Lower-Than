@@ -11,7 +11,8 @@ import { hideModal, showModal } from './sheets.js';
 import { deleteOnline, fetchRivals, getTransport } from './online.js';
 import { backupSoon, saveCardHTML, wireSaveCard } from './saveprogress.js';
 import { profileHTML as adsProfileHTML, wireProfile as wireAdsProfile } from './ads.js';
-import { buttonHTML as fbButtonHTML, wireButton as wireFbButton } from './feedback.js';
+import { observe, duel, formLine, advanceCup } from './cup.mjs';
+import { metricsControl, wireMetrics, buttonHTML as fbButtonHTML, wireButton as wireFbButton } from './feedback.js';
 
 // ---------- profiles, records, achievements ----------
 const AVATARS = ['🐭', '🦊', '🐸', '🐙', '🦉', '🐢'];
@@ -54,8 +55,67 @@ const ranks = [
   [1200, 'Admiral', '#e1fcff', '#76aaff'],
   [3000, 'Sea Legend', '#ffe783', '#f960ae']
 ];
+// Only completed Daily Deals count. Replays and restored backups cannot pay twice.
+const trailCache = new WeakMap();
+export function treasure(p, today = new Date().toISOString().slice(0,10)) {
+  const days = Object.keys(p.daily || {});
+  let state = trailCache.get(p.daily);
+  if (!state || state.count !== days.length) {
+    let last = -Infinity, gap = -Infinity, steps = 0, best = 0, chests = 0, xp = 0;
+    for (const day of days.sort()) {
+      const n = Date.parse(day+'T00:00:00Z')/86400000;
+      if (!Number.isInteger(n)) continue;
+      if (n-last === 2 && n-1-gap >= 7) gap = n-1;
+      else if (n-last > 1) steps = 0;
+      steps = steps%7+1;
+      xp += [0,5,0,10,0,15,25][steps-1];
+      best = Math.max(best,steps);
+      if (steps === 7) chests++;
+      last = n;
+    }
+    state = {count:days.length,steps,best,chests,xp,last,gap};
+    if (p.daily && typeof p.daily === 'object') trailCache.set(p.daily,state);
+  }
+  const now = Date.parse(today)/86400000;
+  const grace = now-state.last === 2 && now-1-state.gap >= 7;
+  const steps = now===state.last || (state.steps<7 && (now-state.last===1 || grace)) ? state.steps : 0;
+  return {...state,steps};
+}
+export function treasureSummary(p) {
+  const {steps} = treasure(p);
+  return steps===7 ? 'Treasure opened · New trail tomorrow' : 'Treasure trail · '+steps+'/7';
+}
+const secrets = [
+  ['flare','Last flare','Win on a blind 10'],
+  ['salvage','Deep salvage','Win after taking 20 cards at once'],
+  ['blaze','Chain reaction','Burn on three consecutive plays'],
+  ['storm','Storm chaser','Win ten Extreme games'],
+  ['fleet','Fleet leader','Finish ahead of five different human rivals'],
+  ['revenge','Tables turned','Beat a rival after five straight losses to them']
+];
+export function secretsHTML(p) {
+  const found = p.flags?.secrets || {};
+  return '<details class="fold"><summary>Secret badges · '+secrets.filter(([id])=>found[id]).length+'/'+secrets.length+
+    '</summary>'+secrets.map(([id,name,why])=>found[id]?'<div class="row"><span>'+name+'<small>'+why+'</small></span></div>':'').join('')+
+    '<p class="note">Try unusual finishes, big pickups and chains of burns. Four badges can be earned entirely offline.</p></details>';
+}
+function recordSecrets(p,g,won) {
+  const flags = p.flags ||= {};
+  const found = flags.secrets ||= {};
+  const names = [];
+  const L = g._ach || {};
+  if (won && g.rules?.format === 'extreme') flags.extremeWins = (flags.extremeWins || 0)+1;
+  const conditions = {flare:won && L.blindTen, salvage:won && L.salvage, blaze:L.blaze,
+    storm:flags.extremeWins >= 10, revenge:L.revenge,
+    fleet:Object.entries(p.h2h).filter(([key,h])=>key.startsWith('h:') && h.w>0).length>=5};
+  for (const [id,name] of secrets) if (conditions[id] && !found[id]) {
+    found[id]=true;
+    names.push(name);
+  }
+  return names;
+}
 export function voyage(p) {
-  const xp = 10 * (p.g || 0) + 10 * (p.w || 0) + 5 * Object.keys(p.daily || {}).length;
+  const xp = (p.cupXP || 0) + 10 * (p.g || 0) + 10 * (p.w || 0) + 5 * Object.keys(p.daily || {}).length + treasure(p).xp;
   const level = ranks.filter(([min]) => xp >= min).length - 1;
   const chosen = p.flags?.frame;
   const frame = Number.isInteger(chosen) && chosen >= 0 && chosen <= level ? chosen : level;
@@ -86,7 +146,7 @@ function voyageHTML(p) {
     v.progress + '%;background:' + ring(v.level) + '"></div></div><small>' +
     (v.next ? v.remaining + ' XP to ' + v.next : 'Every frame unlocked') +
     '</small><details class="fold"><summary>Profile frames · ' + (v.level + 1) + '/' + ranks.length +
-    '</summary><p class="note">10 XP per counted game, 10 extra for a win and 5 extra for a Daily Deal. Your frame surrounds your account icon on this device.</p>' +
+    '</summary><p class="note">10 XP per counted game, 10 extra for a win and 5 extra for a Daily Deal, plus Solo Cup and treasure bonuses. Your frame surrounds your account icon on this device.</p>' +
     '<div class="chips">' + frames + '</div><button class="linkbtn" id="autoFrame" style="min-height:44px">Use highest rank automatically</button>' +
     '<div role="status" id="frameNote"></div></details></section>';
 }
@@ -117,12 +177,17 @@ const voyageResults = new WeakMap();
 export function voyageResultHTML(game) {
   const reward = voyageResults.get(game);
   if (!reward) return '';
-  const { before, after } = reward;
+  const { before, after, badges, trail } = reward;
+  const bonus = trail ? '<br>Treasure '+trail.steps+'/7 · '+
+    (trail.steps === 7 ? (trail.chests === 1 ? 'Moonwake deck unlocked' : 'Chest opened +25 XP included') :
+      trail.steps === 3 ? 'Sea Glass celebration' :
+      trail.steps === 5 ? 'Wayfinder badge' : (7-trail.steps)+' to the chest') : '';
   const earned = newRewards?.(before.xp,after.xp) || [];
   return '<div style="text-align:center;color:var(--brass2);margin:8px 0;font-size:14px"><strong>+' +
     (after.xp - before.xp) + ' XP</strong> · ' +
     (after.level > before.level ? after.title + ' frame unlocked' :
-      after.next ? after.remaining + ' XP to ' + after.next : after.title) + (earned.length ? '<br>'+earned.join(', ')+' unlocked in Collection' : '') + '</div>';
+      after.next ? after.remaining + ' XP to ' + after.next : after.title) + (earned.length ? '<br>'+earned.join(', ')+' unlocked in Collection' : '') + bonus +
+    (badges.length ? '<br>Secret badge · '+badges.join(' · ') : '') + '</div>';
 }
 
 export const scoreName = () => {
@@ -351,10 +416,16 @@ function unlock(id) {
 
 function trackEvent(ev) {
   if (!store.game || store.game.meta && store.game.meta.tour) return;
+  observe(store.game,ev);
   const L = gameLog();
   if (ev.pi === 0) {
     if (ev.burned) L.burns++;
-    L.lastBlind = ev.type === 'blind' && !!ev.success;
+    L.lastBlind = (ev.type === 'blind' || ev.type === 'follow') && !!ev.success;
+    L.blindTen = L.lastBlind && ev.cards?.[0]?.rank === '10';
+    if (ev.burned) {
+      L.chain = (L.chain || 0)+1;
+      if (L.chain >= 3) L.blaze = true;
+    } else if (ev.cards || ev.type === 'pickup') L.chain = 0;
     if (ev.type === 'pickup' || ev.type === 'blind' && !ev.success) L.picked = true;
     if (ev.stung) L.stung = true;
   } else {
@@ -379,6 +450,7 @@ function trackEvent(ev) {
     if (isSting(ev)) unlock('sting');
   }
   const bag = ev.type === 'pickup' && ev.pi === 0 ? ev.count : ev.type === 'blind' && !ev.success && ev.pi === 0 ? ev.picked : ev.forced && ev.forced.pi === 0 ? ev.forced.count : 0;
+  if (bag >= 20) L.salvage = true;
   if (bag >= 10) {
     unlock('bag');
     L.bag = true;
@@ -391,7 +463,7 @@ function recordGame(g, meIdx, youMouse) {
     updateStats();
     return;
   }
-  if (g._rec) return;
+  if (g._rec || (g.meta.daily && p.daily[g.meta.daily])) return;
   g._rec = true;
   const code = g.meta.online && g.matchCode;
   if (code) {
@@ -405,6 +477,7 @@ function recordGame(g, meIdx, youMouse) {
     (p.finishes ||= []).push([Date.now(), meIdx + 1, g.players.length, code || '', g.turns || 0]);
   }
   const before = voyage(p);
+  g.cupLine = advanceCup(p,g,new Date().toISOString().slice(0,10));
   p.g++;
   if (meIdx === 0) p.w++;
   const finish = meIdx === 0 && !g.left?.length && g.finishStats;
@@ -424,8 +497,12 @@ function recordGame(g, meIdx, youMouse) {
         w: 0,
         l: 0
       };
-    if (g.finished.indexOf(0) < g.finished.indexOf(i)) h.w++;else h.l++;
+    const ahead = g.finished.indexOf(0) < g.finished.indexOf(i);
+    duel(h,g,i,ahead);
+    if (ahead) h.w++;else h.l++;
     if (human) {
+      if (ahead && h.secretLosses >= 5) (g._ach ||= {}).revenge = true;
+      h.secretLosses = ahead ? 0 : (h.secretLosses || 0)+1;
       if (finish?.close && g.players.length === 2) h.close = (h.close || 0) + 1;
       if (finish?.sweep) h.sweep = (h.sweep || 0) + 1;
       h.n = q.name;
@@ -440,7 +517,8 @@ function recordGame(g, meIdx, youMouse) {
     picked: g.meta.picked || 0,
     left: lo ? lo.hand.length + lo.up.length + lo.down.length : 0
   };
-  voyageResults.set(g, { before, after: voyage(p) });
+  voyageResults.set(g, { before, badges:recordSecrets(p,g,meIdx===0),
+    trail:g.meta.daily ? treasure(p,g.meta.daily) : null, after: voyage(p) });
   p.bestWins = Math.max(p.bestWins || 0, p.ws || 0);
   p.ws = meIdx === 0 ? (p.ws || 0) + 1 : 0;
   p.bestWins = Math.max(p.bestWins, p.ws);
@@ -483,6 +561,7 @@ function h2hRows(p) {
       t = h.w + h.l,
       nm = h.n || keyName(k);
     return '<div class="row"><span>' + esc(nm) + '<small>' + t + ' game' + (t === 1 ? '' : 's') +
+      (h.form ? '<br>Duels: ' + esc(formLine(h.form)) + '<br>Burns ' + esc(h.form.burns.join(' / ')) + ' · Biggest pickup ' + esc(h.form.piles.join(' / ')) : '') +
       (h.close || h.sweep ? '<br>Photo finishes ' + (h.close || 0) + ' / Clean sweeps ' + (h.sweep || 0) : '') + '</small></span><b>' + h.w + ' – ' + h.l + '</b></div>';
   }).join('') : '<div class="row"><span>No games yet<small>Your record against each opponent builds here</small></span></div>';
 }
@@ -660,12 +739,13 @@ function showProfile() {
   const profs = store.P.list.map(q => '<button class="chip pb' + (q.id === p.id ? ' on' : '') + '" data-id="' + q.id + '"><span class="chav">' + avHTML(q.av) + '</span>' + esc(q.name) + '</button>').join('');
   const names = ['Spade','Heart','Club','Diamond','Crown','Anchor'];
   const avs = AVATARS.map((a, i) => '<button class="av' + (a === p.av ? ' on' : '') + '" data-a="' + a + '" aria-label="' + names[i] + ' avatar" aria-pressed="' + (a === p.av) + '">' + avHTML(a) + '</button>').join('');
-  showModal('<div class="phead"><h2>My account</h2><button class="x phx" id="pClose" aria-label="Close">×</button></div>' + '<label class="flab" for="pName">Display name</label><div class="inp"><input id="pName" maxlength="16" value="' + esc(p.name) + '"><button class="btn" id="pSave">Save name</button></div><div class="note err" id="pNote" role="status"></div>' + saveCardHTML() + '<h3 id="recordName">' + esc(p.name) + ' · My record</h3><div class="stat3"><div><b>' + p.g + '</b><small>Played</small></div><div><b>' + p.w + '</b><small>Won</small></div><div><b>' + p.m + '</b><small>Lost (last)</small></div></div><button class="btn gamesOpen" id="gamesOpen">Game history</button>' + run + history + (human ? '<h3>Lifetime rivalries</h3><p class="note">Head-to-head wins · Your score comes first. In group games, whoever finishes ahead gets the point.</p>' + rows : '') + highlights + '<h3>Players on this device</h3><div class="chips">' + profs + '</div><details class="localPlayer"><summary>Add another local player</summary><p class="note">Create and switch to a separate game record. This keeps your current name and uses the same backup account.</p><label class="flab" for="pNew">New player’s name</label><div class="inp"><input id="pNew" maxlength="16"><button class="btn" id="pAdd">Create and switch</button></div><div class="note err" id="pNewNote" role="status"></div></details>' + '<h3>Avatar</h3><div class="avs">' + avs + '</div>' + (human ? '' : '<h3>Head to head</h3>' + rows + '<p class="note" style="margin-top:8px">Play friends online and your record against each of them builds here, the same on their phone as on yours.</p>') + '<h3>Achievements ' + Object.keys(p.ach).length + '/' + ACH.length + '</h3>' + ach + adsProfileHTML() + fbButtonHTML() + LEGAL);
+  showModal('<div class="phead"><h2>My account</h2><button class="x phx" id="pClose" aria-label="Close">×</button></div>' + '<label class="flab" for="pName">Display name</label><div class="inp"><input id="pName" maxlength="16" value="' + esc(p.name) + '"><button class="btn" id="pSave">Save name</button></div><div class="note err" id="pNote" role="status"></div>' + saveCardHTML() + '<h3 id="recordName">' + esc(p.name) + ' · My record</h3><div class="stat3"><div><b>' + p.g + '</b><small>Played</small></div><div><b>' + p.w + '</b><small>Won</small></div><div><b>' + p.m + '</b><small>Lost (last)</small></div></div><button class="btn gamesOpen" id="gamesOpen">Game history</button>' + run + history + (human ? '<h3>Lifetime rivalries</h3><p class="note">Head-to-head wins · Your score comes first. In group games, whoever finishes ahead gets the point.</p>' + rows : '') + highlights + '<h3>Players on this device</h3><div class="chips">' + profs + '</div><details class="localPlayer"><summary>Add another local player</summary><p class="note">Create and switch to a separate game record. This keeps your current name and uses the same backup account.</p><label class="flab" for="pNew">New player’s name</label><div class="inp"><input id="pNew" maxlength="16"><button class="btn" id="pAdd">Create and switch</button></div><div class="note err" id="pNewNote" role="status"></div></details>' + '<h3>Avatar</h3><div class="avs">' + avs + '</div>' + (human ? '' : '<h3>Head to head</h3>' + rows + '<p class="note" style="margin-top:8px">Play friends online and your record against each of them builds here, the same on their phone as on yours.</p>') + '<h3>Achievements ' + Object.keys(p.ach).length + '/' + ACH.length + '</h3>' + ach + adsProfileHTML() + metricsControl() + fbButtonHTML() + LEGAL);
   $('#recordName').insertAdjacentHTML('beforebegin', voyageHTML(p));
   wireFrames(p);
   $('#recordName').insertAdjacentHTML('beforebegin','<button class="btn gamesOpen" id="pCollection">Open collection</button>');
   $('#pCollection').onclick=()=>showCollection(showProfile);
   wireAdsProfile(showProfile);
+  wireMetrics();
   wireFbButton(showModal, showProfile);
   wireLegal();
   wireSaveCard(showProfile);

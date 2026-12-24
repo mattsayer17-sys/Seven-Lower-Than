@@ -10,6 +10,7 @@ import { render } from './render.js';
 import { SFX, setSound } from './audio.js';
 import { RSYM } from './cards.js';
 import { newGame } from './flow.js';
+import { honour, formLine } from './cup.mjs';
 import { finalAwardsHTML, keyName, prof, scoreName, recordGame, rivalryHTML, syncRivals, voyageResultHTML } from './profile.js';
 import { saveNudgeHTML, wireSaveNudge } from './saveprogress.js';
 import { headerDot, resultHTML, submitDaily, wireResult } from './dailyshow.js';
@@ -117,6 +118,11 @@ function showOver() {
   gameEnded(g);
   trackEnd(g);
   (youMouse ? SFX.lose : SFX.win)();
+  const rivalKey = g.players.length === 2 && !g.meta?.daily && (g.online ? 'h:'+g.seats?.[1] : g.meta?.keys?.[0]);
+  const form = prof().h2h[rivalKey]?.form;
+  const highlight = honour(g);
+  const note = s => s ? '<p class="note">'+esc(s)+'</p>' : '';
+  const summary = note(highlight) + note(g.cupLine) + note(form && Math.abs(form.run)>1 && !g.left?.length ? formLine(form)+' against '+g.players[1].name : '');
   const result = youMouse ? 'mouse' : meIdx === 0 ? 'win' : 'safe';
   const me = g.players[0];
   const sub = youMouse ? lossDetail(me.hand.length + me.up.length + me.down.length) :
@@ -138,11 +144,11 @@ function showOver() {
     const score = key && prof().h2h[key];
     const record = score ? '<div class="soloScore"><small>Head-to-head wins</small><span>' + esc(scoreName()) + ' <b>' +
       Number(score.w) + ' – ' + Number(score.l) + '</b> ' + esc(keyName(key)) + '</span></div>' : rows;
-    const body = dh ? (g.meta.counted ? '' : practice) + dh + finalAwardsHTML(g) + hands : banner + finalAwardsHTML(g) + recap + record + hands + rivalryHTML(g);
+    const body = dh ? (g.meta.counted ? '' : practice) + dh + finalAwardsHTML(g) + hands : banner + summary + finalAwardsHTML(g) + recap + record + hands + rivalryHTML(g);
     // askHTML records a prompt, so only call it when the player will see it.
     const extra = saveNudgeHTML(prof()) || (g.online || dh ? '' : endLineHTML(g) || askHTML(g));
     const actions = '<div class="btns stick resultActions"><button class="btn primary" id="again">' +
-      (g.online ? 'Rematch' : dh ? 'New game' : 'Play again') + '</button>' +
+      (g.online ? 'Rematch' : dh ? 'New game' : form?.run < 0 ? 'Revenge match' : 'Play again') + '</button>' +
       (g.online ? '' : '<button class="btn" id="endHome">Home</button>') +
       '<button class="btn" id="setup">' + (g.online ? 'Back to online' : 'Setup') + '</button></div>';
     showModal(body + voyageResultHTML(g) + extra + actions);
@@ -190,7 +196,7 @@ function showOver() {
     const finish = () => { if (current()) results(); };
     $('#toResults').onclick = finish;
     setTimeout(() => {
-      if (current()) $('#endHonours').innerHTML = finalAwardsHTML(g) + voyageResultHTML(g) ||
+      if (current()) $('#endHonours').innerHTML = summary + finalAwardsHTML(g) + voyageResultHTML(g) ||
         '<p>' + ordinal(meIdx + 1) + ' of ' + g.players.length + '</p>';
     }, 2000);
     setTimeout(finish,5000);

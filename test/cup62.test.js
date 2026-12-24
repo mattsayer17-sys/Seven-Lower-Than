@@ -1,0 +1,38 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+test('Cup works offline, keeps progress through losses, pays once and rotates tomorrow',async()=>{
+ const {cup,advanceCup}=await import('../src/ui/cup.mjs');
+ const p={},day='2026-12-24', g={meta:{},finished:[1,0]};
+ for(const meta of [{daily:day},{online:true},{tour:true},{lobby:true}]) advanceCup(p,{...g,meta},day);
+ assert.deepEqual(p,{});
+ advanceCup(p,g,day);
+ const {key,target}=cup(p,day);
+ g.roundStats=[{[key]:target-1}];
+ advanceCup(p,g,day);
+ assert.equal(p.cup.n,target-1);
+ g.roundStats=[{[key]:1}];
+ advanceCup(p,g,day);
+ advanceCup(p,g,day);
+ assert.equal(p.cup.stage,2);
+ g.finished=[0,1];
+ advanceCup(p,g,day);
+ advanceCup(p,g,day);
+ assert.equal(p.cupXP,30);
+ assert.equal(cup(p,'2026-12-25').stage,0);
+ assert.notEqual(cup(p,'2026-12-25').key,key);
+});
+test('Awards and duel form count forced and blind pickups and a double skip',async()=>{
+ const {observe,duel,honour}=await import('../src/ui/cup.mjs');
+ const g={players:[{},{}],meta:{},finished:[0,1]}, h={};
+ observe(g,{pi:1,forced:{pi:0,count:11}});
+ observe(g,{pi:0,type:'blind',picked:4,success:false});
+ observe(g,{pi:0,burned:true,skippedAll:[1,1]});
+ assert.equal(g.roundStats[0].taken,15);
+ assert.equal(g.roundStats[0].skips,2);
+ assert.match(honour(g),/Escape Artist/);
+ duel(h,g,1,true);
+ assert.deepEqual(h.form.piles,[11,0]);
+ assert.deepEqual(h.form.burns,[1,0]);
+ duel(h,g,1,false);
+ assert.equal(h.form.run,-1);
+});
