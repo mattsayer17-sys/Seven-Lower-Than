@@ -1110,11 +1110,9 @@ body:has(#modal:not(.hidden)) #toast{visibility:hidden}
 #passForm .inp input{width:100%;min-width:0;font-size:16px}
 .accountActions{display:flex;align-items:center;justify-content:center;gap:6px}
 .club .accountBar{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;margin:5px 0 0;padding:0 12px;border:0;background:transparent;font:650 clamp(13px,3.5vw,16px) system-ui;color:#fff4d9;cursor:pointer}
-.club .accountBar span{font-weight:500;color:#edd3a5;border-left:1px solid #efd09b66;margin-left:4px;padding-left:10px}
-.club .homeExtras{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.club .homeExtras .btn.big{padding:9px 5px;align-items:center;justify-content:center;text-align:center;font-size:clamp(16px,4.5vw,21px);min-height:64px}
-.club .homeExtras .btn.big:after{display:none}
-.club .homeExtras .btn.big small{font-size:clamp(12px,3.2vw,15px);text-align:center}
+.club .accountBar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.club .accountBar svg{flex:none;color:#f6d59b}
+.club .accountBar:after{content:"";width:6px;height:6px;flex:none;margin-inline:4px 2px;border:solid #f6d59b;border-width:1.7px 1.7px 0 0;transform:rotate(45deg)}
 .club .homeHelp{gap:22px}
 .club .homeHelp .lnk,.club .homeHelp #hHow{text-decoration:none}
 #saveCard{flex-wrap:wrap}
@@ -1225,15 +1223,26 @@ html:not([data-fx=off]) .card.table-back.down:not(.big,.turning,.ghosting) .back
  html:not([data-fx=off]) .card.ghosting:not(.down,.turning,.big) .front{animation:ghosting 4s ease-in-out infinite}
 }
 .card.ghosting{background:transparent;box-shadow:none}
-.club .homeBtns{gap:clamp(6px,1.1dvh,11px)}
-.club .homeBtns .btn.big{min-height:clamp(55px,8dvh,68px);padding-block:6px}
-.club .accountBar{position:relative;overflow:hidden}
-.club .rankLine{position:absolute;bottom:0;left:0;height:3px;background:#f6ce80}
-.club .homeDeck .formation{--cw:min(14vw,5.4dvh);margin:3px 0 5px}
+.club .homeBtns{gap:clamp(9px,1.55dvh,16px)}
+.club .homeBtns .btn.big{min-height:clamp(58px,9dvh,88px);padding-block:7px;padding-right:40px}
+.club .accountBar{max-width:95%;gap:8px;margin-top:clamp(4px,1.4dvh,16px);border-radius:24px}
+.club .accountBar:active{background:#0002}
+.club .homeDeck .formation{--cw:min(15vw,6.85dvh,90px);margin:clamp(6px,1.6dvh,20px) 0 clamp(10px,2dvh,25px)}
 .club .homeHelp{display:flex;gap:18px;justify-content:center}
 .club .homeHelp button{min-height:44px}
 .club:has(.inviteHeading) .formation{display:none}
-@media(max-height:680px){.club .homeDeck .formation{display:none}}
+@media(max-height:680px){
+ .club:not(:has(.inviteHeading)) .homeDeck .formation{display:block;--cw:min(14vw,5.7dvh);margin:3px 0 9px}
+ .club .homeBtns .btn.big{padding-block:5px}
+ .club .accountBar{margin-top:3px}
+}
+@media(orientation:landscape) and (min-width:680px){
+ .club:not(:has(.inviteHeading)) .homeDeck .formation{--cw:min(10vw,12dvh,98px)}
+}
+@media(max-height:510px) and (max-width:679px){
+ .club:not(:has(.inviteHeading)) .homeDeck .formation{display:none}
+ .sheet .club h2{width:58%}
+}
 #pendingAlert{position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:50%;transform:translateX(-50%);z-index:6000;background:#ffe4a9;color:#101c35;border-radius:18px;padding:10px 16px;text-align:center;pointer-events:none}
 .endStory{text-align:center;padding:14px 0;overflow-wrap:anywhere}
 .endStory .finalAwards{margin:12px 0}

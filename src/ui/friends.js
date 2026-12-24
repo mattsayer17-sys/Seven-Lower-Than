@@ -120,7 +120,7 @@ export function watchFriends(t, screen, openInvite, code, identify, scores = {})
       const waiting = friends.filter(x=>x.sent);
       const detail = $('#hOnline small');
       detail?.parentElement.closest('#hOnline')?.classList.toggle('friendsHere', online.length > 0);
-      if (detail) detail.textContent = waiting.length ? 'Waiting for ' + waiting[0].name + (waiting.length>1?' + '+(waiting.length-1):'') : online.length ? online.length + (online.length === 1 ? ' friend online' : ' friends online') : 'Friends & tables';
+      if (detail) detail.textContent = waiting.length ? 'Waiting for ' + waiting[0].name + (waiting.length>1?' + '+(waiting.length-1):'') : online.length ? online.length + (online.length === 1 ? ' friend online' : ' friends online') : 'Invite a friend or join by code';
     } else if (lobby) {
       const here = seats.filter(x => !x.bot && x.id !== t.uid);
       modal.querySelectorAll('.seatFriend').forEach(slot => {
@@ -136,12 +136,20 @@ export function watchFriends(t, screen, openInvite, code, identify, scores = {})
       if (!hidden) html += button('match','Invite a new player');
     } else {
       const quick = $('#onlineFriends');
-      const availableFriends = friends.filter(x => !x.sent && !x.invite);
+      const availableFriends = friends.filter(x => !x.sent && !x.invite).sort((a,b)=>
+        Number(b.state==='Online')-Number(a.state==='Online') ||
+        (scores['h:'+b.id]?.at || 0)-(scores['h:'+a.id]?.at || 0));
+      const start = $('#friendStart');
+      if (start) {
+        start.hidden = !!(friends.length || invites.length || requests.length) && !hidden;
+        start.textContent = hidden ? 'You appear offline. Change visibility in Add & manage friends.' :
+          'Share your table link, then tap Add friend next to their name for one-tap invites next time.';
+      }
       const rows = hidden || !availableFriends.length ? '' : '<h3>Invite a friend</h3>' +
         availableFriends.map(x=>row(x,x.sent ? 'Invited' :
           '<button class="btn sm primary" data-quick-invite>Invite</button>',x.state,scores['h:' + x.id])).join('');
       if (quick && quick.dataset.view !== rows) { quick.innerHTML = rows; quick.dataset.view = rows; }
-      if (!hidden && !looking) html += button('look','Open to new players · 10 min');
+      if ($('#newPlayers')) $('#newPlayers').innerHTML = hidden || looking ? '' : button('look','Open to new players · 10 min');
       $('#friendSummary').textContent = 'Add & manage friends' + (online.length ? ' · ' + online.length + ' online' : '');
       const contents = (sent.length ? '<h3>Sent requests</h3>' + sent.map(x=>row(x,button('cancel_request','Cancel'),'Waiting for a reply')).join('') : '') +
         (recent?.length ? '<h3>Recently played</h3>' + recent.map(x => row(x,button('request','Add friend'),'')).join('') : '') +
@@ -174,7 +182,7 @@ export function watchFriends(t, screen, openInvite, code, identify, scores = {})
     if (!active() || document.hidden || busy || disabled(t)) return;
     if (!t.uid) {
       if (panel) $('#friendList').textContent = 'Join or make a table to start adding friends.';
-      if (panel) box.innerHTML = button('look','Open to new players · 10 min');
+      if (panel && $('#newPlayers')) $('#newPlayers').innerHTML = button('look','Open to new players · 10 min');
       return;
     }
     const n = ++seq;
@@ -224,6 +232,7 @@ export function watchFriends(t, screen, openInvite, code, identify, scores = {})
         modal.querySelectorAll('.seatFriend').forEach(slot=>{ slot.innerHTML=''; delete slot.dataset.view; });
         box.innerHTML = ''; delete box.dataset.view;
         if (lobby && $('#lobbyInbox')) { $('#lobbyInbox').innerHTML=''; delete $('#lobbyInbox').dataset.view; }
+        if (panel && $('#onlineFriends')) { $('#onlineFriends').innerHTML = ''; delete $('#onlineFriends').dataset.view; }
         if (panel) { $('#friendList').textContent = 'Couldn’t load friends.'; last = ''; }
       }
       noticeUntil = Date.now()+4000;

@@ -44,7 +44,7 @@ let steps0 = [];
   assert.match(await text('#hQuick'), /Play now/);
   assert.match(await text('#hDaily'), /Daily Deal/); assert.match(await text('#hPlay'), /Game setup/);
   const order = await ev(() => [...document.querySelectorAll('#modal .homeBtns button')].map(b => b.id));
-  assert.deepEqual(order, ['hQuick', 'hDaily', 'hOnline', 'hCrews', 'hCollection'], 'same menu for all profiles');
+  assert.deepEqual(order, ['hQuick', 'hDaily', 'hOnline'], 'same menu for all profiles');
   ok('first launch: lesson, online, Daily Deal and Game setup');
 
   // 2. Skip returns home without completing the guided hand.

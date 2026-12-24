@@ -128,6 +128,13 @@ function showOver() {
   const sub = youMouse ? lossDetail(me.hand.length + me.up.length + me.down.length) :
     (meIdx === 0 ? 'You were first out. ' : '') + g.players[g.loser].name + ' is the Shiphead.';
   const rows = g.finished.map((id, i) => '<div class="place' + (id === 0 ? ' me' : '') + '"><span>' + (i === g.finished.length - 1 ? 'Last' : ordinal(i + 1)) + '</span><b>' + esc(id === 0 ? scoreName() : g.players[id].name) + '</b></div>').join('');
+  // Match detail is optional and uses only the public actions seen at this table.
+  const stats = g.online && g.roundStats?.length === g.players.length && !g.left?.length
+    ? '<details class="fold"><summary>Match stats</summary>' + g.finished.map(i=>{
+      const r = g.roundStats[i];
+      return '<div class="row"><span>'+esc(i===0 ? scoreName() : g.players[i].name)+
+        '<small>Burns '+Number(r.burns)+' · Skips '+Number(r.skips)+' · Biggest pickup '+Number(r.biggest)+'</small></span></div>';
+    }).join('')+'</details>' : '';
   const results = () => {
     if (store.game !== g) return;
     const dh = g.meta && g.meta.daily ? resultHTML(g.meta.daily, g.meta.counted) : '';
@@ -144,7 +151,7 @@ function showOver() {
     const score = key && prof().h2h[key];
     const record = score ? '<div class="soloScore"><small>Head-to-head wins</small><span>' + esc(scoreName()) + ' <b>' +
       Number(score.w) + ' – ' + Number(score.l) + '</b> ' + esc(keyName(key)) + '</span></div>' : rows;
-    const body = dh ? (g.meta.counted ? '' : practice) + dh + finalAwardsHTML(g) + hands : banner + summary + finalAwardsHTML(g) + recap + record + hands + rivalryHTML(g);
+    const body = dh ? (g.meta.counted ? '' : practice) + dh + finalAwardsHTML(g) + hands : banner + summary + finalAwardsHTML(g) + recap + record + stats + hands + rivalryHTML(g);
     // askHTML records a prompt, so only call it when the player will see it.
     const extra = saveNudgeHTML(prof()) || (g.online || dh ? '' : endLineHTML(g) || askHTML(g));
     const actions = '<div class="btns stick resultActions"><button class="btn primary" id="again">' +
@@ -183,7 +190,9 @@ function showOver() {
     if (store.game !== g || (seen() && $('#modal').firstElementChild !== previous)) return;
     const victory = result === 'win', theme = celebration();
     showModal('<div class="endStory"><div class="endBadge"></div>' + outcome(result, sub) +
-      '<div id="endHonours" aria-live="polite"></div><button class="btn" id="toResults">View results</button></div>');
+      '<div id="endHonours" aria-live="polite"></div>' +
+      (g.online && store.remote?.code ? '<button class="btn primary" id="instantRematch">Rematch</button>' : '') +
+      '<button class="btn" id="toResults">View results</button></div>');
     const story = $('.endStory'), badge = story.querySelector('.endBadge');
     badge.textContent = victory ? 'First out' : result === 'safe' ? 'Safe this time' : 'Last at the table';
     if (victory) {
@@ -195,6 +204,12 @@ function showOver() {
     const current = () => story.isConnected && seen() && store.game === g;
     const finish = () => { if (current()) results(); };
     $('#toResults').onclick = finish;
+    const instant = $('#instantRematch');
+    if (instant) instant.onclick = () => {
+      if (!current() || !store.remote?.code) return;
+      results();
+      if (store.game === g && $('#rematchStatus')) $('#again')?.click();
+    };
     setTimeout(() => {
       if (current()) $('#endHonours').innerHTML = summary + finalAwardsHTML(g) + voyageResultHTML(g) ||
         '<p>' + ordinal(meIdx + 1) + ' of ' + g.players.length + '</p>';

@@ -752,13 +752,18 @@ function showOnline(opts) {
   if (joinCode) return showInvite(joinCode);
   stopLobby();
   const p = prof();
-  showModal('<h2>Play with friends</h2>' + identHTML(defaultName(p), (p && p.av) || '🦊') +
-    '<div id="friendBox" aria-live="polite"></div><div class="note" id="friendNote" role="status"></div><details class="fold" id="friendPanel"><summary id="friendSummary">Add & manage friends</summary><div id="friendList">Loading…</div></details>' +
-    (isNative() ? '<button class="btn sm" id="olAlerts">Enable invite alerts</button><div class="note" id="alertState" role="status"></div><details class="fold" id="extraAlerts"><summary>Optional reminders</summary><p class="note">At most one reminder per 24 hours, between 9am and 9pm in the time zone saved here. Game invitations stay immediate. Applies to the most recently registered iPhone.</p><fieldset disabled id="alertChoices"><label class="row">Evening Daily Deal and streak<input type="checkbox" id="deal62"></label><label class="row">A friend beats my shared score<input type="checkbox" id="rivals62"></label><label class="row">Crew rank drops and Sunday final<input type="checkbox" id="crew62"></label><button class="btn sm" id="saveAlerts62">Save reminders</button></fieldset><p role="status" id="alertNote62"></p></details>' : '') +
-    '<h3>Rules for your table</h3><div class="seg" id="olRuleSeg" role="radiogroup" aria-label="Rules for your table"><button type="button" data-r="classic" role="radio">Classic</button><button type="button" data-r="extreme" role="radio">Extreme</button><button type="button" data-r="house" role="radio">House Rules</button></div><div class="invrules" id="olRuleSum"></div><div id="onlineFriends"></div>' +
-    '<div class="btns col"><button class="btn primary big" id="olMake">Make a table<small>Invite friends or share a link</small></button></div>' +
-    '<div class="joinrow"><span>Got a code?</span><div class="inp"><input id="olCode" maxlength="5" placeholder="ABCDE" aria-label="Table code" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase"><button class="btn" id="olJoin">Join</button></div></div>' +
-    '<div id="olMine"></div><div id="olNote" class="note" role="status"></div><div class="btns"><button class="btn" id="olClose">Close</button></div>');
+  showModal('<div class="phead"><h2>Play friends</h2><button class="btn sm" id="olClose">Close</button></div>' +
+    '<div id="friendBox" aria-live="polite"></div><div class="note" id="friendNote" role="status"></div>' +
+    '<div id="olMine"></div><div id="olNote" class="note" role="status"></div>' +
+    '<div class="joinrow"><span>Table code</span><div class="inp"><input id="olCode" maxlength="5" placeholder="ABCDE" aria-label="Table code" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase"><button class="btn" id="olJoin">Join</button></div></div>' +
+    '<h3>Play using</h3><div class="seg" id="olRuleSeg" role="radiogroup" aria-label="Rules for your table"><button type="button" data-r="classic" role="radio">Standard</button><button type="button" data-r="extreme" role="radio">Extreme</button><button type="button" data-r="house" role="radio">House Rules</button></div><div id="onlineFriends"></div>' +
+    '<div class="btns col"><button class="btn primary big" id="olMake">Create a table<small>Share a link or code with up to 4 friends</small></button></div>' +
+    '<div id="friendStart" class="note">No invite? Create a table and send the link to a friend.</div>' +
+    '<details class="fold" id="friendPanel"><summary id="friendSummary">Add & manage friends</summary><div id="friendList">Loading…</div></details>' +
+    '<div id="newPlayers"></div>' +
+    identHTML(defaultName(p), (p && p.av) || '🦊') +
+    '<details class="fold"><summary>Rules at this table</summary><div class="invrules" id="olRuleSum"></div></details>' +
+    (isNative() ? '<button class="btn sm" id="olAlerts">Enable invite alerts</button><div class="note" id="alertState" role="status"></div><details class="fold" id="extraAlerts"><summary>Optional reminders</summary><p class="note">At most one reminder per 24 hours, between 9am and 9pm in the time zone saved here. Game invitations stay immediate. Applies to the most recently registered iPhone.</p><fieldset disabled id="alertChoices"><label class="row">Evening Daily Deal and streak<input type="checkbox" id="deal62"></label><label class="row">A friend beats my shared score<input type="checkbox" id="rivals62"></label><label class="row">Crew rank drops and Sunday final<input type="checkbox" id="crew62"></label><button class="btn sm" id="saveAlerts62">Save reminders</button></fieldset><p role="status" id="alertNote62"></p></details>' : ''));
   const ident = wireIdent(ok => { $('#olMake').disabled = !ok; $('#olJoin').disabled = !ok; });
   // One tap at a time: the button shows it is working and ignores repeat taps (7 Dec: 13 taps in the app made 13 tables)
   const guard = fn => async ev => {
@@ -875,7 +880,7 @@ function showOnline(opts) {
     const peer = b.closest('[data-peer]').dataset.peer;
     await guard(() => createTable(peer))({ currentTarget:b });
   };
-  $('#olJoin').onclick = guard(async () => { const code = $('#olCode').value.trim().toUpperCase(); if (code.length < 5) { $('#olCode').focus(); return note('Enter the 5 letter code'); } const c = await ident(); if (!c) return; await c.join(code); showWaiting(c); });
+  $('#olJoin').onclick = guard(async () => { const code = $('#olCode').value.trim().toUpperCase(); if (code.length < 5) { $('#olCode').focus(); return note('Enter the 5 letter code'); } const c = await ident(); if (!c || !make.isConnected) return; await c.join(code); if (make.isConnected) showWaiting(c); });
   $('#olCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('#olJoin').click(); });
   // tables I am already in, so a game can be picked up again later
   const t = getTransport();
@@ -883,9 +888,12 @@ function showOnline(opts) {
   watchFriends(t,'online',joinLive,null,ident,prof()?.h2h);
   if (t.mine) t.mine().then(list => {
     if (!box.isConnected || !list.length) return;
-    box.innerHTML = '<h3>Your tables</h3>' + list.map(x => '<div class="row"><span><b>' + esc(x.code) + '</b><small>' + (x.status === 'lobby' ? 'Waiting to start' : x.swapping ? 'Choose your cards' : x.myTurn ? 'Your turn' : 'Their turn') + '</small></span><span class="ctl"><button class="btn sm' + (x.myTurn ? ' primary' : '') + ' olRes" data-code="' + esc(x.code) + '">' + (x.status === 'lobby' ? 'Open' : 'Resume') + '</button></span></div>').join('');
+    list = [...list].sort((a,b)=>Number(b.myTurn)-Number(a.myTurn));
+    box.innerHTML = '<h3>Return to a table</h3>' + list.map(x => '<div class="row"><span><b>' + esc(x.code) + '</b><small>' + (x.status === 'lobby' ? 'Waiting to start' : x.swapping ? 'Choose your cards' : x.myTurn ? 'Your turn' : 'Their turn') + '</small></span><span class="ctl"><button class="btn sm' + (x.myTurn ? ' primary' : '') + ' olRes" data-code="' + esc(x.code) + '">' + (x.status === 'lobby' ? 'Rejoin' : 'Resume') + '</button></span></div>').join('');
     box.querySelectorAll('.olRes').forEach(b => { b.onclick = () => { const c = new Online.Client(t); c.code = b.dataset.code; showWaiting(c); }; });
-  }, () => {});
+  }, () => {
+    if (box.isConnected) box.textContent = 'Could not check open tables. You can still enter a code.';
+  });
 }
 
 // The table's rules as a player new to it needs them: "Standard rules", or "Standard rules, plus:" and only the differences, in gold.
@@ -1073,6 +1081,7 @@ function showWaiting(c, rematching = false) {
     }
   };
   $('#olPark').title = 'Keep this table open. Return through Play friends.';
+  $('#olPark').parentElement.insertAdjacentHTML('beforebegin','<small style="flex-basis:100%;text-align:center">Home keeps your seat. Leave gives it up.</small>');
   $('#olPark').onclick = () => { stopLobby(); showHome(); };
   $('#olLeave').onclick = async () => { stopLobby(); try { await c.leave(); } catch (e) {} showOnline(); };
   $('#olStart').onclick = async () => { note(''); try { await c.start(); tick(); } catch (e) { note(friendly(e)); } };
@@ -1105,7 +1114,7 @@ function wireRematch() {
   status.className = 'note';
   status.setAttribute('role','status');
   status.id = 'rematchStatus';
-  again.parentElement.prepend(status);
+  again.parentElement.before(status);
   $('#setup').textContent = 'Back to online';
   $('#setup').onclick = showOnline;
   $('#again').textContent = 'Rematch';
@@ -1122,7 +1131,7 @@ function wireRematch() {
     card.innerHTML = '<small>Your 1v1 · Best of three</small><span>You <b>' + Number(w) + ' – ' +
       Number(l) + '</b> ' + esc(store.game.players[1].name) + '</span><small>' + verdict +
       (done ? ' · Sets ' + Number(setsWon) + '–' + Number(setsLost) : '') + '</small>';
-    const anchor = $('#rivals') || again.parentElement;
+    const anchor = $('#modal .dbig')?.nextElementSibling || $('#rivals') || again.parentElement;
     anchor.before(card);
     again.textContent = done ? 'Rematch · New set' : w === l ? 'Rematch · Decider' :
       w > l ? 'Rematch · Game 2' : 'Revenge match';
@@ -1156,6 +1165,8 @@ function wireRematch() {
     try { const pk = await t.call({ op: 'peek', code: lob.next }); if (pk.status === 200) { if (pk.body.mine) return; who = pk.body.host; } } catch (e) {}
     if (!current() || again.disabled) return;
     status.textContent = who + ' wants a rematch.';
+    status.style.color = 'var(--brass2)';
+    status.style.fontWeight = 'bold';
     again.textContent = 'Join rematch';
     back.textContent = 'No thanks';
     clearInterval(timer);

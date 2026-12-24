@@ -14,11 +14,32 @@ const {pathToFileURL}=require('node:url');
  await page.setViewport({width,height});
  await new Promise(r=>setTimeout(r,450));
  const bounds=await page.evaluate(()=>[...document.querySelectorAll('.club button')].filter(x=>x.offsetWidth).map(b=>[b.id,Math.round(b.getBoundingClientRect().bottom),b.scrollWidth-b.clientWidth]));
+ const primary=await page.evaluate(()=>[...document.querySelectorAll('.homeBtns button')].map(b=>b.id));
+ assert.deepEqual(primary,['hQuick','hDaily','hOnline']);
+ assert.equal(await page.$('#hCollection,#hCrews,.club .rankLine'),null);
+ assert.doesNotMatch(await page.$eval('.club',el=>el.innerText),/\bXP\b|\bLv\s*\d+|My crews|Collection/i);
+ assert.ok(['hProfile',...primary].every(id=>bounds.some(b=>b[0]===id)));
+ assert.ok(await page.evaluate(()=>['hProfile','hQuick','hDaily','hOnline'].every(id=>{
+  const button=document.getElementById(id),r=button.getBoundingClientRect();
+  return r.top>=0 && r.left>=0 && r.right<=innerWidth+1 && button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+ })), 'all home routes reachable at '+width);
  console.log(width,bounds);assert.ok(bounds.every(b=>b[1]<=height+1 && b[2]<5));
  }
- console.log(errors,await page.evaluate(()=>{let b=document.querySelector('#hCollection').getBoundingClientRect();return [document.elementFromPoint(b.x+b.width/2,b.y+b.height/2).outerHTML.slice(0,130),document.querySelector('#modal').innerText.slice(0,170)]}));
- page.setDefaultTimeout(4000);await page.click('#hCollection');console.log(errors,await page.evaluate(()=>document.querySelector('#modal').innerText.slice(0,180)));await page.waitForSelector('#collectionItems');await page.click('#pClose');
- await page.click('#hCrews');await page.waitForSelector('#crewRoot');await page.click('[data-crew="back"]');
+ page.setDefaultTimeout(7000);
+ await page.click('#hProfile');
+ await page.waitForSelector('#pCollection',{visible:true});
+ await page.click('#pCollection');
+ await page.waitForSelector('#collectionItems');
+ await page.click('#pClose');
+ await page.waitForSelector('#pCollection',{visible:true});
+ await page.click('#modal details:has(#pCrews) summary');
+ await page.click('#pCrews');
+ await page.waitForSelector('#crewRoot');
+ await page.click('[data-crew="back"]');
+ await page.waitForSelector('#pCollection',{visible:true});
+ await page.click('#pClose');
+ await page.waitForSelector('#hQuick',{visible:true});
+ console.log('PASS profile-only collection and crew paths');
  await page.evaluate(()=>{
  const add=type=>{const d=document.createElement('div');d.className='card at-rest qa '+(type==='transparent'?'ghosting on-pile':'');d.innerHTML='<div class="inner"><div class="front"><div class="rsym '+type+'"><svg><path/><path/></svg></div></div></div>';document.querySelector('#table').appendChild(d)};
  add('skip');add('burn');add('transparent');setTimeout(()=>add('skip'),220);setTimeout(()=>add('skip'),430);

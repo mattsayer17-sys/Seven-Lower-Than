@@ -1,3 +1,4 @@
+import { showCrews } from './crews.js';
 import { applyCollection, showCollection, newRewards } from './collection.js';
 import { showHome } from './home.js';
 import Shed from '../engine.js';
@@ -742,7 +743,8 @@ function showProfile() {
   showModal('<div class="phead"><h2>My account</h2><button class="x phx" id="pClose" aria-label="Close">×</button></div>' + '<label class="flab" for="pName">Display name</label><div class="inp"><input id="pName" maxlength="16" value="' + esc(p.name) + '"><button class="btn" id="pSave">Save name</button></div><div class="note err" id="pNote" role="status"></div>' + saveCardHTML() + '<h3 id="recordName">' + esc(p.name) + ' · My record</h3><div class="stat3"><div><b>' + p.g + '</b><small>Played</small></div><div><b>' + p.w + '</b><small>Won</small></div><div><b>' + p.m + '</b><small>Lost (last)</small></div></div><button class="btn gamesOpen" id="gamesOpen">Game history</button>' + run + history + (human ? '<h3>Lifetime rivalries</h3><p class="note">Head-to-head wins · Your score comes first. In group games, whoever finishes ahead gets the point.</p>' + rows : '') + highlights + '<h3>Players on this device</h3><div class="chips">' + profs + '</div><details class="localPlayer"><summary>Add another local player</summary><p class="note">Create and switch to a separate game record. This keeps your current name and uses the same backup account.</p><label class="flab" for="pNew">New player’s name</label><div class="inp"><input id="pNew" maxlength="16"><button class="btn" id="pAdd">Create and switch</button></div><div class="note err" id="pNewNote" role="status"></div></details>' + '<h3>Avatar</h3><div class="avs">' + avs + '</div>' + (human ? '' : '<h3>Head to head</h3>' + rows + '<p class="note" style="margin-top:8px">Play friends online and your record against each of them builds here, the same on their phone as on yours.</p>') + '<h3>Achievements ' + Object.keys(p.ach).length + '/' + ACH.length + '</h3>' + ach + adsProfileHTML() + metricsControl() + fbButtonHTML() + LEGAL);
   $('#recordName').insertAdjacentHTML('beforebegin', voyageHTML(p));
   wireFrames(p);
-  $('#recordName').insertAdjacentHTML('beforebegin','<button class="btn gamesOpen" id="pCollection">Open collection</button>');
+  $('#recordName').insertAdjacentHTML('beforebegin','<button class="btn gamesOpen" id="pCollection">Collection</button><details class="fold"><summary>More ways to play</summary><button class="btn gamesOpen" id="pCrews">Private crews</button><p class="note">Keep a weekly score with a regular group of friends.</p></details>');
+  $('#pCrews').onclick=()=>showCrews(showProfile);
   $('#pCollection').onclick=()=>showCollection(showProfile);
   wireAdsProfile(showProfile);
   wireMetrics();

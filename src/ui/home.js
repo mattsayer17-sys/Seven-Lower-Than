@@ -1,6 +1,6 @@
 import { cup } from './cup.mjs';
-import { showCrews, crewPreview } from './crews.js';
-import { showCollection, collectionSummary } from './collection.js';
+import { crewPreview } from './crews.js';
+
 import { $, esc } from './dom.js';
 import { showModal } from './sheets.js';
 import { showSetup } from './setup.js';
@@ -8,9 +8,9 @@ import { openDaily } from './dailyshow.js';
 import { showPrimer } from './welcome.js';
 
 
-import { signedIn } from './saveprogress.js';
+
 import { displayCard } from './cards.js';
-import { keyName, voyage, prof, scoreName, showProfile } from './profile.js';
+import { prof, scoreName, showProfile } from './profile.js';
 import { savedDaily, dailyStreak, dailyTried, dayKey } from './daily.js';
 import { newGame } from './flow.js';
 import { save, store } from './state.js';
@@ -27,24 +27,18 @@ function dailyDetail(p) {
 
 export function showHome() {
   const p = prof();
-  const rank = voyage(p);
   const opponents = Math.max(2, Math.min(5, store.settings.players | 0)) - 1;
-  const key = 'cpu-' + (store.settings.cpu[0] || 'normal');
-  const score = p.h2h[key];
-  const round = cup(p,dayKey());
-  const solo = round.stage < 3 ? 'Solo Cup ' + (round.stage+1) + '/3 · ' + round.detail :
-    rank.remaining && rank.remaining<=20 ? rank.remaining+' XP to '+esc(rank.next) :
-    opponents > 1 ? 'You against ' + opponents + ' computer players' :
-    score ? esc(scoreName()) + ' ' + Number(score.w) + ' – ' + Number(score.l) + ' ' + esc(keyName(key)) : 'You against the computer · ' + esc(keyName(key).slice(4));
+  const format = ({classic:'Standard',house:'House rules',extreme:'Extreme'})[store.settings.format] || 'Standard';
+  const solo = format + ' · ' + (opponents === 1 ? '1 computer opponent' : opponents + ' computer opponents');
   const fan = [[],[],[],['Q','H'],['10','D'],['2','S'],['J','S'],['K','H'],['A','D']].map((card,i) =>
     `<i style="--col:${i%3-1};--tilt:${i<6?0:(i-7)*13}deg">${displayCard(...card)}</i>`).join('');
   const choice = (id,title,detail) => `<button class="btn big${id === 'hQuick' ? ' primary' : ''}" id="${id}">${title}<small>${detail}</small></button>`;
   showModal(`<div class="club">
     <div class="homeDeck">
     <h2 aria-label="Shiphead">${$('.brand .word').outerHTML}</h2>
-    <button id="hProfile" class="accountBar">
+    <button id="hProfile" class="accountBar" aria-label="My account, ${esc(scoreName())}">
       <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 5 0 0 1 16 0v2"/></svg>
-      ${esc(scoreName())} <span>${p.g ? 'Lv ' + (rank.level+1) + ' · ' + rank.title + ' · ' + voyage(p).xp + ' XP' : signedIn() ? 'Game history' : 'Sign in or sign up'}</span><i class="rankLine" style="width:${rank.progress}%"></i>
+      <span>${esc(scoreName())}</span>
     </button>
     <div class="spread formation" aria-hidden="true">${fan}</div>
     </div>
@@ -53,11 +47,7 @@ export function showHome() {
       <div id="friendNote" class="note" role="status"></div>
       ${choice('hQuick','Play now',solo)}
       ${choice('hDaily','Daily Deal',dailyDetail(p))}
-      ${choice('hOnline','Play friends','Host or join')}
-      <div class="homeExtras">
-        ${choice('hCrews','My crews','Weekly standings')}
-        ${choice('hCollection','Collection',esc(collectionSummary()))}
-      </div>
+      ${choice('hOnline','Play friends','Invite a friend or join a table')}
     </div>
     <div class="homeHelp"><button class="lnk" id="hPlay">Game setup</button><button class="lnk" id="hHow">How to play</button></div>
   </div>`);
@@ -66,12 +56,9 @@ export function showHome() {
   $('#hQuick').onclick = quickGame;
   $('#hOnline').onclick = () => showOnline({back:showHome});
   homeInvites();
-  $('#hCrews').onclick = () => showCrews(showHome);
-  $('#hCollection').onclick = () => showCollection(showHome);
   const home = $('.club');
   crewPreview().then(info => {
     if (!home.isConnected || !info) return;
-    if (info.crew) $('#hCrews small').textContent = info.crew;
     if (info.daily) $('#hDaily small').textContent = info.daily;
   }).catch(()=>{});
   $('#hDaily').onclick = () => openDaily(showHome);
