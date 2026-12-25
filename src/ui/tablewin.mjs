@@ -1,24 +1,53 @@
-/** Use the existing final-card pause. The caller removes this before showing results. */
-export function tableWin(host, colors, motion) {
+// A static fan remains on the felt until the player leaves the result.
+export function tableWin(host, colors, motion, result) {
+  const win = result === 'win';
   const layer = document.createElement('div');
   layer.className = 'tableWin';
-  layer.style.cssText = 'position:absolute;inset:0;overflow:hidden;display:grid;place-items:center;pointer-events:none';
-  const banner = document.createElement('strong');
-  banner.textContent = 'You win!';
-  banner.setAttribute('role','status');
-  banner.style.cssText = `position:relative;z-index:1;padding:.18em .55em;border:3px solid;border-radius:1em;background:linear-gradient(#183747,#071829);color:${colors[0]};box-shadow:0 8px 32px #0009,0 0 36px ${colors[1]}66;font:bold clamp(32px,11vmin,64px)/1.15 Georgia,serif`;
-  layer.append(banner);
+  layer.setAttribute('aria-hidden','true');
+  layer.style.cssText = 'position:absolute;inset:0;overflow:hidden;pointer-events:none';
   host.append(layer);
-  if (motion === 'off' || !banner.animate) return layer;
-  const duration = motion === 'fast' ? 960 : 1500;
-  banner.animate([{transform:'scale(.72)'},{transform:'scale(1.1)',offset:.55},{transform:'scale(1)'}],{duration:duration*.32,easing:'ease-out'});
+  const moving = motion !== 'off' && layer.animate;
+  const duration = motion === 'fast' ? 1150 : win ? 2800 : 1750;
+  const suits = ['♠','♥','♣','♦'];
+  const count = win ? 9 : 5;
+  for (let i = 0; i < count; i++) {
+    const angle = (i - (count-1)/2) * (win ? 12 : 15);
+    const card = document.createElement('b');
+    const suit = suits[i%4];
+    card.textContent = (win ? ['6','7','8','9','10','J','Q','K','A'][i] : ['6','7','8','9','10'][i]) + suit;
+    card.style.cssText = `position:absolute;top:12%;left:50%;width:16vmin;height:23vmin;transform-origin:50% 145%;transform:translateX(-50%) rotate(${angle}deg);border-radius:1.7vmin;background:linear-gradient(#fff,#ffefd1);box-shadow:0 .4vmin 1.6vmin #0007;color:${i%2?'#b52141':'#10263b'};font:bold 3.5vmin Georgia;padding:1vmin;text-align:left`;
+    const pip = document.createElement('span');
+    pip.style.cssText = 'display:block;text-align:center;font-size:10vmin';
+    pip.textContent = suit;
+    card.append(pip);
+    layer.append(card);
+    if (moving) card.animate([{ transform:'translate(-50%,55%) scale(.3)',opacity:0 },{}],
+      {duration:duration*.24,delay:i*duration*.026,easing:'ease-out',fill:'backwards'});
+  }
+  if (!moving) return layer;
+  if (win) {
+    // Two streams tumble out of the fan and bounce across the rails.
+    for (let i=0; i<26; i++) {
+      const card = layer.children[i%count].cloneNode(true);
+      const d = i%2 ? -1 : 1;
+      const pose = (x,y,r) => ({transform:`translate(calc(-50% + ${d*x}vw),${y}vh) rotate(${d*r}deg) scale(.78)`});
+      layer.append(card);
+      card.animate([
+        {...pose(0,4,0),opacity:0},
+        {...pose(18,-7,32),opacity:1,easing:'ease-in'},
+        {...pose(37,30,107),opacity:1,easing:'ease-out'},
+        {...pose(48,9,165),opacity:1,easing:'ease-in'},
+        {...pose(68,50,236),opacity:0}
+      ],{duration:duration*.49,delay:duration*(.13+Math.floor(i/2)*.034),fill:'both'});
+    }
+  }
   // Paired bursts from the rails, independent of the deck RNG.
-  for (let i=0; i<56; i++) {
+  for (let i=0; i<(win ? 56 : 24); i++) {
     const piece = document.createElement('i');
     const side = i%2 ? -1 : 1;
     const x = side*(9 + (i*17)%54), y = 14 + (i*23)%45;
     piece.setAttribute('aria-hidden','true');
-    piece.style.cssText = `position:absolute;top:58%;${side>0?'left':'right'}:0;width:7px;height:14px;border-radius:2px;background:${colors[i%colors.length]}`;
+    piece.style.cssText = `position:absolute;top:46%;${side>0?'left':'right'}:0;width:7px;height:14px;border-radius:2px;background:${colors[i%colors.length]}`;
     layer.append(piece);
     piece.animate([
       {transform:'translate(0,0) rotate(0)',opacity:1,easing:'ease-out'},

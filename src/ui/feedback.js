@@ -7,7 +7,7 @@
 //   with one optional free-text box; shown sparingly, never in the way of Play again;
 // - anytime: a Send feedback button in Profile.
 // No account, name or email is needed. "anon" is a random id kept on the device. Rows can only be added, never read
-// back from the app. Nothing here can block or delay a card tap: every send is fire-and-forget.
+// back from the app. Nothing here can block or delay a card tap: only feedback waits for confirmation.
 import CFG from '../online-config.js';
 import { $ } from './dom.js';
 import { getTransport } from './online.js';
@@ -22,7 +22,7 @@ keep();
 
 const cap = () => window.Capacitor;
 const platform = () => { const c = cap(); return c && c.isNativePlatform && c.isNativePlatform() ? (c.getPlatform ? c.getPlatform() : 'ios') : 'web'; };
-let build = platform() === 'ios' ? '1.0(65)' : null;
+let build = platform() === 'ios' ? '1.0(66)' : null;
 (function () { try { const A = cap() && cap().Plugins && cap().Plugins.App; if (A && A.getInfo) A.getInfo().then(i => { build = i && (i.version + '(' + i.build + ')'); }).catch(() => {}); } catch (e) { /* web */ } })();
 const today = () => new Date().toISOString().slice(0, 10);
 // A local HTTP test must be as isolated as one loaded from disk. Capacitor serves the real app on localhost.
@@ -61,7 +61,7 @@ export function wireMetrics() {
 function post(table, row) {
   if (table === 'shed_events' && st.optOut) return;
   if (off() || erasing) return;
-  if (table === 'shed_events') row.data = { ...row.data, release:65,
+  if (table === 'shed_events') row.data = { ...row.data, release:66,
     channel:dry() ? 'review' : platform() === 'ios' ? 'ios-beta' : platform() };
   if (window.__fbLog) window.__fbLog.push([table, row]);
   if (dry()) return;
@@ -91,8 +91,8 @@ export function shareTable(code) {
   post('shed_events',{kind:'share',mode:'online',data:{ref:referral(code)}});
 }
 export function trackOpen() {
-  if (st.opened === today() && st.release === 65) return;
-  st.release = 65;
+  if (st.opened === today() && st.release === 66) return;
+  st.release = 66;
   st.opened = today(); keep();
   post('shed_events', { kind: 'open' });
 }
@@ -139,12 +139,12 @@ export function wireAsk(g) {
     rating = +b.dataset.r;
     box.querySelectorAll('.fbface').forEach(x => x.classList.toggle('on', x === b));
     box.querySelector('.fbmore').classList.remove('hidden');
-    send({ rating, source: 'after_game', context: ctx(g) }, true);
+
   });
   const s = $('#fbSend');
-  if (s) s.onclick = () => {
+  if (s) s.onclick = async () => {
     const t = ($('#fbText').value || '').trim();
-    if (t) send({ rating: rating || null, body: t, source: 'after_game', context: ctx(g) });
+    if (!await submitFeedback(s, { rating, body: t || null, source: 'after_game', context: ctx(g) }, box.querySelectorAll('textarea, .fbface'))) return;
     box.innerHTML = '<p class="fbthanks">Thanks, that really helps.</p>';
   };
 }
@@ -154,9 +154,33 @@ function ctx(g) {
   return { mode: modeOf(g), lost: g.loser === 0, players: g.players ? g.players.length : null, games: st.games };
 }
 
-function send(row, quiet) {
-  post('shed_feedback', row);
-  if (!quiet) { st.sent++; st.sentDay = today(); keep(); }
+async function submitFeedback(button, row, fields) {
+  if (button.disabled) return false;
+  const lock = value => {
+    button.disabled = value;
+    for (const field of fields) field.disabled = value;
+  };
+  lock(true);
+  button.textContent = 'Sending…';
+  try {
+    if (off() || erasing) throw Error();
+    if (dry()) {
+      window.__fbLog?.push(['shed_feedback', row]);
+      if (window.__fbTestFail) throw Error();
+    } else {
+      const response = await sendRecord('shed_feedback', { anon:st.anon, platform:platform(), build, ...row });
+      if (!response.ok) throw Error();
+    }
+  } catch {
+    lock(false);
+    button.textContent = 'Retry';
+    if (!button.parentNode.parentNode.querySelector('[role="alert"]')) {
+      button.parentNode.insertAdjacentHTML('beforebegin', '<p role="alert">Delivery unconfirmed. Check your connection.</p>');
+    }
+    return false;
+  }
+  st.sent++; st.sentDay = today(); keep();
+  return button.isConnected;
 }
 
 // Profile: Send feedback (any time). Optional email only if they want a reply.
@@ -166,17 +190,19 @@ export function buttonHTML() {
 
 // Header button (one tap from any screen) and the Profile button both open the same form.
 export function openFeedback(show, back) {
-    show('<h2>Send feedback</h2><p>Anything at all: a bug, a rule we got wrong, something that felt slow or confusing, or what you loved. It goes straight to the person making Shiphead.</p>' +
+    show('<h2>Send feedback</h2><p>Anything at all: a bug, a rule we got wrong, something that felt slow or confusing, or what you loved. Your message goes to the Shiphead feedback inbox.</p>' +
       '<textarea id="fbBody" maxlength="2000" rows="5" placeholder="What happened, or what would make it better?"></textarea>' +
       '<p class="note">Or email <a href="mailto:hello@playshiphead.com">hello@playshiphead.com</a>.</p>' +
       '<label class="row"><span>Email (optional)<small>Only if you would like a reply</small></span></label><input id="fbEmail" type="email" maxlength="200" autocomplete="email" placeholder="you@example.com">' +
       '<div class="btns"><button class="btn" id="fbCancel">Cancel</button><button class="btn primary" id="fbGo">Send</button></div>');
     $('#fbCancel').onclick = back;
-    $('#fbGo').onclick = () => {
+    $('#fbGo').onclick = async () => {
       const body = ($('#fbBody').value || '').trim(), email = ($('#fbEmail').value || '').trim();
       if (!body) { $('#fbBody').focus(); return; }
-      send({ body, email: /.+@.+\..+/.test(email) ? email : null, source: 'button', context: { games: st.games } });
-      show('<h2>Thank you</h2><p>Got it. Every message is read.</p><div class="btns"><button class="btn primary" id="fbDone">Done</button></div>');
+      if (!$('#fbEmail').reportValidity()) return;
+      if (!await submitFeedback($('#fbGo'), { body, email:email || null, source:'button', context:{games:st.games} },
+        [$('#fbBody'), $('#fbEmail'), $('#fbCancel')])) return;
+      show('<h2>Thank you</h2><p>Your feedback was received.</p><div class="btns"><button class="btn primary" id="fbDone">Done</button></div>');
       $('#fbDone').onclick = back;
     };
 }

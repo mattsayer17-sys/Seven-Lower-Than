@@ -13,7 +13,7 @@ import CFG from '../online-config.js';
 import Reactions from '../reactions.js';
 import Names from '../names.js';
 import { $, esc } from './dom.js';
-import { recordDuel, social, watchFriends } from './friends.js';
+import { social, watchFriends } from './friends.js';
 import { FAST, later, save, store, who } from './state.js';
 import { AVATARS, avHTML, prof, unlock, updateStats } from './profile.js';
 import { hideModal, showModal } from './sheets.js';
@@ -1182,23 +1182,27 @@ function offerPush() {
   askForPush(token => r.client.t.call({ op: 'push_token', token, platform: 'ios' }));
 }
 
-function wireRematch() {
-  offerPush();
+function wireRematch(instant = false) {
+  if (!instant) offerPush();
   const r = store.remote;
-  if (!r || !r.code || !$('#again')) return;
-  const old = r.code, t = getTransport(), again = $('#again'), back = $('#setup');
+  const again = $(instant ? '#instantRematch' : '#again'), back = $(instant ? '#endExit' : '#setup');
+  if (!r || !r.code || !again) return;
+  const old = r.code, t = getTransport();
   const current = () => again.isConnected && !$('#modal').classList.contains('hidden') && store.remote === r;
   const status = document.createElement('div');
   status.className = 'note';
   status.setAttribute('role','status');
   status.id = 'rematchStatus';
-  again.parentElement.before(status);
-  $('#setup').textContent = 'Back to online';
-  $('#setup').onclick = showOnline;
-  $('#again').textContent = 'Rematch';
-  const duel = recordDuel(prof(),store.game);
-  if (duel) {
-    save();
+  if (instant) again.before(status);
+  else {
+    again.parentElement.before(status);
+    back.textContent = 'Back to online';
+    back.onclick = showOnline;
+    again.textContent = 'Rematch';
+  }
+  const g = store.game;
+  const duel = prof().h2h['h:' + g.seats?.[1]]?.duel;
+  if (!instant && !g.stalemate && duel?.code && duel.code === g.matchCode) {
     const {w,l,setsWon,setsLost} = duel;
     const done = w === 2 || l === 2;
     const verdict = done ? (w === 2 ? 'You won the set' : 'Set lost') :
@@ -1217,6 +1221,7 @@ function wireRematch() {
   const go = async () => {
     if (!current() || again.disabled) return;
     again.disabled = true;
+    if (instant) $('#toResults').disabled = true;
     again.textContent = 'Connecting…';
     try {
       const c2 = new Online.Client(t);
@@ -1227,11 +1232,12 @@ function wireRematch() {
     } catch (e) {
       if (!current()) return;
       again.disabled = false;
+      if (instant) $('#toResults').disabled = false;
       again.textContent = 'Retry rematch';
       status.textContent = friendly(e);
     }
   };
-  $('#again').onclick = go;
+  again.onclick = go;
   // someone else may ask first: say who, so the tap feels like accepting
   const look = async () => {
     if (!current()) return clearInterval(timer);

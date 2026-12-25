@@ -1,3 +1,4 @@
+import { recordDuel } from './friends.js';
 import { showCrews } from './crews.js';
 import { applyCollection, showCollection, newRewards } from './collection.js';
 import { showHome } from './home.js';
@@ -510,6 +511,7 @@ function recordGame(g, meIdx, youMouse) {
       h.at = Date.now();
     }
   });
+  recordDuel(p, g);
   const lo = g.players[g.loser];
   if (g.meta.daily && g.meta.counted && !p.daily[g.meta.daily]) p.daily[g.meta.daily] = {
     place: meIdx + 1, players: g.players.length, at: Date.now(),

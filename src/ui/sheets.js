@@ -39,6 +39,7 @@ export function syncPressed() {
 function showModal(html) {
   hideTableRules(true);
   hideWelcome(true);
+  $('#fx .tableWin')?.remove();
   const m = $('#modal');
   if (!seen() && !walking()) returnTo = document.activeElement;
   m.onchange = null;
@@ -58,6 +59,7 @@ function showModal(html) {
 }
 
 function hideModal() {
+  $('#fx .tableWin')?.remove();
   const m = $('#modal');
   m.onchange = null;
   m.onclick = null;
@@ -187,43 +189,28 @@ function showOver() {
     if (g.meta && g.meta.daily) wireResult(g.meta.daily);
   };
   if (FAST) return results();
-  // The hand must finish before the result takes over. Rematches never advance it.
-  const previous = $('#modal').firstElementChild;
-  const burst = result === 'win' && !seen() && tableWin($('#fx'), celebration().colors, fxOn() ? store.settings.motion : 'off');
-  setTimeout(() => {
-    if (burst) burst.remove();
-    if (store.game !== g || (seen() && $('#modal').firstElementChild !== previous)) return;
-    const victory = result === 'win', theme = celebration();
-    showModal('<div class="endStory"><div class="endBadge"></div>' + outcome(result, sub) +
-      '<div id="endHonours" aria-live="polite"></div>' +
-      (g.online && store.remote?.code ? '<button class="btn primary" id="instantRematch">Rematch</button>' :
-        !g.online && !g.meta?.daily ? '<button class="btn primary" id="soloAgain">Play again</button>' : '') +
-      '<button class="btn" id="toResults">View results</button></div>');
-    const story = $('.endStory'), badge = story.querySelector('.endBadge');
-    badge.textContent = victory ? 'First out' : result === 'safe' ? 'Safe this time' : 'Last at the table';
-    if (victory) {
-      badge.style.color = theme.colors[0];
-      story.style.background = 'radial-gradient(ellipse at top,' + theme.colors[1] + '35,transparent 72%)';
-      if (theme.id !== 'classic' && store.settings.motion !== 'off' && !matchMedia('(prefers-reduced-motion:reduce)').matches)
-        badge.animate([{transform:'scale(.86)',opacity:.4},{transform:'scale(1.12)'},{transform:'scale(1)'}],{duration:850});
-    }
-    const current = () => story.isConnected && seen() && store.game === g;
-    const finish = () => { if (current() && !solo?.dataset.busy) results(); };
-    $('#toResults').onclick = finish;
-    const instant = $('#instantRematch');
-    const solo = $('#soloAgain');
-    if (solo) solo.onclick = dealAgain;
-    if (instant) instant.onclick = () => {
-      if (!current() || !store.remote?.code) return;
-      results();
-      if (store.game === g && $('#rematchStatus')) $('#again')?.click();
-    };
-    setTimeout(() => {
-      if (current()) $('#endHonours').innerHTML = summary + finalAwardsHTML(g) + voyageResultHTML(g) ||
-        '<p>' + ordinal(meIdx + 1) + ' of ' + g.players.length + '</p>';
-    }, 2000);
-    setTimeout(finish,5000);
-  },burst && fxOn() && store.settings.motion !== 'fast' ? 1550 : 1000);
+  const daily = g.meta?.daily;
+  const mine = !g.left?.length && g.roundStats?.[0];
+  const moment = (!youMouse && highlight && !highlight.startsWith('Bin Collector') && highlight) ||
+    (mine?.burns ? 'You burned the pile ' + (mine.burns === 1 ? 'once' : mine.burns + ' times') :
+      mine?.played ? 'You played ' + mine.played + (mine.played === 1 ? ' card' : ' cards') :
+      youMouse ? sub : ordinal(meIdx + 1) + ' out of ' + g.players.length);
+  const title = youMouse ? 'Last this hand' : result === 'win' ? 'You win!' : 'You’re safe!';
+  const badge = daily ? (g.meta.counted ? 'Daily Deal' : 'Practice') :
+    youMouse ? 'Shiphead' : meIdx === 0 ? 'First out' : ordinal(meIdx + 1) + ' out';
+  const play = g.online ? (store.remote?.code ? '<button class="btn primary" id="instantRematch">Rematch</button>' : '') :
+    '<button class="btn primary" id="soloAgain">' + (daily ? 'New game' : 'Play again') + '</button>';
+  showModal('<div class="endStory"><div class="endBadge">' + badge + '</div><h2>' + title + '</h2>' +
+    '<p>' + esc(moment) + '</p><div id="endHonours">' + note(g.cupLine) + finalAwardsHTML(g) + voyageResultHTML(g) +
+    '</div></div><div class="finishButtons">' + play +
+    '<button class="btn" id="toResults">View results</button><button class="btn" id="endExit">' +
+    (g.online ? 'Online' : 'Home') + '</button></div>');
+  if (!youMouse) tableWin($('#fx'), celebration().colors, fxOn() ? store.settings.motion : 'off', result);
+  const solo = $('#soloAgain'), instant = $('#instantRematch');
+  if (solo) solo.onclick = dealAgain;
+  $('#toResults').onclick = () => { if (!solo?.dataset.busy) results(); };
+  $('#endExit').onclick = g.online ? showOnline : showHome;
+  if (instant) wireRematch(true);
 }
 
 function showLegend() {

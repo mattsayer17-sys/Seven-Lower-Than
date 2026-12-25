@@ -13,42 +13,73 @@ export function houseMark(ink = '#e3c58e', light = '#f3ecdc') {
 const SHIP_BACK = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 140'><defs><pattern id='d' width='5' height='5' patternUnits='userSpaceOnUse' patternTransform='rotate(45)'><path d='M0 0H5M0 0V5' stroke='#e3c58e' stroke-width='.35' opacity='.14'/></pattern><radialGradient id='r' cx='50%' cy='45%' r='65%'><stop offset='0' stop-color='#1a2d63'/><stop offset='1' stop-color='#13224a'/></radialGradient></defs><rect width='100' height='140' rx='9' fill='#fff'/><rect x='5' y='5' width='90' height='130' rx='6' fill='url(#r)'/><rect x='5' y='5' width='90' height='130' rx='6' fill='url(#d)'/><rect x='9.5' y='9.5' width='81' height='121' rx='3.5' fill='none' stroke='#c9a56a' stroke-width='1.1'/><rect x='12' y='12' width='76' height='116' rx='2.2' fill='none' stroke='#c9a56a' stroke-width='.4' opacity='.7'/><g fill='none' stroke='#d6b57a'><ellipse cx='50' cy='70' rx='32' ry='40' stroke-width='1.2'/><ellipse cx='50' cy='70' rx='29.5' ry='37.5' stroke-width='.65' stroke-dasharray='1.3 2'/><path d='M16 35V16H35Q21 21 16 35ZM84 35V16H65Q79 21 84 35ZM16 105V124H35Q21 119 16 105ZM84 105V124H65Q79 119 84 105Z'/></g><path fill='#e4c58e' d='M50 16L55 22L50 28L45 22ZM50 112L55 118L50 124L45 118ZM50 37L54 45L50 50L46 45ZM50 90L54 95L50 103L46 95Z'/>${houseMark()}</svg>`;
 // All detail is rotationally symmetric, so a face-down card gives no orientation cue.
 const editions = {
-  red:['#ffdbac','#bc7853','ruby'],
-  blue:['#def3ff','#88b4cc','tide'],
-  midnight:['#f6dd9a','#ad8846','royal']
+  red:['#ffdbac','#bc7853','claret'],
+  blue:['#def3ff','#88b4cc','atlantic'],
+  midnight:['#f6dd9a','#ad8846','midnight']
 };
-const pins = {
-  ruby:'M0 -7 5 0 0 7 -5 0Z',
-  tide:'M-7 -2Q-4 -6 0 -2T7 -2M-7 3Q-4 -1 0 3T7 3',
-  royal:'M0 -7C-3 -3 -7 -2 -6 2Q-5 6 -1 3L-2 6H2L1 3Q5 6 6 2C7 -2 3 -3 0 -7Z',
-  moon:'M3 -6A6 6 0 1 0 3 6Q-4 0 3 -6Z',
-  eclipse:'M-6 0A6 6 0 1 0 6 0A6 6 0 1 0 -6 0M-4 0A4 4 0 1 0 4 0A4 4 0 1 0 -4 0',
-  captain:'M-6 4 -7 -4 -3 0 0 -6 3 0 7 -4 6 4ZM-5 6H5'
-};
+// Original Shiphead vector illustrations. Repeat the scene at both ends of the card.
+function vignette(pin, edge, ink, trim) {
+  const rays = (count,step,shape) => Array.from({length:count},(_,i)=>
+    `<path transform="rotate(${(i-(count-1)/2)*step} 50 53)" d="${shape}"/>`).join('');
+  const star = 'M50 11L52 18L57 20L52 22L50 29L48 22L43 20L48 18Z';
+  switch(pin) {
+    case 'claret':
+      return `<g fill="${trim}">${rays(9,12,'M50 54L47 16L50 12L53 16Z')}</g>
+        <path fill="${edge}" stroke="${ink}" stroke-width="2" d="M50 16L74 40L50 64L26 40Z"/>
+        <path fill="${ink}" d="M50 22L67 40H33L50 58ZM50 40H67L50 58Z"/>`;
+    case 'atlantic':
+      return `<circle cx="50" cy="37" r="23" fill="${trim}" opacity=".42"/>
+        <path d="M49 13H68L60 17L68 21H49ZM47 18V44H24Q39 35 47 18ZM51 23Q65 29 72 44H51Q56 35 51 23Z"/>
+        <path fill="${trim}" d="M18 46H82L70 54Q50 48 30 54Z"/>
+        <path stroke="${ink}" stroke-width="2" fill="none" d="M12 54Q22 60 34 55T56 55T78 55L88 53"/>`;
+    case 'midnight':
+      return `<circle cx="50" cy="70" r="34" stroke="${trim}" stroke-dasharray="2 3" stroke-width="5" fill="none"/>
+        <path d="M13 26L43 43L50 10L57 43L87 26L73 59H27Z"/>
+        <path fill="${trim}" d="M50 10V53L57 43ZM13 26L33 54L40 49ZM87 26L60 50L57 43Z"/>`;
+    case 'tide':
+      return `<path fill="${trim}" d="M10 54C31 52 29 13 57 14Q80 13 81 35C66 21 53 41 88 47L88 60H10Z"/>
+        <path d="M11 48C32 43 27 13 55 12Q82 10 83 35L74 28L74 36Q62 20 56 39Q52 46 66 49C40 50 54 19 68 23C37 17 43 52 11 48Z"/>
+        <path fill="${edge}" d="M10 56Q35 56 46 36Q43 58 85 53Q74 56 89 61H10Z"/>`;
+    case 'ruby':
+      return `<g fill="${trim}">${rays(13,12,'M50 51L47 9H53Z')}</g>
+        <circle cx="50" cy="48" r="21" stroke="${edge}" stroke-width="3"/>
+        <path fill="${edge}" d="M10 50L23 36L37 49L46 42L56 51L76 31L90 45V70H10Z"/>
+        <path fill="${trim}" d="M10 50L23 36L20 47L37 49ZM56 51L76 31L73 41L84 46Z"/>`;
+    case 'eclipse':
+      return `<circle cx="50" cy="35" r="22" fill="${trim}"/><circle cx="50" cy="35" r="19"/>
+        <circle cx="54" cy="32" r="17" fill="${edge}"/>
+        <ellipse cx="50" cy="35" rx="39" ry="9" transform="rotate(-23 50 35)" fill="none" stroke="${ink}" stroke-width="2"/>
+        <circle cx="78" cy="17" r="4"/>`;
+    case 'royal':
+      return `<path d="M50 14C38 25 21 30 24 43Q29 55 46 46L42 55H58L54 46Q71 55 76 43C79 30 62 25 50 14Z"/>
+        <path fill="${edge}" d="M38 33L45 37L50 27L55 37L62 33L59 43H41Z"/>
+        <path fill="${trim}" d="M13 15L33 19L17 29L22 23ZM87 15L67 19L83 29L78 23Z"/>`;
+    case 'moon':
+      return `<path d="M59 15A18 18 0 1 0 68 39A15 15 0 0 1 59 15Z"/>
+        <path fill="${trim}" d="M11 48L23 32L40 48L53 50L77 31L89 48ZM11 51H89L76 54H20Z"/>
+        <path transform="translate(47 8) scale(.5)" d="${star}"/>`;
+    case 'captain':
+      return `<g fill="${trim}" stroke="${edge}" stroke-width="1.4">${rays(9,15,'M50 52Q33 12 50 12Q67 12 50 52Z')}</g>
+        <circle cx="50" cy="39" r="13" fill="${edge}" stroke="${ink}" stroke-width="2"/>
+        <circle cx="46" cy="35" r="4"/><path d="M14 42Q50 66 86 42Q50 76 14 42Z"/>`;
+    default: return '';
+  }
+}
+
 export function engravedBack(bg, edge, ink, trim, pin) {
-  const wave = pin==='tide' || pin==='moon';
-  const facets = pin==='royal' || pin==='captain';
-  const tiles = wave ? 'M-6 6Q0 -4 6 6T18 6M-6 10Q0 0 6 10T18 10' :
-    facets ? 'M0 0 6 6 12 0M0 6 6 12 12 6' : 'M0 6Q6 6 6 0Q6 6 12 6Q6 6 6 12Q6 6 0 6Z';
-  const frame = facets ? 'M10 20 20 10H80L90 20V120L80 130H20L10 120Z' :
-    'M10 24Q24 24 24 10H76Q76 24 90 24V116Q76 116 76 130H24Q24 116 10 116Z';
-  const petals = Array.from({length:12},(_,i)=>
-    '<ellipse rx="19" ry="33" transform="rotate('+i*15+')"/>').join('');
-  const end = `<path d="M21 31Q50 8 79 31M21 34Q50 11 79 34" stroke="${trim}" stroke-width=".75" fill="none"/>
-    <path transform="translate(50 28) scale(.79)" d="${pins[pin]}" fill-rule="evenodd" fill="${wave && pin==='tide'?'none':ink}" stroke="${ink}" stroke-width="1.5"/>`;
+  const scene = vignette(pin,edge,ink,trim);
   const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 140">
-    <defs><radialGradient id="shade"><stop stop-color="${bg}"/><stop offset="1" stop-color="${edge}"/></radialGradient>
-    <pattern id="tile" width="12" height="12" patternUnits="userSpaceOnUse" x="2" y="4"><path fill="none" stroke="${trim}" stroke-width=".65" d="${tiles}"/></pattern></defs>
+    <defs><radialGradient id="shade"><stop stop-color="${bg}"/><stop offset="1" stop-color="${edge}"/></radialGradient></defs>
     <rect width="100" height="140" rx="9" fill="#f5efdf"/>
     <rect x="4" y="4" width="92" height="132" rx="6" fill="url(#shade)"/>
-    <rect x="8" y="8" width="84" height="124" rx="4" fill="url(#tile)" fill-opacity=".34" stroke="${ink}" stroke-width="1.2"/>
-    <path d="${frame}" stroke="${trim}" fill="none"/>
-    <g transform="translate(50 70)" stroke="${trim}" stroke-width=".72" fill="none">${petals}
-      <circle r="26" fill="${edge}" stroke="${ink}" stroke-width="1.4"/>
-      <circle r="23" stroke-dasharray="1 2"/></g>
-    ${end}<g transform="rotate(180 50 70)">${end}</g>${houseMark(ink,'#fff8e7')}</svg>`;
+    <g fill="${ink}">${scene}<g transform="rotate(180 50 70)">${scene}</g></g>
+    <rect x="8" y="8" width="84" height="124" rx="4" fill="none" stroke="${trim}" stroke-width="1.5"/>
+    <path fill="${edge}" stroke="${ink}" stroke-width="1.5" d="M10 70L28 53H72L90 70L72 87H28Z"/>
+    <path fill="${trim}" d="M14 70L21 66L25 70L21 74ZM86 70L79 66L75 70L79 74Z"/>
+    ${houseMark(ink,'#fff8e7')}</svg>`;
   return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
 }
+
 export function backURI(k) {
   return Object.hasOwn(editions,k) ? engravedBack(...BACKS[k],...editions[k]) :
     'url("data:image/svg+xml,' + encodeURIComponent(SHIP_BACK) + '")';

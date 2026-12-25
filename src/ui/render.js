@@ -329,6 +329,26 @@ function render() {
     cue.style.top = (a.cy + b.cy) / 2 + 'px';
     cue.style.setProperty('--angle', Math.atan2(b.cx - a.cx, a.cy - b.cy) + 'rad');
   }
+  // Use the final card coordinates, never a moving DOM rect. Reserve a strip
+  // directly above the hand by lifting the inactive table into the old strip.
+  const group = myTurn ? store.ui.sel.map(id => pos[id]).filter(Boolean) : [];
+  const floating = group.length > 1 && !g.follow;
+  let playY = L.btnY;
+  if (floating && z === 'hand' && Shed.playPool(g, me).length === me.hand.length) {
+    const top = Math.min(...me.hand.map(c => pos[c.id]).filter(Boolean).map(p =>
+      p.cy - store.ch * p.s / 2 - Math.abs(Math.sin(p.rot * Math.PI / 180)) * store.cw / 2));
+    const room = top - 57 - L.btnY;
+    const scale = Math.min(1, room / (1.22 * store.ch));
+    if (scale >= .48) {
+      playY = top - 52;
+      for (const c of me.up.concat(me.down)) {
+        const p = pos[c.id];
+        if (!p) continue;
+        p.cy = L.btnY + (p.cy - L.meTableCy + store.ch / 2) * scale;
+        p.s *= scale;
+      }
+    }
+  }
   const cascade = pickupOrder(pos);
   const tapIds = new Set(), dimIds = new Set();
   Object.keys(store.els).forEach(id => {
@@ -493,6 +513,21 @@ function render() {
     $('#bPlay').classList.toggle('primary', true);
   }
   $('#bAll').classList.add('hidden');
+  const play = $('#bPlay');
+  $('#actions').style.pointerEvents = floating ? 'none' : '';
+  play.style.pointerEvents = floating ? 'auto' : '';
+  play.style.position = floating ? 'absolute' : '';
+  play.style.left = play.style.top = '';
+  if (floating) {
+    const xs = group.map(p => p.cx);
+    const center = (Math.min(...xs) + Math.max(...xs)) / 2;
+    const width = play.offsetWidth;
+    let x = Math.max(10, Math.min(center - width / 2, table.clientWidth - width - 10));
+    if (cb?.offsetWidth && playY + play.offsetHeight > cb.offsetTop && playY < cb.offsetTop + cb.offsetHeight)
+      x = Math.min(x, cb.offsetLeft - width - 6);
+    play.style.left = Math.max(10, x) + 'px';
+    play.style.top = playY - L.btnY + 'px';
+  }
   const mustPick = myTurn && z !== 'down' && !Shed.canAnyPlay(g, 0);
   $('#bPick').classList.toggle('hidden', !mustPick || z === 'up' && me.up.length > 1);
   $('#bPick').textContent = z === 'up' ? 'Take card + pile' : 'Pick up pile';

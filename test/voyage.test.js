@@ -7,6 +7,7 @@ const fs = require('node:fs');
 function profile(p) {
   const src = fs.readFileSync(require.resolve('../src/ui/profile.js'),'utf8');
   const modules = {
+    './friends.js': {recordDuel(){}},
     './cup.mjs': {advanceCup(){}, duel(){}, observe(){}},
     './state.js': {store:{P:{list:[p], cur:p.id}}, save(){}},
     './dom.js': {esc:String,$:()=>({style:{}, setAttribute(){}})},
