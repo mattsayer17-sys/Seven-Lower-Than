@@ -75,6 +75,13 @@ export function watchFriends(t, screen, openInvite, code, identify, scores = {})
   const box = $('#friendBox'), modal = $('#modal');
   const home = screen === 'home', lobby = screen === 'lobby', available = !lobby;
   const panel = $('#friendPanel');
+  const detail = home && $('#hOnline small');
+  const defaultDetail = detail?.textContent;
+  function resetHome() {
+    if (!detail) return;
+    detail.textContent = defaultDetail;
+    detail.parentElement.classList.remove('friendsHere');
+  }
   const away = () => {
     if (t.uid && !disabled(t)) t.call({op:'friends',action:'away'}).catch(() => {});
   };
@@ -118,9 +125,13 @@ export function watchFriends(t, screen, openInvite, code, identify, scores = {})
     if (!lobby) html += requests.map(requestCard).join('');
     if (home) {
       const waiting = friends.filter(x=>x.sent);
-      const detail = $('#hOnline small');
-      detail?.parentElement.closest('#hOnline')?.classList.toggle('friendsHere', online.length > 0);
-      if (detail) detail.textContent = waiting.length ? 'Waiting for ' + waiting[0].name + (waiting.length>1?' + '+(waiting.length-1):'') : online.length ? online.length + (online.length === 1 ? ' friend online' : ' friends online') : 'Invite a friend or join by code';
+      if (detail) {
+        detail.parentElement.classList.toggle('friendsHere', invites.length > 0 || online.length > 0);
+        const summary = invites.length ? invites.length + (invites.length === 1 ? ' invitation' : ' invitations') :
+          waiting.length ? 'Waiting for ' + waiting[0].name + (waiting.length>1?' + '+(waiting.length-1):'') :
+          online.length ? online.length + (online.length === 1 ? ' friend online' : ' friends online') : 'Invite a friend or join by code';
+        if (detail.textContent !== summary) detail.textContent = summary;
+      }
     } else if (lobby) {
       const here = seats.filter(x => !x.bot && x.id !== t.uid);
       modal.querySelectorAll('.seatFriend').forEach(slot => {
@@ -149,7 +160,12 @@ export function watchFriends(t, screen, openInvite, code, identify, scores = {})
         availableFriends.map(x=>row(x,x.sent ? 'Invited' :
           '<button class="btn sm primary" data-quick-invite>Invite</button>',x.state,scores['h:' + x.id])).join('');
       if (quick && quick.dataset.view !== rows) { quick.innerHTML = rows; quick.dataset.view = rows; }
-      if ($('#newPlayers')) $('#newPlayers').innerHTML = hidden || looking ? '' : button('look','Open to new players · 10 min');
+      const newPlayers = $('#newPlayers');
+      const look = hidden || looking ? '' : button('look','Open to new players · 10 min');
+      if (newPlayers && newPlayers.dataset.view !== look) {
+        newPlayers.innerHTML = look;
+        newPlayers.dataset.view = look;
+      }
       $('#friendSummary').textContent = 'Add & manage friends' + (online.length ? ' · ' + online.length + ' online' : '');
       const contents = (sent.length ? '<h3>Sent requests</h3>' + sent.map(x=>row(x,button('cancel_request','Cancel'),'Waiting for a reply')).join('') : '') +
         (recent?.length ? '<h3>Recently played</h3>' + recent.map(x => row(x,button('request','Add friend'),'')).join('') : '') +
@@ -181,6 +197,12 @@ export function watchFriends(t, screen, openInvite, code, identify, scores = {})
   async function refresh(action, peer) {
     if (!active() || document.hidden || busy || disabled(t)) return;
     if (!t.uid) {
+      if (home && data) {
+        data = null;
+        box.innerHTML = '';
+        delete box.dataset.view;
+        resetHome();
+      }
       if (panel) $('#friendList').textContent = 'Join or make a table to start adding friends.';
       if (panel && $('#newPlayers')) $('#newPlayers').innerHTML = button('look','Open to new players · 10 min');
       return;
@@ -229,6 +251,7 @@ export function watchFriends(t, screen, openInvite, code, identify, scores = {})
       if (n !== seq || !active()) return;
       if (!action) {
         data = null;
+        resetHome();
         modal.querySelectorAll('.seatFriend').forEach(slot=>{ slot.innerHTML=''; delete slot.dataset.view; });
         box.innerHTML = ''; delete box.dataset.view;
         if (lobby && $('#lobbyInbox')) { $('#lobbyInbox').innerHTML=''; delete $('#lobbyInbox').dataset.view; }
@@ -276,7 +299,10 @@ export function watchFriends(t, screen, openInvite, code, identify, scores = {})
     finally { if (b.isConnected) { b.disabled = false; b.textContent = label; } }
   }
   const visibility = () => {
-    if (!document.hidden) return refresh();
+    if (!document.hidden) {
+      if (t.uid) draw();
+      return refresh();
+    }
     clearTimeout(timer);
     away();
   };

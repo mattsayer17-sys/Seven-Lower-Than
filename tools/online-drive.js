@@ -33,17 +33,22 @@ function decide(g, seen) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   const db = new FakeDb();
+  const rematchTest = process.argv.includes('--rematch');
+  let failLeave = false, starts = 0, missingHand = false;
   db.revealMs=0; // test clock
   let holdPlay, holdBlind, blindCalls=0;
   const view = (uid, code) => { const r = db.t.shed_views.find(x => x.code === code && x.user_id === uid); return r ? { version: r.version, view: JSON.parse(JSON.stringify(r.view)) } : null; };
   await page.exposeFunction('__bridge', async (op, arg) => {
     if (op === 'call') {
+      if (arg.op === 'leave' && failLeave) { failLeave = false; throw new Error('Network interrupted'); }
+      if (arg.op === 'start') starts++;
       if (arg.op === 'act' && arg.action.type === 'blind') blindCalls++;
       if (holdBlind && arg.op === 'act' && arg.action.type === 'blind') await holdBlind;
       const result = await handle(db, 'ui', arg);
       if (holdPlay && arg.op === 'act' && arg.action.type === 'play') await holdPlay;
       return result;
     }
+    if (op === 'view' && missingHand) { missingHand = false; return null; }
     if (op === 'view') return view('ui', arg);
     if (op === 'lobby') return lobbyOf(db, arg);
     if (op === 'mine') return mineOf(db, 'ui');
@@ -130,6 +135,8 @@ function decide(g, seen) {
     await until(() => window.__ms && window.__ms.game() && !window.__ms.ui().busy, 'game ready');
     await ev(s => { window.__boardVisits = new Map(); window.__ms.setSettings({format:'house',...s}); }, settings);
     if (motion) {
+      await until(() => !!document.querySelector('#skipNickname, #hOnline'), 'first launch');
+      await ev(() => document.querySelector('#skipNickname')?.click());
       await until(() => !!document.querySelector('#hOnline') && !document.querySelector('#boot'), 'home online action');
       await click('#hOnline');
     } else {
@@ -146,6 +153,18 @@ function decide(g, seen) {
     if(process.argv.includes('--races')) await ev(()=>{
       window.Capacitor={isNativePlatform:()=>true,Plugins:{ShipNative:{shareInvite:async ({text})=>{window.invite=text;}}}};
     });
+    if (rematchTest) {
+      await click('#olMake');
+      await until(() => !!document.querySelector('#olLeave'), 'temporary lobby');
+      failLeave = true;
+      await click('#olLeave');
+      await until(() => document.querySelector('#olLeave')?.textContent === 'Retry leave', 'leave retry');
+      assert.equal(mineOf(db,'ui').length,1);
+      await click('#olLeave');
+      await until(() => !!document.querySelector('#olMake'), 'confirmed leave');
+      assert.equal(mineOf(db,'ui').length,0);
+      ok('Interrupted leave keeps the lobby open until a retry succeeds');
+    }
     await click('#olMake');
     await until(() => /Table [A-Z2-9]{5}/.test(document.querySelector('.sheet h2').textContent), 'waiting room');
     const code = (await text('.sheet h2')).replace('Table ', '').trim();
@@ -447,7 +466,25 @@ function decide(g, seen) {
     }
     await until(() => window.__ms.game().phase === 'over', 'game over');
     if (!reloadAt) assert.equal(await ev(() => window.__ms.remote().playResyncs), 0);
-    await until(() => /Back to online/.test(document.querySelector('#modal').textContent) && /Rematch/.test((document.querySelector('#again') || {}).textContent || ''), 'over sheet');
+    if (rematchTest) {
+      await until(() => !!document.querySelector('#instantRematch') || !!document.querySelector('#again'), 'rematch action');
+      await ev(() => (document.querySelector('#instantRematch') || document.querySelector('#again')).click());
+      await until(() => /Waiting for your opponent/.test(document.querySelector('#olStatus')?.textContent), 'automatic rematch offered');
+      const next = lobbyOf(db,code).next;
+      assert.equal(lobbyOf(db,next).status,'lobby');
+      assert.equal(starts,1);
+      missingHand = true;
+      const reply = await handle(db,bots[0].uid,{op:'rematch',code});
+      assert.equal(reply.body.code,next);
+      await until(id => window.__ms.game().matchCode === id && window.__ms.game().phase === 'swap' && !window.__ms.ui().intro, 'second deal',next);
+      assert.equal(starts,2);
+      assert.equal(missingHand,false);
+      assert.deepEqual(lobbyOf(db,next).rules,lobbyOf(db,code).rules);
+      assert.equal(await cardCount(),52);
+      ok('Both opted in, one automatic start, unchanged rules and all 52 cards after a delayed hand');
+      return;
+    }
+    await until(() => /Back to online/.test(document.querySelector('#modal').textContent) && /Rematch|Revenge match/.test((document.querySelector('#again') || {}).textContent || ''), 'over sheet');
     assert.equal(await cardCount(), 52);
     ok(label + ': played to the end in ' + moves + ' moves, over sheet offers Rematch and Back to online');
     if (nBots === 1) {

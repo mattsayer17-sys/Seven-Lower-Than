@@ -1,3 +1,4 @@
+import { houseMark, backURI } from './deck-art.mjs';
 import { prof, voyage, treasure, treasureSummary, secretsHTML } from './profile.js';
 import { showModal, hideModal } from './sheets.js';
 import { $, esc } from './dom.js';
@@ -50,6 +51,7 @@ export function selected(kind) {
 export const celebration=()=>selected('win');
 
 function artwork(x) {
+  if (x.id==='base') return backURI('shiphead');
   const [bg,ink,trim]=x.colors;
   const pattern=x.id==='tide' ? 'M0 6Q3 1 6 6T12 6' : x.id==='eclipse' ? 'M0 6A6 6 0 1 1 12 6A6 6 0 1 1 0 6' : 'M6 0L12 6 6 12 0 6Z';
   const mark=({moon:'☾',tide:'⚓',ruby:'♦',eclipse:'☾',royal:'♠',captain:'♛'})[x.id] || 'SH';
@@ -59,7 +61,12 @@ function artwork(x) {
     <rect x="9" y="9" width="82" height="122" rx="4" fill="none" stroke="${trim}"/>
     <path d="M50 21L84 70 50 119 16 70Z" fill="${bg}" stroke="${ink}" stroke-width="2"/>
     <circle cx="50" cy="70" r="25" fill="${bg}" stroke="${trim}"/>
-    <text x="50" y="80" text-anchor="middle" font-family="serif" font-size="30" fill="${ink}">${mark}︎</text></svg>`;
+    <circle cx="50" cy="70" r="28" fill="none" stroke="${ink}" stroke-dasharray="1 3"/>
+    ${houseMark(ink,'#fff8e4')}
+    <g text-anchor="middle" font-family="serif" font-size="15" fill="${ink}">
+      <text x="50" y="25">${mark}︎</text>
+      <text x="50" y="25" transform="rotate(180 50 70)">${mark}︎</text>
+    </g></svg>`;
   return 'url("data:image/svg+xml,'+encodeURIComponent(svg)+'")';
 }
 export function applyCollection() {

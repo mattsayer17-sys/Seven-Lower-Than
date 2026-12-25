@@ -952,6 +952,17 @@ function showInvite(code) {
 function showWaiting(c, rematching = false) {
   stopLobby();
   const code = c.code;
+  const previous = rematching && store.game;
+  let autoDeal = previous?.seats?.length === 2 && !previous.bots?.length && !previous.left?.length;
+  let leaving = false, starting = false, loading = false, checkingLeave = false;
+  const sameRules = rules => {
+    // The server stores options in the lobby and expanded rules in a game.
+    // JSONB can reorder keys. Joker games also include the player count.
+    const sorted = (_, v) => v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.keys(v).sort().map(k => [k,v[k]])) : v;
+    return JSON.stringify({...previous.rules,players:2},sorted) ===
+      JSON.stringify({...Shed.makeRuleset(rules),players:2},sorted);
+  };
   // One job per screen: the status line says what happens next, Start stays in reach at the bottom,
   // and the rules and the vote form are folded away until someone wants them.
   showModal('<h2>Table ' + esc(code) + '</h2><p class="olstatus" id="olStatus" role="status">Getting the table…</p>' +
@@ -977,7 +988,13 @@ function showWaiting(c, rematching = false) {
     showWaiting(next);
   },code);
   $('#olGotIt').onclick = () => { $('#olRulesBox').open = false; };
-  const act = fn => async () => { note(''); try { await fn(); } catch (e) { note(friendly(e)); } tick(); };
+  const act = fn => async () => {
+    if (starting || leaving || loading) return;
+    autoDeal = false; // Editing this table switches back to a manual start.
+    note('');
+    try { await fn(); } catch (e) { if (seats.isConnected) note(friendly(e)); }
+    tick();
+  };
   const choices = Array.from(document.querySelectorAll('#olFormats button'));
   let proposing = false;
   for (const choice of choices) choice.onclick = act(async () => {
@@ -991,13 +1008,17 @@ function showWaiting(c, rematching = false) {
   $('#tblPropose').onclick = act(async () => { const ch = cur && readChange(cur.rules); if (ch) await c.propose(ch); });
   const tick = async () => {
     if (!seats.isConnected) { if (lobbyTimer === timer) stopLobby(); return; }
+    if (leaving || starting || loading) return;
     const seq = ++request;
     let lob;
     try { lob = await c.t.lobby(code); } catch (e) { if (seats.isConnected && seq === request) note(friendly(e)); return; }
-    if (!seats.isConnected || seq < applied) return;
+    if (!seats.isConnected || seq < applied || leaving || starting || loading) return;
     applied = seq;
+    if (checkingLeave && !lob?.seats.some(s => s.id === c.t.uid)) { stopLobby(); return showOnline(); }
     if (!lob) { stopLobby(); return showOnline(), note('That table has closed'); }
     const host = c.t.uid === lob.host;
+    if (autoDeal && (!host || lob.vote || proposing || lob.seats.length > 2 ||
+        lob.seats.some(s => s.bot || !previous.seats.includes(s.id)) || !sameRules(lob.rules))) autoDeal = false;
     const roster = lob.seats.map(s => '<div class="row seatRow"><span><b>' + esc(s.name) + '</b>' + (s.id === c.t.uid ? ' · you' : '') + (s.bot ? ' · computer' : s.id === lob.host ? ' · host' : '') + '</span>' +
       (s.bot && host ? '<button class="linkbtn" data-unbot="' + esc(s.id) + '" aria-label="Remove ' + esc(s.name) + '">Remove</button>' :
         !s.bot && s.id !== c.t.uid ? '<span class="seatFriend" data-peer="' + esc(s.id) + '"></span>' : '') + '</div>').join('') +
@@ -1020,6 +1041,7 @@ function showWaiting(c, rematching = false) {
       : !mine ? 'You\'re in. Waiting for ' + hostName + ' to start'
       : guests.length ? guests.map(s => s.name).join(', ') + ' joined. Ready to start.'
       : others.length ? 'Ready to start. You can still invite friends.'
+      : autoDeal ? 'Waiting for your opponent. The rematch starts when they join.'
       : rematching ? 'Rematch requested. Waiting for players to join.' : 'Waiting for a friend to join';
     if ($('#olStatus').textContent !== status) $('#olStatus').textContent = status;
     const invite = $('#olInv');
@@ -1075,16 +1097,59 @@ function showWaiting(c, rematching = false) {
     $('#olLeave').classList.toggle('wide', !mine);
     $('#olStart').disabled = lob.seats.length < 2 || !!lob.vote;
     if (lob.status === 'playing' || lob.status === 'over') {
-      stopLobby();
-      const res = await c.t.view(code);
-      if (res && seats.isConnected) startGame(c, code, res);
+      // The server marks the game playing before publishing either hand.
+      // Keep polling until our own view is available, even after a network error.
+      loading = true;
+      $('#olLeave').disabled = $('#olStart').disabled = true;
+      $('#olStatus').textContent = 'Getting your cards…';
+      try {
+        const res = await c.t.view(code);
+        if (res && seats.isConnected) { stopLobby(); startGame(c, code, res); }
+      } catch (e) { if (seats.isConnected) note(friendly(e)); }
+      finally { loading = false; }
+    } else if (autoDeal && lob.status === 'lobby' && lob.seats.length === 2 &&
+        previous.seats.every(id => lob.seats.some(s => s.id === id)) && !document.hidden) {
+      await start();
     }
   };
   $('#olPark').title = 'Keep this table open. Return through Play friends.';
   $('#olPark').parentElement.insertAdjacentHTML('beforebegin','<small style="flex-basis:100%;text-align:center">Home keeps your seat. Leave gives it up.</small>');
   $('#olPark').onclick = () => { stopLobby(); showHome(); };
-  $('#olLeave').onclick = async () => { stopLobby(); try { await c.leave(); } catch (e) {} showOnline(); };
-  $('#olStart').onclick = async () => { note(''); try { await c.start(); tick(); } catch (e) { note(friendly(e)); } };
+  const leave = $('#olLeave'), startButton = $('#olStart');
+  leave.onclick = async () => {
+    if (leaving || starting || loading) return;
+    autoDeal = false;
+    leaving = leave.disabled = startButton.disabled = true;
+    applied = ++request;
+    note('');
+    $('#olStatus').textContent = 'Leaving…';
+    try {
+      await c.leave();
+      if (seats.isConnected) { stopLobby(); showOnline(); }
+    } catch {
+      if (!seats.isConnected) return;
+      checkingLeave = true;
+      leaving = leave.disabled = false;
+      leave.textContent = 'Retry leave';
+      note('Couldn’t confirm you left. Check your connection and retry.');
+      tick();
+    }
+  };
+  const start = async () => {
+    if (leaving || starting || loading) return;
+    autoDeal = false;
+    starting = leave.disabled = startButton.disabled = true;
+    applied = ++request;
+    note('');
+    $('#olStatus').textContent = 'Dealing…';
+    try { await c.start(); }
+    catch (e) { if (seats.isConnected) note(friendly(e)); }
+    finally {
+      starting = leave.disabled = false;
+      if (seats.isConnected) tick();
+    }
+  };
+  startButton.onclick = start;
   const timer = lobbyTimer = setInterval(tick, POLL);
   const resume = () => { if (!document.hidden) tick(); };
   document.addEventListener('visibilitychange', resume);

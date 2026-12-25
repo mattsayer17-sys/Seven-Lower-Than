@@ -42,6 +42,14 @@ header{height:44px;flex:none;display:flex;align-items:center;justify-content:spa
 #wm{position:absolute;left:0;right:0;text-align:center;pointer-events:none;opacity:0;transition:opacity .9s;font-family:"Archivo Narrow","Archivo Condensed","Arial Narrow",Impact,sans-serif;font-weight:700;letter-spacing:.32em;color:rgba(227,197,142,.55);font-size:20px;z-index:1;text-shadow:0 1px 0 rgba(0,0,0,.4)}
 #wm small{display:block;margin-top:8px;font-family:inherit;font-weight:400;letter-spacing:.3em;font-size:11px;color:rgba(255,255,255,.35)}
 #table.blank #wm{opacity:1}
+/* Reuse the house wordmark as a faint felt imprint below the discard pile. */
+#table:not(.blank) #wm{opacity:.14;transform:translateY(calc(36px + var(--cw)*.86));text-shadow:none}
+#table:not(.blank) #wm small{display:none}
+#table:not(.blank) #wm .wmword{height:clamp(17px,5vw,27px)}
+#table:not(.blank) #wm::before,#table:not(.blank) #wm::after{
+  content:"";position:absolute;top:44%;width:min(12vw,68px);height:1px;background:#e3c58e}
+#table:not(.blank) #wm::before{right:calc(50% + clamp(46px,13vw,70px))}
+#table:not(.blank) #wm::after{left:calc(50% + clamp(46px,13vw,70px))}
 #table.hideui .lbl,#table.hideui #status,#table.hideui #msg,#table.hideui .badge,#table.hideui #dir{opacity:0}
 .lbl,#status,#msg,.badge,#dir{transition:opacity .2s}
 

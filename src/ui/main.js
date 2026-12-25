@@ -150,23 +150,25 @@ setInterval(async () => {
     const data=await social(getTransport(),'sync',false);
     if (document.hidden || document.querySelector('#modal:not(.hidden) #friendBox')) return;
     for (const [code,until] of noticed) if (until<Date.now()) noticed.delete(code);
-    const x=data.items.find(item=>item.invite && !noticed.has(item.invite));
-    if (x) {
-      noticed.set(x.invite,Date.now()+1000*x.seconds);
-      inviteNote(x.name+' invited you. Open Play friends.');
+    const fresh=data.items.filter(item=>item.invite && item.seconds > 0 && !noticed.has(item.invite));
+    if (fresh.length) {
+      for (const item of fresh) noticed.set(item.invite,Date.now()+1000*item.seconds);
+      inviteNote(fresh.length === 1 ? fresh[0].name+' invited you. Open Play friends.' :
+        fresh.length+' new invitations. Open Play friends.');
     }
   } catch { /* A missing connection must never interrupt a hand. */ }
   finally { checkingInvite=false; }
 },15000);
 // In the foreground iOS can suppress the system alert. Keep the table usable.
+let alertTimer;
 function inviteNote(message) {
-  if (document.getElementById('pendingAlert')) return;
-  const note = document.createElement('div');
+  const note = document.getElementById('pendingAlert') || document.createElement('div');
   note.id='pendingAlert';
   note.setAttribute('role','status');
   note.textContent=message;
-  document.body.appendChild(note);
-  setTimeout(()=>note.remove(),4500);
+  if (!note.isConnected) document.body.appendChild(note);
+  clearTimeout(alertTimer);
+  alertTimer = setTimeout(()=>note.remove(),4500);
 }
 push?.addListener?.('pushNotificationReceived', n => {
   if (n.data?.invite && !document.querySelector('#modal:not(.hidden) #friendBox'))

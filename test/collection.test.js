@@ -7,6 +7,7 @@ const fs = require('node:fs');
 function load(p, pack) {
   const code=transformSync(fs.readFileSync(require.resolve('../src/ui/collection.js'),'utf8'),{format:'cjs'}).code;
   const modules={
+    './deck-art.mjs':require('../src/ui/deck-art.mjs'),
     './profile.js':{prof:()=>p,voyage:()=>({xp:p.xp})},
     './state.js':{save(){}}, './saveprogress.js':{backupSoon(){}},
     './dom.js':{$:()=>null}
@@ -44,5 +45,14 @@ test('Stored flags and high XP cannot substitute for a verified pack',async()=>{
     await new Promise(resolve=>setImmediate(resolve));
     assert.equal(api.equip('felt','captain'),owned);
     assert.equal(api.selected('deck').id,owned?'captain':'base');
+  }
+});
+
+test('Every settings deck carries the house monogram and retains its colour',()=>{
+  const {BACKS,backURI,houseMark}=require('../src/ui/deck-art.mjs');
+  for (const [key,colors] of Object.entries(BACKS)) {
+    const svg=decodeURIComponent(backURI(key));
+    assert.ok(svg.includes(houseMark()));
+    assert.ok(svg.includes(colors[1]));
   }
 });

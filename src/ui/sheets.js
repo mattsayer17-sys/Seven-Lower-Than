@@ -1,3 +1,5 @@
+import { tableWin } from './tablewin.mjs';
+import { fxOn } from './fx.js';
 import { outcome, lossDetail } from './outcome.js';
 import { lastCard } from './last-card.js';
 import { wireReplay } from './replay.js';
@@ -135,6 +137,13 @@ function showOver() {
       return '<div class="row"><span>'+esc(i===0 ? scoreName() : g.players[i].name)+
         '<small>Burns '+Number(r.burns)+' · Skips '+Number(r.skips)+' · Biggest pickup '+Number(r.biggest)+'</small></span></div>';
     }).join('')+'</details>' : '';
+  const dealAgain = async ev => {
+    const b = ev.currentTarget;
+    if (b.dataset.busy) return;
+    b.dataset.busy = '1';
+    await beforeNextDeal();
+    if (b.isConnected && seen() && store.game === g) newGame();
+  };
   const results = () => {
     if (store.game !== g) return;
     const dh = g.meta && g.meta.daily ? resultHTML(g.meta.daily, g.meta.counted) : '';
@@ -161,13 +170,7 @@ function showOver() {
     showModal(body + voyageResultHTML(g) + extra + actions);
     wireReplay($('.resultActions'), lastCard(g, prof()?.name));
     // an ad break, when one is due, comes here: after the tap on Play again and before the deal, so it never meets a card tap
-    $('#again').onclick = g.online ? showOnline : async ev => {
-      const b = ev.currentTarget;
-      if (b.dataset.busy) return;
-      b.dataset.busy = '1';
-      await beforeNextDeal();
-      if (b.isConnected && seen() && store.game === g) newGame();
-    };
+    $('#again').onclick = g.online ? showOnline : dealAgain;
     if (!g.online) $('#endHome').onclick = showHome;
     $('#setup').onclick = () => showSetup('game', g.online ? showOnline : showHome);
     wireSaveNudge(showHome);
@@ -186,12 +189,15 @@ function showOver() {
   if (FAST) return results();
   // The hand must finish before the result takes over. Rematches never advance it.
   const previous = $('#modal').firstElementChild;
+  const burst = result === 'win' && !seen() && tableWin($('#fx'), celebration().colors, fxOn() ? store.settings.motion : 'off');
   setTimeout(() => {
+    if (burst) burst.remove();
     if (store.game !== g || (seen() && $('#modal').firstElementChild !== previous)) return;
     const victory = result === 'win', theme = celebration();
     showModal('<div class="endStory"><div class="endBadge"></div>' + outcome(result, sub) +
       '<div id="endHonours" aria-live="polite"></div>' +
-      (g.online && store.remote?.code ? '<button class="btn primary" id="instantRematch">Rematch</button>' : '') +
+      (g.online && store.remote?.code ? '<button class="btn primary" id="instantRematch">Rematch</button>' :
+        !g.online && !g.meta?.daily ? '<button class="btn primary" id="soloAgain">Play again</button>' : '') +
       '<button class="btn" id="toResults">View results</button></div>');
     const story = $('.endStory'), badge = story.querySelector('.endBadge');
     badge.textContent = victory ? 'First out' : result === 'safe' ? 'Safe this time' : 'Last at the table';
@@ -202,9 +208,11 @@ function showOver() {
         badge.animate([{transform:'scale(.86)',opacity:.4},{transform:'scale(1.12)'},{transform:'scale(1)'}],{duration:850});
     }
     const current = () => story.isConnected && seen() && store.game === g;
-    const finish = () => { if (current()) results(); };
+    const finish = () => { if (current() && !solo?.dataset.busy) results(); };
     $('#toResults').onclick = finish;
     const instant = $('#instantRematch');
+    const solo = $('#soloAgain');
+    if (solo) solo.onclick = dealAgain;
     if (instant) instant.onclick = () => {
       if (!current() || !store.remote?.code) return;
       results();
@@ -215,7 +223,7 @@ function showOver() {
         '<p>' + ordinal(meIdx + 1) + ' of ' + g.players.length + '</p>';
     }, 2000);
     setTimeout(finish,5000);
-  },1000);
+  },burst && fxOn() && store.settings.motion !== 'fast' ? 1550 : 1000);
 }
 
 function showLegend() {
