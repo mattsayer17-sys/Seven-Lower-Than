@@ -1,3 +1,4 @@
+import { lockStamp } from './lockstamp.js';
 import { carryReplay, rememberPlay } from './last-card.js';
 import { backupSoon } from './saveprogress.js';
 import { anonId, offlineReview, pauseUploads, resumeUploads } from './feedback.js';
@@ -290,6 +291,7 @@ function makeRemote(client, code) {
         if (action.type === 'ready') countRules(ui);
         r.inflight--;
         pollSoon();
+        if (action.type === 'ready' && store.remote === r && store.ui === ui) lockStamp();
       }, fail);
       return;
     }

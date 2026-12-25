@@ -1,3 +1,4 @@
+import { cpuNames } from './solo67.mjs';
 import { dealTiming, stopFlight } from './card-motion.js';
 import { backupSoon } from './saveprogress.js';
 import { trackStart } from './feedback.js';
@@ -68,9 +69,7 @@ function newGame(o) {
     players: n,
     seed,
     humans: [true].concat(Array(n - 1).fill(false)),
-    names: ['You'].concat(Array.from({
-      length: n - 1
-    }, (_, i) => n === 2 ? 'CPU' : 'CPU ' + (i + 1)))
+    names: ['You', ...cpuNames.slice(0, n - 1)]
   });
   store.game.meta = {
     lobby: !!o.lobby,

@@ -1,3 +1,4 @@
+import { cpuNames } from './solo67.mjs';
 import { backURI } from './deck-art.mjs';
 import { selected, equip } from './collection.js';
 import Shed from '../engine.js';
@@ -82,7 +83,7 @@ function showSetup(tab, back) {
   const drawLv = () => {
     $('#lv').innerHTML = Array.from({
       length: store.settings.players - 1
-    }, (_, i) => '<div class="row lvrow"><span>' + (store.settings.players === 2 ? 'CPU' : 'CPU ' + (i + 1)) + '</span><div class="seg mini" data-i="' + i + '">' + ['easy', 'normal', 'hard'].map(k => '<button data-k="' + k + '" class="' + (store.settings.cpu[i] === k ? 'on' : '') + '">' + (k === 'normal' ? 'Medium' : k[0].toUpperCase() + k.slice(1)) + '</button>').join('') + '</div></div>').join('');
+    }, (_, i) => '<div class="row lvrow"><span>' + cpuNames[i] + ' · CPU' + '</span><div class="seg mini" data-i="' + i + '">' + ['easy', 'normal', 'hard'].map(k => '<button data-k="' + k + '" class="' + (store.settings.cpu[i] === k ? 'on' : '') + '">' + (k === 'normal' ? 'Medium' : k[0].toUpperCase() + k.slice(1)) + '</button>').join('') + '</div></div>').join('');
     document.querySelectorAll('#lv .seg button').forEach(b => b.onclick = () => {
       const i = +b.parentNode.dataset.i;
       store.settings.cpu[i] = b.dataset.k;

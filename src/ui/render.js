@@ -1,3 +1,4 @@
+import { swapHint } from './solo67.mjs';
 import { moveCard, pickupOrder } from './card-motion.js';
 import Shed from '../engine.js';
 import { $, table } from './dom.js';
@@ -31,6 +32,9 @@ function computeLayout(model = store, replay = false) {
   const notch = lesson ? parseFloat(getComputedStyle(table).paddingTop) || 0 : 0;
   const narration = lesson ? (W <= 365 ? 128 : 120) : 0;
   if (lesson) model.cw = Math.max(32, Math.min(W / 4.85, (H - notch - 102 - narration) / 4.32 / 1.4, maxCard));
+  // Leave enough vertical room for three rows, including a raised selection.
+  if (me.hand.length > 1 && (W - 14 - model.cw * .86) / (me.hand.length - 1) < 38)
+    model.cw = Math.min(model.cw, Math.max(floorCw, (H - 255) / 5.8));
   model.ch = model.cw * 1.4;
   if (!replay) table.style.setProperty('--cw', model.cw + 'px');
   const L = {
@@ -329,24 +333,30 @@ function render() {
     cue.style.top = (a.cy + b.cy) / 2 + 'px';
     cue.style.setProperty('--angle', Math.atan2(b.cx - a.cx, a.cy - b.cy) + 'rad');
   }
-  // Use the final card coordinates, never a moving DOM rect. Reserve a strip
-  // directly above the hand by lifting the inactive table into the old strip.
+  // Reserve one thumb row across the width. A tall fan needs its controls
+  // underneath it, never above three rows next to the pile. Use destination
+  // coordinates so selection and animations cannot move the row mid-tap.
   const group = myTurn ? store.ui.sel.map(id => pos[id]).filter(Boolean) : [];
-  const floating = group.length > 1 && !g.follow;
-  let playY = L.btnY;
-  if (floating && z === 'hand' && Shed.playPool(g, me).length === me.hand.length) {
-    const top = Math.min(...me.hand.map(c => pos[c.id]).filter(Boolean).map(p =>
-      p.cy - store.ch * p.s / 2 - Math.abs(Math.sin(p.rot * Math.PI / 180)) * store.cw / 2));
-    const room = top - 57 - L.btnY;
-    const scale = Math.min(1, room / (1.22 * store.ch));
-    if (scale >= .48) {
-      playY = top - 52;
-      for (const c of me.up.concat(me.down)) {
-        const p = pos[c.id];
-        if (!p) continue;
-        p.cy = L.btnY + (p.cy - L.meTableCy + store.ch / 2) * scale;
-        p.s *= scale;
-      }
+  const hand = me.hand.map(c => pos[c.id]).filter(p => p?.zone === 'hand');
+  const dock = !!store.ui.handRaise || !hand.length;
+  let actionY = L.H - 54;
+  if (hand.length && !store.ui.drag?.active) {
+    if (dock) {
+      const lift = Math.max(0, L.meHandCy + store.ch / 2 - actionY + 8);
+      for (const p of hand) p.cy -= lift;
+      L.meHandCy -= lift;
+    } else {
+      actionY = L.meHandCy - store.ch * .8 - 54;
+    }
+    // Preserve a gap between the face-up row and the nearest selected card.
+    const bottom = dock ? L.meHandCy - store.ui.handRaise - store.ch * .8 : actionY;
+    const top = L.btnY + 9;
+    const scale = Math.min(1, Math.max(.32, (bottom - top - 5) / (store.ch * 1.22)));
+    for (const c of me.up.concat(me.down)) {
+      const p = pos[c.id];
+      if (!p || (p.zone !== 'up' && p.zone !== 'down')) continue;
+      p.cy = top + (p.cy - L.meTableCy + store.ch / 2) * scale;
+      p.s *= scale;
     }
   }
   const cascade = pickupOrder(pos);
@@ -444,7 +454,10 @@ function render() {
     }
     l.querySelector('.nm').textContent = p.name;
     const av = l.querySelector('.av');
-    av.textContent = (p.name || '?').trim().charAt(0).toUpperCase();
+    const computer = !g.online || g.bots?.includes(p.id);
+    av.textContent = computer ? 'CPU' : (p.name || '?').trim().charAt(0).toUpperCase();
+    av.style.fontSize = computer ? '8px' : '';
+    av.style.width = computer ? '24px' : '';
     av.style.setProperty('--h', (p.id * 67 + 20) % 360);
     const ct = l.querySelector('.ct');
     // "3 cards", not a bare 3 next to the name, which read as "CPU 3" (Matt, 9 Dec)
@@ -513,21 +526,6 @@ function render() {
     $('#bPlay').classList.toggle('primary', true);
   }
   $('#bAll').classList.add('hidden');
-  const play = $('#bPlay');
-  $('#actions').style.pointerEvents = floating ? 'none' : '';
-  play.style.pointerEvents = floating ? 'auto' : '';
-  play.style.position = floating ? 'absolute' : '';
-  play.style.left = play.style.top = '';
-  if (floating) {
-    const xs = group.map(p => p.cx);
-    const center = (Math.min(...xs) + Math.max(...xs)) / 2;
-    const width = play.offsetWidth;
-    let x = Math.max(10, Math.min(center - width / 2, table.clientWidth - width - 10));
-    if (cb?.offsetWidth && playY + play.offsetHeight > cb.offsetTop && playY < cb.offsetTop + cb.offsetHeight)
-      x = Math.min(x, cb.offsetLeft - width - 6);
-    play.style.left = Math.max(10, x) + 'px';
-    play.style.top = playY - L.btnY + 'px';
-  }
   const mustPick = myTurn && z !== 'down' && !Shed.canAnyPlay(g, 0);
   $('#bPick').classList.toggle('hidden', !mustPick || z === 'up' && me.up.length > 1);
   $('#bPick').textContent = z === 'up' ? 'Take card + pile' : 'Pick up pile';
@@ -536,6 +534,28 @@ function render() {
   // the race is open (Matt, 12 Dec): my face-down cards get a quiet outline while another player's try is running
   $('#table').classList.toggle('race-open', !!(myTurn && g.follow && g.follow.pi !== 0 && z === 'down'));
   $('#bSkip').classList.toggle('hidden', !(g.phase === 'play' && me.out) || !!g.online);
+  const row = $('#actions');
+  const buttons = row.querySelectorAll('button:not(.hidden)');
+  row.style.pointerEvents = 'none';
+  for (const button of buttons) button.style.pointerEvents = 'auto';
+  lm.style.visibility = '';
+  if (buttons.length) {
+    row.style.top = actionY + 'px';
+    if (cb) cb.style.top = actionY - 1 + 'px';
+    const right = cb?.offsetWidth ? cb.offsetLeft - 6 : L.W - 10;
+    row.style.width = 'max-content';
+    const width = row.offsetWidth;
+    const xs = group.map(p => p.cx);
+    const center = xs.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : L.W / 2;
+    const x = Math.max(10, Math.min(center - width / 2, right - width));
+    row.style.left = x + 'px';
+    row.style.right = 'auto';
+
+    lm.style.top = actionY + 6 + 'px';
+    if (x < lm.offsetWidth + 18) lm.style.visibility = 'hidden';
+  } else {
+    row.style.left = row.style.right = row.style.width = '';
+  }
   // A reminder only owns the empty action row. Retire it for good when a
   // button appears so deselecting a card cannot replay an old reminder.
   const reminder = $('#rhint');
@@ -565,7 +585,7 @@ function statusText() {
   if (g.phase === 'swap') {
     if (store.ui.busy) return '';
     if (store.ui.swapSel == null && g.rules.ranks.Joker) return 'Extreme \u00b7 Include red or play a Joker';
-    if (store.ui.swapSel == null) return 'Tap either row to swap or lock in';
+    if (store.ui.swapSel == null) return swapHint(g) || 'Tap either row to swap or lock in';
     return g.players[0].up.some(c => c.id === store.ui.swapSel) ? 'Choose a hand card to swap' : 'Choose a face-up card to swap';
   }
   if (g.phase === 'over') return '';

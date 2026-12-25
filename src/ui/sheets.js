@@ -1,3 +1,4 @@
+import { tableStory, currentSet } from './table-story.mjs';
 import { tableWin } from './tablewin.mjs';
 import { fxOn } from './fx.js';
 import { outcome, lossDetail } from './outcome.js';
@@ -191,10 +192,14 @@ function showOver() {
   if (FAST) return results();
   const daily = g.meta?.daily;
   const mine = !g.left?.length && g.roundStats?.[0];
-  const moment = (!youMouse && highlight && !highlight.startsWith('Bin Collector') && highlight) ||
+  const moment = tableStory(g, scoreName()) || (!youMouse && highlight && !highlight.startsWith('Bin Collector') && highlight) ||
     (mine?.burns ? 'You burned the pile ' + (mine.burns === 1 ? 'once' : mine.burns + ' times') :
       mine?.played ? 'You played ' + mine.played + (mine.played === 1 ? ' card' : ' cards') :
       youMouse ? sub : ordinal(meIdx + 1) + ' out of ' + g.players.length);
+  const winner = g.finished[0];
+  const winnerName = winner === 0 ? scoreName() : g.players[winner].name;
+  const headline = winner === 0 && winnerName === 'You' ? 'You win!' : winnerName + ' wins!';
+  const tally = currentSet(g, prof().h2h[rivalKey]?.duel);
   const title = youMouse ? 'Last this hand' : result === 'win' ? 'You win!' : 'You’re safe!';
   const badge = daily ? (g.meta.counted ? 'Daily Deal' : 'Practice') :
     youMouse ? 'Shiphead' : meIdx === 0 ? 'First out' : ordinal(meIdx + 1) + ' out';
@@ -205,7 +210,38 @@ function showOver() {
     '</div></div><div class="finishButtons">' + play +
     '<button class="btn" id="toResults">View results</button><button class="btn" id="endExit">' +
     (g.online ? 'Online' : 'Home') + '</button></div>');
-  if (!youMouse) tableWin($('#fx'), celebration().colors, fxOn() ? store.settings.motion : 'off', result);
+  const motion = fxOn() ? store.settings.motion : 'off';
+  if (!youMouse) tableWin($('#fx'), celebration().colors, motion, result);
+  // Keep the player controls in their own layout, independent of the announcement.
+  const crown = document.createElement('div');
+  crown.className = 'finishCrown ' + result;
+  crown.setAttribute('aria-hidden', 'true');
+  crown.innerHTML = '<strong>' + esc(headline) + '</strong>';
+  if (tally) {
+    crown.innerHTML += '<div class="finishScore"><small>Set on this device · First to 2</small><div><span>' +
+      esc(scoreName()) + '</span><b>' + tally[0] + '</b>–<b>' + tally[1] + '</b><span>' +
+      esc(g.players[1].name) + '</span></div></div>';
+  }
+  if (window.innerHeight <= 480) $('.endStory').prepend(crown);
+  else $('#modal').append(crown);
+  $('#sheetTitle').setAttribute('aria-label', headline + ' ' + title + (tally ?
+    ' Local set. ' + scoreName() + ' ' + tally[0] + ', ' + g.players[1].name + ' ' + tally[1] : ''));
+  if (motion !== 'off' && crown.animate) {
+    const ms = motion === 'fast' ? 240 : 520;
+    crown.firstChild.animate([{transform:'scale(.48)',opacity:0},{transform:'scale(1.09)',offset:.66},{}],
+      {duration:ms,easing:'ease-out'});
+    if (tally) {
+      const score = crown.lastChild;
+      score.animate([{transform:'translateY(12px)',opacity:0},{}],{duration:ms*.6,delay:ms*1.5,fill:'backwards'});
+      const point = score.querySelectorAll('b')[winner];
+      const old = document.createElement('em');
+      old.textContent = tally[winner]-1;
+      point.append(old);
+      old.animate([{opacity:1},{opacity:0,transform:'translateY(-100%)'}],
+        {duration:ms*.45,delay:ms*2.3,fill:'both'});
+      point.animate([{transform:'scale(1)'},{transform:'scale(1.22)'},{}],{duration:ms*.7,delay:ms*2.4});
+    }
+  }
   const solo = $('#soloAgain'), instant = $('#instantRematch');
   if (solo) solo.onclick = dealAgain;
   $('#toResults').onclick = () => { if (!solo?.dataset.busy) results(); };

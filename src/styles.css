@@ -1297,3 +1297,24 @@ html:not([data-fx=off]) .card.table-back.down:not(.big,.turning,.ghosting) .back
 .finishButtons .btn{margin:0;min-height:44px;padding:8px}
 @media(max-height:480px){#modal .sheet:has(.endStory){max-height:92%}}
 .finishButtons #rematchStatus{grid-column:1/-1;text-align:center;overflow-wrap:anywhere;margin:0}.finishButtons #rematchStatus:empty{display:none}
+
+/* The upper felt stays visible and the controls below remain live. */
+.finishCrown{position:absolute;top:max(16%,env(safe-area-inset-top));width:min(94%,490px);left:50%;transform:translateX(-50%);pointer-events:none;text-align:center;line-height:1.05;color:#fff4c9}
+.finishCrown strong{display:inline-block;max-width:100%;padding:.14em .36em .2em;background:linear-gradient(160deg,#174e44,#081d2a);border:2px solid #f2cf84;border-radius:.36em;font-size:clamp(26px,9vmin,56px);letter-spacing:-.035em;text-shadow:0 .065em #86532a,0 .1em #251904;box-shadow:0 5px #956133,0 10px 24px #021820aa;overflow-wrap:anywhere}
+.finishCrown.mouse strong{font-size:clamp(23px,7vmin,42px);text-shadow:none;box-shadow:0 4px 14px #001b}
+.finishScore{margin:12px auto 0;background:#09272c;border-radius:16px;padding:7px;border:1px solid #efd094;font-weight:700}
+.finishScore small{font-size:12px;color:#f0d797}
+.finishScore>div{display:grid;align-items:center;grid-template-columns:1fr auto auto auto 1fr;gap:6px;margin-top:4px}
+.finishScore span{overflow-wrap:anywhere;min-width:0;font-size:clamp(13px,4vmin,19px)}
+.finishScore b,.finishScore em{position:relative;padding:2px 6px;border-radius:5px;background:#ffdc8c;color:#102832;font:bold clamp(22px,7vmin,36px)/1 Georgia;overflow:hidden}
+.finishScore em{position:absolute;inset:0}
+@media(max-height:600px){.finishCrown{top:10%}.finishCrown strong{font-size:24px}}
+@media(max-height:480px){.finishCrown{display:none}}
+
+/* The opening stamp never catches a tap. */
+#fx .lockStamp{left:0;right:0;top:42%;transform:translateY(-50%) rotate(-5deg);display:grid;place-items:center;pointer-events:none}
+.lockStamp strong{font:1000 13vmin/1 system-ui,sans-serif;letter-spacing:-.055em;color:#ffdc76;text-shadow:0 .45vmin #bc7225,0 1vmin #60351a,0 1.6vmin 2vmin #041621;white-space:nowrap;-webkit-text-stroke:.32vmin #fff4c1}
+.lockStamp i{position:absolute;background:#ffe396;width:4vmin;height:.9vmin;border-radius:100%;box-shadow:0 0 1vmin #ffbe32}
+.endStory .finishCrown{display:block;position:static;width:100%;transform:none;margin-bottom:10px}
+
+@media(max-width:390px){#actions .btn{padding-inline:12px;white-space:nowrap}}

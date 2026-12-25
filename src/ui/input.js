@@ -1,3 +1,4 @@
+import { lockStamp } from './lockstamp.js';
 import { checkpointDaily } from './daily.js';
 import Shed from '../engine.js';
 import { $, table } from './dom.js';
@@ -344,11 +345,11 @@ $('#bReady').onclick = () => {
   hideTableRules();
   store.ui.busy = true;
   store.ui.swapSel = null;
-  buzz('lock');
   if (store.remote) return store.remote.ready();
   setMsg('Face-up cards locked');
   store.ui.locked = true;
   render();
+  lockStamp();
   later(() => {
     // CPUs rearrange in front of you
     g.players.forEach((p, i) => {

@@ -4,6 +4,12 @@ export function observe(g, e) {
   const s = stats[e.pi];
   if (!s) return;
   if (e.burned) s.burns++;
+  if (e.type === 'blind' && e.success === false) s.blindMisses = (s.blindMisses || 0) + 1;
+  if (e.type !== 'pickup' && e.success !== false) {
+    for (const card of e.cards || []) {
+      if (g.rules?.ranks?.[card?.rank]?.effect === 'stinger') s.stingerPlays = (s.stingerPlays || 0) + 1;
+    }
+  }
   s.skips += e.skippedAll?.length || Number(e.skipped != null);
   if (e.cards?.length && e.type !== 'pickup' && e.success !== false) s.played += e.cards.length;
   function take(p,n) {
