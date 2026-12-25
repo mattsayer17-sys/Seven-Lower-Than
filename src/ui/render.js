@@ -27,13 +27,14 @@ function computeLayout(model = store, replay = false) {
   model.cw = wide ? Math.max(floorCw, Math.min(W / 5.1, (H - 152) / (hsT + 1.22 * scT + 3.92) / 1.4, maxCard)) : Math.max(floorCw, Math.min(W / 5.1, m > 1 ? (H - 130) / 5.9 / 1.4 : (H - 140) / 5.15 / 1.4, maxCard));
   // Keep the player's cards at full size by compacting the opponent first.
   const lesson = !!model.tour;
-  const compactDuel = m === 1 && H >= 460 && H < 680;
+  const tallFan = me.hand.length > 1 && (W - 14 - model.cw * .86) / (me.hand.length - 1) < 38;
+  const compactDuel = m === 1 && H >= 460 && (H < 680 || tallFan);
   if (compactDuel) model.cw = Math.min(W / 5, (H - 141) / 4.32 / 1.4, maxCard);
   const notch = lesson ? parseFloat(getComputedStyle(table).paddingTop) || 0 : 0;
   const narration = lesson ? (W <= 365 ? 128 : 120) : 0;
   if (lesson) model.cw = Math.max(32, Math.min(W / 4.85, (H - notch - 102 - narration) / 4.32 / 1.4, maxCard));
   // Leave enough vertical room for three rows, including a raised selection.
-  if (me.hand.length > 1 && (W - 14 - model.cw * .86) / (me.hand.length - 1) < 38)
+  if (tallFan)
     model.cw = Math.min(model.cw, Math.max(floorCw, (H - 255) / 5.8));
   model.ch = model.cw * 1.4;
   if (!replay) table.style.setProperty('--cw', model.cw + 'px');
@@ -111,9 +112,8 @@ function computeLayout(model = store, replay = false) {
       L
     };
   }
-  // Unknown refills stay on the stock until their faces arrive. The element
-  // then travels to its sorted position with a real face, even during a burn.
-  const stock = g.online ? g.draw.concat(me.hand.filter(c => c.hidden)) : g.draw;
+  // Deal the back immediately. Only the server can reveal its rank.
+  const stock = g.draw;
   stock.forEach((c, i) => {
     const f = i / Math.max(1, stock.length);
     pos[c.id] = {
@@ -229,12 +229,12 @@ function computeLayout(model = store, replay = false) {
     }
     if (isMe && split && n > 1 && maxSpread / (n - 1) < 44) {
       const perRow = Math.max(2, Math.floor(maxSpread / 44) + 1);
-      const rows = Math.min(3, Math.ceil(n / perRow)), each = Math.ceil(n / rows), lift = Math.max(model.ch * .46, 50);
+      const rows = Math.min(3, Math.ceil(n / perRow)), each = Math.ceil(n / rows), lift = Math.max(model.ch * .46, L.H < 560 ? 44 : 50);
       model.ui.handRaise = lift * (rows - 1); // your name plate and the chat button move up with the back rows
       for (let r = 0; r < rows; r++) fan(cards.slice(r * each, (r + 1) * each), cx, cy - lift * (rows - 1 - r), scale, down, isMe, maxW, zBase + r * 100, false);
       return;
     }
-    const step = n > 1 ? Math.min(isMe ? model.cw * (n <= 3 ? 1.12 : .82) : model.cw * .3 * scale, maxSpread / (n - 1)) : 0;
+    const step = n > 1 ? Math.min(isMe ? Math.max(44, model.cw * (n <= 3 ? 1.12 : .82)) : model.cw * .3 * scale, maxSpread / (n - 1)) : 0;
     // a card picked with matching cards still in hand: the matching ones rise with it and the fan opens round them,
     // so in a big hand you can see and tap every card of that rank
     const selRank = isMe && model.ui.sel.length ? (findCard(model.ui.sel[0]) || {}).rank : null;
@@ -271,7 +271,7 @@ function computeLayout(model = store, replay = false) {
     });
   };
   cpus.forEach((p, k) => { const S = L.seats[k]; fan(p.hand, S.cx, S.handCy, S.hs, true, false, S.w); });
-  fan(me.hand.filter(c => !c.hidden), W / 2, L.meHandCy, 1, false, true, W - 6);
+  fan(me.hand, W / 2, L.meHandCy, 1, false, true, W - 6);
   // the final face-down card, lifted to the middle of the felt for everyone to watch it turn
   if (model.ui.big) pos[model.ui.big.id] = model.ui.big.stage==='land'
     ? {cx:L.pileX,cy:L.centerCy,rot:0,s:1,z:3000,down:false}
@@ -342,7 +342,7 @@ function render() {
   let actionY = L.H - 54;
   if (hand.length && !store.ui.drag?.active) {
     if (dock) {
-      const lift = Math.max(0, L.meHandCy + store.ch / 2 - actionY + 8);
+      const lift = L.meHandCy + store.ch / 2 - actionY + 8;
       for (const p of hand) p.cy -= lift;
       L.meHandCy -= lift;
     } else {
@@ -350,7 +350,7 @@ function render() {
     }
     // Preserve a gap between the face-up row and the nearest selected card.
     const bottom = dock ? L.meHandCy - store.ui.handRaise - store.ch * .8 : actionY;
-    const top = L.btnY + 9;
+    const top = L.btnY + 19;
     const scale = Math.min(1, Math.max(.32, (bottom - top - 5) / (store.ch * 1.22)));
     for (const c of me.up.concat(me.down)) {
       const p = pos[c.id];
@@ -403,6 +403,7 @@ function render() {
     if (c && !store.ui.big && !store.tour && !store.ui.intro && Shed.canAdd(g, 0, c)) tap = true;
     if (g.pending && store.remote?.turning?.game === g && !store.ui.big && c &&
         g.rules.blindFollow && me.down.includes(c) && c.id !== store.remote.turning.id) tap = true;
+    if (c?.hidden && me.hand.includes(c)) tap = dim = false;
     if (tap) tapIds.add(+id);
     if (myTurn && c && me.up.includes(c) && !tap) dim = true;
     if (dim) dimIds.add(+id);
@@ -492,6 +493,7 @@ function render() {
   ring.classList.toggle('live', !!dragging && g.phase === 'play');
   ring.classList.toggle('hot', !!dragging && g.phase === 'play' && store.ui.drag.y < L.meTableCy - store.ch * .6);
   const wm = $('#wm');
+  wm.style.visibility = store.ui.handRaise ? 'hidden' : '';
   wm.style.top = L.centerCy - 30 + 'px';
   const st = $('#status'),
     ms = $('#msg');

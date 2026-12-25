@@ -1318,3 +1318,10 @@ html:not([data-fx=off]) .card.table-back.down:not(.big,.turning,.ghosting) .back
 .endStory .finishCrown{display:block;position:static;width:100%;transform:none;margin-bottom:10px}
 
 @media(max-width:390px){#actions .btn{padding-inline:12px;white-space:nowrap}}
+#modal:has(.feltWait){align-items:flex-end;background:#001c2633;padding-bottom:max(16px,env(safe-area-inset-bottom))}
+#modal .sheet.feltWait{background:linear-gradient(155deg,#10463d,#071e28);border:1px solid #edcb83;text-align:center}
+#modal .feltWait>:not(h2,#olStatus,#olNote,.btns.stick){display:none!important}
+#modal .feltWait .btns.stick{background:transparent}
+#modal .feltWait #olStart,#modal .feltWait #olPark{display:none!important}
+.finishCrown strong{background:linear-gradient(165deg,#215b4b,#0b292f 70%);color:#ffdf90;box-shadow:inset 0 0 0 3px #102c30,inset 0 0 0 4px #d6ae6966,0 4px #935d27,0 9px 24px #001b}
+.finishScore small{letter-spacing:.025em}

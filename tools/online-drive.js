@@ -36,7 +36,7 @@ function decide(g, seen) {
   const rematchTest = process.argv.includes('--rematch');
   let failLeave = false, starts = 0, missingHand = false;
   db.revealMs=0; // test clock
-  let holdPlay, holdBlind, blindCalls=0;
+  let rejectBurn=false, holdPlay, holdBlind, blindCalls=0;
   const view = (uid, code) => { const r = db.t.shed_views.find(x => x.code === code && x.user_id === uid); return r ? { version: r.version, view: JSON.parse(JSON.stringify(r.view)) } : null; };
   await page.exposeFunction('__bridge', async (op, arg) => {
     if (op === 'call') {
@@ -44,6 +44,10 @@ function decide(g, seen) {
       if (arg.op === 'start') starts++;
       if (arg.op === 'act' && arg.action.type === 'blind') blindCalls++;
       if (holdBlind && arg.op === 'act' && arg.action.type === 'blind') await holdBlind;
+      if (rejectBurn && arg.op === 'act' && arg.action.type === 'play') {
+        rejectBurn=false;
+        throw new Error('table changed');
+      }
       const result = await handle(db, 'ui', arg);
       if (holdPlay && arg.op === 'act' && arg.action.type === 'play') await holdPlay;
       return result;
@@ -234,10 +238,31 @@ function decide(g, seen) {
       const tap=id=>click('#cards [data-id="'+id+'"]');
       const settled=()=>until(()=>!window.__ms.remote().inflight&&!window.__ms.game().pending,'server reconciliation');
       let release;
+      const slow=await fixture([['5H','6D','7S'],['JS']],[[],[]],['9H']);
+      holdPlay=new Promise(resolve=>release=resolve);
+      await tap(slow.players[0].hand[0].id);
+      await wait(200);
+      assert.ok(await ev(()=>{
+        const c=window.__ms.game().players[0].hand.find(x=>x.hidden);
+        const el=c && document.querySelector('#cards [data-id="'+c.id+'"]');
+        return el?.matches('.down:not(.tap)') && el.getBoundingClientRect().top>innerHeight*.6;
+      }));
+      release(); holdPlay=null;
+      await settled();
+      ok('Slow refill is already in hand, face down and untappable');
+      const conflict=await fixture([['10H','5D','6S'],['KS']],[[],[]],['9H']);
+      rejectBurn=true;
+      await tap(conflict.players[0].hand[0].id);
+      await settled();
+      assert.equal(rejectBurn,false);
+      assert.ok(await ev(()=>window.__ms.game().players[0].hand.some(c=>c.rank==='10') &&
+        !document.querySelector('.burning,.ashing') && !window.__ms.ui().clearing));
+      ok('Rejected ten keeps hand and table free of burn effects');
       const burn=await fixture([['10H','5D','6S'],['JS']],[[],[]],['9H']);
       holdPlay=new Promise(resolve=>release=resolve);
       await tap(burn.players[0].hand[0].id);
       await wait(200);
+      assert.equal(await ev(()=>!!document.querySelector('.burning,.ashing')),false);
       assert.equal(await ev(()=>[...document.querySelectorAll('#cards .card:not(.down)')].some(el=>!el.querySelector('.front .idx'))),false);
       release(); holdPlay=null;
       await settled();
@@ -505,7 +530,7 @@ function decide(g, seen) {
       assert.equal(await text('#again'),'Join rematch');
       assert.equal(await text('#setup'),'No thanks');
       await click('#again');
-      await until(c => (document.querySelector('.sheet h2') || {}).textContent === 'Table ' + c, 'rematch waiting room', r.body.code);
+      await until(() => document.querySelector('.feltWait #olStatus'), 'rematch on felt');
       await until(() => /Bot1/.test(document.querySelector('#olSeats').textContent) && /Matt/.test(document.querySelector('#olSeats').textContent), 'both at the rematch');
       ok(label + ': Bot1 asked for a rematch, my button said so, one tap seated me at table ' + r.body.code);
       await click('#olLeave');

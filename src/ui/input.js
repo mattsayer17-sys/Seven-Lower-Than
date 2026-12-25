@@ -172,7 +172,9 @@ function humanPlay(ids, method) {
   }
   store.ui.sel = [];
   store.ui.busy = true;
-  if (store.remote && store.game.follow && store.game.follow.pi!==0) {
+  // Only char the table after the server accepts a burn.
+  if (store.remote && !store.game.pending && ((store.game.follow && store.game.follow.pi!==0) ||
+      ids.some(id => Shed.effect(store.game.rules,findCard(id)) === 'burn'))) {
     return store.remote.contest({type:'play',ids},()=>{
       const result=Shed.play(store.game,0,ids);
       if(result.ok) recordPlay(method);

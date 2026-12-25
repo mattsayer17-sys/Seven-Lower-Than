@@ -85,6 +85,7 @@ const sw = (on) => '<i class="sw' + (on ? ' on' : '') + '" aria-hidden="true"></
 export function showSettings(home = false) {
   const st = store.settings;
   showModal('<div class="phead"><h2>Settings</h2><button class="x phx" id="setX" aria-label="Close">×</button></div>' +
+    '<button class="setrow" role="switch" aria-checked="' + !!st.oneTap + '" id="setTap"><span>One-tap play<small>Tap once to play a single card. Confirm matching cards with Play.</small></span>' + sw(st.oneTap) + '</button>' +
     tableChoices() +
     '<button class="setrow" role="switch" aria-checked="' + !!st.sound + '" id="setSound"><span>Sound</span>' + sw(st.sound) + '</button>' +
     (st.sound ? '<button class="lnk" id="testSound">Test card sound</button>' : '') +
@@ -96,6 +97,7 @@ export function showSettings(home = false) {
   $('#setX').onclick = home ? showHome : hideModal;
   $('#setSound').onclick = () => { setSound(!st.sound); save(); if (st.sound) SFX.play(); refresh(); };
   if ($('#testSound')) $('#testSound').onclick = () => { wakeSound(true); SFX.play(); };
+  $('#setTap').onclick = () => { st.oneTap = !st.oneTap; save(); refresh(); };
   $('#setHints').onclick = () => { st.ruleHints = st.ruleHints === false; save(); refresh(); };
   $('#setLand').onclick = () => { st.landscape = !st.landscape; document.documentElement.classList.toggle('land', st.landscape); save(); refresh(); };
   $('#setHow').onclick = home ? () => showPrimer(refresh) : () => { hideModal(); showWelcome({}); };

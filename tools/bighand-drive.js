@@ -24,6 +24,15 @@ const assert = require('node:assert/strict');
       if (g.phase === 'swap' && !ui.busy) { const b = document.querySelector('#bReady'); if (b) b.click(); return false; }
       return g.phase === 'play' && g.turn === 0 && !ui.busy;
     }, 'your go');
+    await ev(() => {
+      document.querySelector('#bSet').click();
+      const tap=()=>document.querySelector('#setTap');
+      const before=tap().getAttribute('aria-checked');
+      tap().click();
+      if (tap().getAttribute('aria-checked')===before) throw Error('One-tap did not change');
+      tap().click();
+      document.querySelector('#setX').click();
+    });
     await ev(k => {
       const g = window.__ms.game(), me = g.players[0];
       const pool = g.draw.concat(...g.players.slice(1).map(p => p.hand));

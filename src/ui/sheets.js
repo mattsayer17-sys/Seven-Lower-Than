@@ -194,15 +194,16 @@ function showOver() {
   const mine = !g.left?.length && g.roundStats?.[0];
   const moment = tableStory(g, scoreName()) || (!youMouse && highlight && !highlight.startsWith('Bin Collector') && highlight) ||
     (mine?.burns ? 'You burned the pile ' + (mine.burns === 1 ? 'once' : mine.burns + ' times') :
-      mine?.played ? 'You played ' + mine.played + (mine.played === 1 ? ' card' : ' cards') :
+      mine?.biggest ? 'Your biggest pickup was ' + mine.biggest + (mine.biggest === 1 ? ' card.' : ' cards.') :
+      mine?.stingerPlays ? 'You played ' + mine.stingerPlays + (mine.stingerPlays === 1 ? ' stinger.' : ' stingers.') :
       youMouse ? sub : ordinal(meIdx + 1) + ' out of ' + g.players.length);
   const winner = g.finished[0];
   const winnerName = winner === 0 ? scoreName() : g.players[winner].name;
   const headline = winner === 0 && winnerName === 'You' ? 'You win!' : winnerName + ' wins!';
   const tally = currentSet(g, prof().h2h[rivalKey]?.duel);
-  const title = youMouse ? 'Last this hand' : result === 'win' ? 'You win!' : 'You’re safe!';
+  const title = youMouse ? 'You lost this hand' : result === 'win' ? 'You win!' : 'You’re safe!';
   const badge = daily ? (g.meta.counted ? 'Daily Deal' : 'Practice') :
-    youMouse ? 'Shiphead' : meIdx === 0 ? 'First out' : ordinal(meIdx + 1) + ' out';
+    youMouse ? 'Result' : meIdx === 0 ? 'First out' : ordinal(meIdx + 1) + ' out';
   const play = g.online ? (store.remote?.code ? '<button class="btn primary" id="instantRematch">Rematch</button>' : '') :
     '<button class="btn primary" id="soloAgain">' + (daily ? 'New game' : 'Play again') + '</button>';
   showModal('<div class="endStory"><div class="endBadge">' + badge + '</div><h2>' + title + '</h2>' +
@@ -218,7 +219,7 @@ function showOver() {
   crown.setAttribute('aria-hidden', 'true');
   crown.innerHTML = '<strong>' + esc(headline) + '</strong>';
   if (tally) {
-    crown.innerHTML += '<div class="finishScore"><small>Set on this device · First to 2</small><div><span>' +
+    crown.innerHTML += '<div class="finishScore"><small>Best of 3 · Game ' + (tally[0]+tally[1]) + ' · This set only</small><div><span>' +
       esc(scoreName()) + '</span><b>' + tally[0] + '</b>–<b>' + tally[1] + '</b><span>' +
       esc(g.players[1].name) + '</span></div></div>';
   }

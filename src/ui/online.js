@@ -500,6 +500,8 @@ function makeRemote(client, code) {
       fresh._fbEnd = g()._fbEnd;
     }
     carryReplay(g(),fresh);
+    // A replaced game cancels the old burn timer. Reused cards must land clean.
+    for (const el of Object.values(store.els)) el?.classList.remove('burning','ashing');
     adoptElements(fresh);
     store.game = fresh;
     store.ui.sel = [];
@@ -579,7 +581,7 @@ function makeRemote(client, code) {
     const soon = r.soon;
     r.soon = false;
     // with the live channel up, polling is only the safety net
-    r.timer = setTimeout(loop, FAST ? POLL : soon ? 60 : r.botTurn() ? 350 : r.live ? 4000 : waiting() ? 450 : 1500);
+    r.timer = setTimeout(loop, FAST ? POLL : soon ? 60 : r.botTurn() ? 350 : waiting() ? (r.live ? 950 : 450) : r.live ? 4000 : 1500);
   };
   r.over = () => { r.stopped = true; clearTimeout(r.timer); clearInterval(r.chatTimer); if (r.unwatch) r.unwatch(); };
   // one loop only: if a poll is on its way, the next one just comes sooner
@@ -992,6 +994,11 @@ function showWaiting(c, rematching = false) {
     '<h3>Players</h3><div id="olSeats"></div><div class="note" id="friendNote" role="status"></div>' +
     '<div class="invrules" id="olBrief"></div><details class="fold" id="olRulesBox"><summary id="olRulesSum">House rules</summary><div id="olRules"></div><div class="btns"><button class="btn sm primary" id="olGotIt">Got it</button></div></details>' +
     '<div class="btns stick"><button class="btn" id="olPark">Home</button><button class="btn" id="olLeave">Leave</button><button class="btn primary" id="olStart" disabled>Start game</button></div>');
+  const rematchSheet = $('#olStatus').closest('.sheet');
+  if (autoDeal) {
+    rematchSheet.classList.add('feltWait');
+    rematchSheet.querySelector('h2').textContent = 'Rematch';
+  }
   wireInvite(code);
   let cur = null, ticked = null, request = 0, applied = 0, joined = false;
   const seats = $('#olSeats');
@@ -1034,6 +1041,11 @@ function showWaiting(c, rematching = false) {
     const host = c.t.uid === lob.host;
     if (autoDeal && (!host || lob.vote || proposing || lob.seats.length > 2 ||
         lob.seats.some(s => s.bot || !previous.seats.includes(s.id)) || !sameRules(lob.rules))) autoDeal = false;
+    if (rematchSheet.classList.contains('feltWait') && (lob.vote || proposing || lob.seats.length > 2 || (host && !autoDeal && lob.status === 'lobby') ||
+        lob.seats.some(s => s.bot || !previous?.seats?.includes(s.id)))) {
+      rematchSheet.classList.remove('feltWait');
+      rematchSheet.querySelector('h2').textContent = 'Table ' + code;
+    }
     const roster = lob.seats.map(s => '<div class="row seatRow"><span><b>' + esc(s.name) + '</b>' + (s.id === c.t.uid ? ' · you' : '') + (s.bot ? ' · computer' : s.id === lob.host ? ' · host' : '') + '</span>' +
       (s.bot && host ? '<button class="linkbtn" data-unbot="' + esc(s.id) + '" aria-label="Remove ' + esc(s.name) + '">Remove</button>' :
         !s.bot && s.id !== c.t.uid ? '<span class="seatFriend" data-peer="' + esc(s.id) + '"></span>' : '') + '</div>').join('') +

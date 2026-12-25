@@ -3,7 +3,7 @@ import { FAST, later, store } from './state.js';
 import { fxOn } from './fx.js';
 import { SFX, buzz } from './audio.js';
 
-// Original letterpress stamp and sparks. Existing in-game sounds only.
+// Original letterpress stamp. Existing in-game sounds only.
 // Pure presentation, never a prerequisite for the next action.
 export function lockStamp() {
   const fx = $('#fx');
@@ -38,19 +38,10 @@ export function lockStamp() {
   });
   later(impact, 290*(store.settings.fast ? 1 : k));
   title.animate([
-    {transform:'scale(1.6)',opacity:0},
-    {transform:'scale(.95)',opacity:1,offset:.14},
+    {transform:'translateY(-18px) scale(1.35)',opacity:0},
+    {transform:'scale(1.08,.86)',opacity:1,offset:.14},
     {transform:'scale(1.04)',offset:.25},
     {transform:'scale(1)',opacity:1,offset:.8},
     {transform:'scale(.97)',opacity:0}
   ],{delay:200*k,duration:690*k,fill:'both'});
-  for (let i=0;i<24;i++) {
-    const angle = Math.PI*i/12;
-    const ray = document.createElement('i');
-    stamp.append(ray);
-    ray.animate([.45,1].map(r => ({
-      transform:'translate('+Math.cos(angle)*r*48+'vmin,'+Math.sin(angle)*r*22+'vmin) rotate('+i*15+'deg)',
-      opacity:r===1 ? 0 : 1
-    })),{delay:290*k,duration:(320+i%4*50)*k,easing:'ease-out',fill:'both'});
-  }
 }
