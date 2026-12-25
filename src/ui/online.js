@@ -20,7 +20,7 @@ import { hideModal, showModal } from './sheets.js';
 import { showHome } from './home.js';
 import { countRules } from './tablerules.js';
 import { hideWelcome } from './welcome.js';
-import { advance, afterAction, newGame } from './flow.js';
+import { advance, afterAction, clearsPile, newGame } from './flow.js';
 import { hint, refreshStatus, render, setMsg } from './render.js';
 import { adoptElements, rekeyCard } from './cards.js';
 import { chatFrom, chatOn, reactHint } from './chat.js';
@@ -321,7 +321,7 @@ function makeRemote(client, code) {
         out.rekeys.forEach(k => rekeyCard(k.from, k.to));
         if (opening && r.turning === opening) {
           r.turning = null;
-          if (opening.next != null && Shed.canAct(game,0) && !game.pending &&
+          if (!store.ui.clearing && opening.next != null && Shed.canAct(game,0) && !game.pending &&
               game.players[0].down.some(c => c.id === opening.next)) return r.blind(opening.next);
         }
         if (game.phase === 'over') advance(); else render();
@@ -377,7 +377,7 @@ function makeRemote(client, code) {
         const out = Online.reconcile(game, res.view, res.version);
         r.turning = null;
         if (out.mode === 'resync') return resync(out.game, res.version);
-        if ((game.follow?.pi === 0 || (lev.skippedAll && game.turn === 0)) &&
+        if (!store.ui.clearing && (game.follow?.pi === 0 || (lev.skippedAll && game.turn === 0)) &&
             Shed.canAct(game,0) && !game.pending) {
           store.ui.busy = false;
           if (turning.next != null && game.players[0].down.some(c => c.id === turning.next)) {
@@ -428,12 +428,23 @@ function makeRemote(client, code) {
     if (game.pending && !r.inflight && !r.flipping && res.version >= game.version)
       return resync(Online.fromView(res.view), res.version);
     if (res.version <= (game.version || 0)) return;
+    applyTrail(game,res);
+  }
+  function applyTrail(game,res) {
+    if (store.remote !== r || game !== g()) return;
     Online.catchUp(game,res.view,res.version,(keys,result)=>{
       keys.forEach(k=>rekeyCard(k.from,k.to));
-      rememberPlay(game,result.event);
       store.ui.sel=[];
+      const ev=result.event;
+      if (game.phase==='play' && clearsPile(ev)) {
+        store.ui.resumeSnapshot=()=>{ r.busy=false; applyTrail(game,res); };
+        afterAction(result);
+        return false;
+      }
+      rememberPlay(game,ev);
       render();
     });
+    if (store.ui.clearing) return;
     function applySnapshot() {
       if (store.remote!==r || game!==g()) return;
       applyRemote(game,res);
@@ -492,6 +503,8 @@ function makeRemote(client, code) {
     store.ui.sel = [];
     store.ui.drag = store.ui.pd = null;
     store.ui.hold = null;
+    store.ui.clearing = false;
+    store.ui.resumeSnapshot = null;
     store.ui.reveal = null;
     r.busy = false;
     if (was === 'swap' && fresh.phase === 'play') setMsg(who(fresh.turn) + (fresh.turn === 0 ? ' go' : ' goes') + ' first (lowest card)');

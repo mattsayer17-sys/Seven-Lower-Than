@@ -1,8 +1,8 @@
 export const BACKS = {
   shiphead: ['#13224a', '#13224a'],
-  red: ['#b5252d', '#8a1820'],
-  blue: ['#1f4f9e', '#143570'],
-  midnight: ['#22222b', '#101015']
+  red: ['#90233a', '#400e20'],
+  blue: ['#165974', '#08243c'],
+  midnight: ['#2a2b34', '#090b11']
 };
 
 // the house back (brand, 6 Dec): navy, fine brass lattice, double brass frame, the two-tone SH monogram
@@ -11,9 +11,45 @@ export function houseMark(ink = '#e3c58e', light = '#f3ecdc') {
 }
 
 const SHIP_BACK = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 140'><defs><pattern id='d' width='5' height='5' patternUnits='userSpaceOnUse' patternTransform='rotate(45)'><path d='M0 0H5M0 0V5' stroke='#e3c58e' stroke-width='.35' opacity='.14'/></pattern><radialGradient id='r' cx='50%' cy='45%' r='65%'><stop offset='0' stop-color='#1a2d63'/><stop offset='1' stop-color='#13224a'/></radialGradient></defs><rect width='100' height='140' rx='9' fill='#fff'/><rect x='5' y='5' width='90' height='130' rx='6' fill='url(#r)'/><rect x='5' y='5' width='90' height='130' rx='6' fill='url(#d)'/><rect x='9.5' y='9.5' width='81' height='121' rx='3.5' fill='none' stroke='#c9a56a' stroke-width='1.1'/><rect x='12' y='12' width='76' height='116' rx='2.2' fill='none' stroke='#c9a56a' stroke-width='.4' opacity='.7'/><g fill='none' stroke='#d6b57a'><ellipse cx='50' cy='70' rx='32' ry='40' stroke-width='1.2'/><ellipse cx='50' cy='70' rx='29.5' ry='37.5' stroke-width='.65' stroke-dasharray='1.3 2'/><path d='M16 35V16H35Q21 21 16 35ZM84 35V16H65Q79 21 84 35ZM16 105V124H35Q21 119 16 105ZM84 105V124H65Q79 119 84 105Z'/></g><path fill='#e4c58e' d='M50 16L55 22L50 28L45 22ZM50 112L55 118L50 124L45 118ZM50 37L54 45L50 50L46 45ZM50 90L54 95L50 103L46 95Z'/>${houseMark()}</svg>`;
-export function backURI(k) {
-  const colors = BACKS[k];
-  const svg = !colors || k === 'shiphead' ? SHIP_BACK :
-    SHIP_BACK.replace('#1a2d63', colors[0]).replace('#13224a', colors[1]);
+// All detail is rotationally symmetric, so a face-down card gives no orientation cue.
+const editions = {
+  red:['#ffdbac','#bc7853','ruby'],
+  blue:['#def3ff','#88b4cc','tide'],
+  midnight:['#f6dd9a','#ad8846','royal']
+};
+const pins = {
+  ruby:'M0 -7 5 0 0 7 -5 0Z',
+  tide:'M-7 -2Q-4 -6 0 -2T7 -2M-7 3Q-4 -1 0 3T7 3',
+  royal:'M0 -7C-3 -3 -7 -2 -6 2Q-5 6 -1 3L-2 6H2L1 3Q5 6 6 2C7 -2 3 -3 0 -7Z',
+  moon:'M3 -6A6 6 0 1 0 3 6Q-4 0 3 -6Z',
+  eclipse:'M-6 0A6 6 0 1 0 6 0A6 6 0 1 0 -6 0M-4 0A4 4 0 1 0 4 0A4 4 0 1 0 -4 0',
+  captain:'M-6 4 -7 -4 -3 0 0 -6 3 0 7 -4 6 4ZM-5 6H5'
+};
+export function engravedBack(bg, edge, ink, trim, pin) {
+  const wave = pin==='tide' || pin==='moon';
+  const facets = pin==='royal' || pin==='captain';
+  const tiles = wave ? 'M-6 6Q0 -4 6 6T18 6M-6 10Q0 0 6 10T18 10' :
+    facets ? 'M0 0 6 6 12 0M0 6 6 12 12 6' : 'M0 6Q6 6 6 0Q6 6 12 6Q6 6 6 12Q6 6 0 6Z';
+  const frame = facets ? 'M10 20 20 10H80L90 20V120L80 130H20L10 120Z' :
+    'M10 24Q24 24 24 10H76Q76 24 90 24V116Q76 116 76 130H24Q24 116 10 116Z';
+  const petals = Array.from({length:12},(_,i)=>
+    '<ellipse rx="19" ry="33" transform="rotate('+i*15+')"/>').join('');
+  const end = `<path d="M21 31Q50 8 79 31M21 34Q50 11 79 34" stroke="${trim}" stroke-width=".75" fill="none"/>
+    <path transform="translate(50 28) scale(.79)" d="${pins[pin]}" fill-rule="evenodd" fill="${wave && pin==='tide'?'none':ink}" stroke="${ink}" stroke-width="1.5"/>`;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 140">
+    <defs><radialGradient id="shade"><stop stop-color="${bg}"/><stop offset="1" stop-color="${edge}"/></radialGradient>
+    <pattern id="tile" width="12" height="12" patternUnits="userSpaceOnUse" x="2" y="4"><path fill="none" stroke="${trim}" stroke-width=".65" d="${tiles}"/></pattern></defs>
+    <rect width="100" height="140" rx="9" fill="#f5efdf"/>
+    <rect x="4" y="4" width="92" height="132" rx="6" fill="url(#shade)"/>
+    <rect x="8" y="8" width="84" height="124" rx="4" fill="url(#tile)" fill-opacity=".34" stroke="${ink}" stroke-width="1.2"/>
+    <path d="${frame}" stroke="${trim}" fill="none"/>
+    <g transform="translate(50 70)" stroke="${trim}" stroke-width=".72" fill="none">${petals}
+      <circle r="26" fill="${edge}" stroke="${ink}" stroke-width="1.4"/>
+      <circle r="23" stroke-dasharray="1 2"/></g>
+    ${end}<g transform="rotate(180 50 70)">${end}</g>${houseMark(ink,'#fff8e7')}</svg>`;
   return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
+}
+export function backURI(k) {
+  return Object.hasOwn(editions,k) ? engravedBack(...BACKS[k],...editions[k]) :
+    'url("data:image/svg+xml,' + encodeURIComponent(SHIP_BACK) + '")';
 }

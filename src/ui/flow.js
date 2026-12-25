@@ -266,6 +266,43 @@ function isSting(ev) {
   return !!last && ev.type !== 'pickup' && (ev.type !== 'blind' || ev.success) && Shed.effect(store.game.rules, last) === 'stinger';
 }
 
+// Wait for the actual trips, including the stagger on large pickups. Infinite
+// card decorations and lingering particle effects never block a turn.
+function settlePile(game) {
+  const ui = store.ui;
+  const lock = ui.clearing;
+  const current = () => lock && game === store.game && ui === store.ui && ui.clearing === lock;
+  if (!current()) return;
+  const trips = (cardsEl.getAnimations?.({subtree:true}) || []).filter(a =>
+    a.id === 'pickup' || (a.transitionProperty === 'translate' && a.effect?.target?.classList.contains('card')));
+  const finish = () => {
+    if (!current()) return;
+    ui.clearing = false;
+    const resume = ui.resumeSnapshot;
+    ui.resumeSnapshot = null;
+    if (resume) resume(); else advance();
+  };
+  if (!trips.length) return finish();
+  // A cancelled animation (resize, changed motion, suspension) is also settled.
+  const fallback = setTimeout(() => {
+    if (!current()) return;
+    // If a browser has paused the timeline, land the cards before unlocking.
+    for (const trip of trips) {
+      if (trip.playState !== 'idle' && trip.playState !== 'finished') trip.finish();
+    }
+    finish();
+  }, Math.max(...trips.map(a => a.effect.getComputedTiming().endTime)) + 250);
+  Promise.allSettled(trips.map(a => a.finished)).then(() => {
+    clearTimeout(fallback);
+    finish();
+  });
+}
+
+export function clearsPile(ev) {
+  return !!(ev.burned || ev.forced || ev.type === 'pickup' || ev.type === 'blind' && !ev.success ||
+    ev.type === 'follow' && !ev.matched && !ev.done);
+}
+
 function afterAction(r) {
   const g = store.game;
   if (!r.ok) {
@@ -284,6 +321,14 @@ function afterAction(r) {
   if (store.remote && g.phase === 'play' && (g.follow || ev.type === 'play' && !ev.burned && !ev.forced)) {
     store.remote.busy = false;
     store.ui.busy = !Shed.canAct(g, 0);
+  }
+  const clearing = !store.tour && g.phase === 'play' && clearsPile(ev);
+  if (clearing) {
+    // A blind follow can beat an already scheduled CPU play.
+    if (pend) { clearTimeout(pend.t); pend = null; }
+    store.ui.clearing = {};
+    store.ui.busy = true;
+    if (store.remote) store.remote.busy = true;
   }
   if (slow) {
     table.classList.add('slowmo');
@@ -328,7 +373,8 @@ function afterAction(r) {
     // the fireball lands, the pile chars, then it crumbles to ash on its way to the burn pile before play moves on
     delay = 2200;
     later(() => {
-      if (store.ui.hold === bl) store.ui.hold = null;
+      if (store.game !== g || store.ui.hold !== bl) return;
+      store.ui.hold = null;
       bl.forEach(c => {
         const el = store.els[c.id];
         if (el) {
@@ -338,8 +384,9 @@ function afterAction(r) {
       });
       burnAway();
       render();
+      if (clearing) settlePile(g);
       later(() => bl.forEach(c => store.els[c.id] && store.els[c.id].classList.remove('ashing')), 700);
-    }, 1200);
+    }, clearHold(1200));
   } else if (ev.forced) {
     const held = ev.forced.cards.slice();
     store.ui.hold = held;
@@ -347,9 +394,11 @@ function afterAction(r) {
     ev.forced.cards.forEach(c => shake(c.id));
     delay = pickPause(ev.forced.count, 1900);
     later(() => {
-      if (store.ui.hold === held) store.ui.hold = null;
+      if (store.game !== g || store.ui.hold !== held) return;
+      store.ui.hold = null;
       render();
-    }, 1100);
+      if (clearing) settlePile(g);
+    }, clearHold(1100));
   } else {
     render();
     // a pick-up holds the table long enough to read who took how many; a big one waits for the whole OUCH
@@ -357,6 +406,10 @@ function afterAction(r) {
     if (n) delay = pickPause(n, 1300);
     // an invisible card shows itself, then the card beneath, then itself again before the next move
     else if (lastIs(ev, 'transparent') && fxOn()) delay = 2400;
+  }
+  if (clearing) {
+    if (!store.ui.hold) settlePile(g);
+    return;
   }
   if (!store.tour && g.phase==='play') return advance();
   // The narrated finish controls the next move and never records a match result.
@@ -374,6 +427,7 @@ function afterAction(r) {
   schedule(advance, delay, true, slow);
 }
 
+const clearHold = ms => !fxOn() ? 0 : store.settings.motion === 'fast' ? Math.round(ms * .6) : ms;
 const pickPause = (n, base) => (n >= 10 ? 2600 : n > 1 ? base : Math.min(base, 1100));
 const lastIs = (ev, e) => { const c = ev.cards && ev.cards[ev.cards.length - 1]; return !!c && ev.type !== 'pickup' && (ev.type !== 'blind' || ev.success) && Shed.effect(store.game.rules, c) === e; };
 
@@ -392,7 +446,7 @@ function schedule(fn, ms, own, locked) {
 }
 const dramaLocked = () => !!(store.ui.big || pend && pend.locked);
 function hurry() {
-  if (!pend || pend.locked || store.tour || store.remote && !pend.own) return false;
+  if (store.ui.clearing || !pend || pend.locked || store.tour || store.remote && !pend.own) return false;
   const p = pend;
   pend = null;
   clearTimeout(p.t);
@@ -417,6 +471,7 @@ function flagTurn() {
 }
 
 function advance() {
+  if (store.ui.clearing) return;
   const g = store.game;
   store.ui.sel = [];
   if (store.remote) {
@@ -473,6 +528,7 @@ function advance() {
 }
 
 function cpuStep() {
+  if (store.ui.clearing) return;
   const g = store.game,
     pi = g.follow && g.players[g.turn].human ? g.players.findIndex((p,i)=>!p.human && Shed.canAct(g,i)) : g.turn;
   if (pi<0 || g.phase !== 'play' || g.players[pi].human || store.ui.big || store.ui.reveal!=null) return;

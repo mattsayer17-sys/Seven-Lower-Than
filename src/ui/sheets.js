@@ -91,7 +91,7 @@ function initDialogs() {
     if (deletion) { e.preventDefault(); deletion.click(); return; }
     if (m.querySelector('#toResults')) { e.preventDefault(); $('#toResults').click(); return; }
     if (m.querySelector('#again')) { e.preventDefault(); return; }
-    const b = ['#svBack', '#svDone', '#qBack', '#stayGame', '#dX', '#dClose', '#pmDone', '#tblLeave', '#rClose', '#lClose', '#lgClose', '#pClose', '#olClose', '#lvStay'].map(s => m.querySelector(s)).find(Boolean);
+    const b = ['#setX', '#svBack', '#svDone', '#qBack', '#stayGame', '#dX', '#dClose', '#pmDone', '#tblLeave', '#rClose', '#lClose', '#lgClose', '#pClose', '#olClose', '#lvStay'].map(s => m.querySelector(s)).find(Boolean);
     e.preventDefault();
     if (b) b.click(); else if (!m.querySelector('.club')) hideModal();
   });

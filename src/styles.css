@@ -1256,3 +1256,31 @@ html:not([data-fx=off]) .card.table-back.down:not(.big,.turning,.ghosting) .back
 .endStory .finalAwards{margin:12px 0}
 .endStory .endBadge{letter-spacing:.14em;font-size:12px;text-transform:uppercase}
 .endStory .btn{margin-top:18px}
+
+/* A quiet inner rail and an inked wordmark. Keep the central playing lanes clear. */
+#table:not(.blank)::after{
+  inset:5px;border:1px solid rgba(227,197,142,.15);border-radius:16px;
+  box-shadow:0 0 0 5px #00101545,inset 0 0 0 3px #0010151a,inset 0 0 74px #00101566}
+#table:not(.blank) #wm{opacity:.19}
+#table:not(.blank) #wm::before,#table:not(.blank) #wm::after{
+  height:5px;top:35%;background:linear-gradient(#e3c58e,#e3c58e) center/100% 1px no-repeat,
+  linear-gradient(45deg,transparent 24%,#e3c58e 25% 75%,transparent 76%) right center/5px 5px no-repeat}
+#table:not(.blank) #wm::after{transform:scaleX(-1)}
+.club .homeHelp:has(#hSettings){gap:clamp(3px,2vw,12px);flex-wrap:wrap}
+.club .homeHelp #hSettings{order:1}
+#tableChoices{text-align:left;margin:8px 0 0}
+.feltSample{display:flex;align-items:center;justify-content:center;height:94px;border-radius:14px;
+  background:radial-gradient(ellipse at center,var(--f1),var(--f2) 65%,var(--f3));
+  border:1px solid #e3c58e60;box-shadow:inset 0 0 20px #0005}
+.feltSample i{width:50px;height:70px;background:var(--backimg) center/contain no-repeat;filter:drop-shadow(0 3px 3px #0006)}
+.feltSample i:first-child{transform:translate(19px,3px) rotate(-15deg)}
+.feltSample i:last-child{transform:translate(-19px,3px) rotate(15deg)}
+.finishGroup{margin-top:11px;font-size:15px}
+.finishGroup span{float:right;color:#e3c58e}
+.finishGroup>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:4px;margin-top:6px}
+.finishGroup button{background:none;position:relative;min-height:46px;min-width:44px;padding:3px;border-radius:9px;border:2px solid transparent}
+.finishGroup button[aria-pressed=true]{border-color:#ffdc90;background:#ffffff12}
+.finishGroup button[aria-pressed=true]::after{content:"✓";position:absolute;bottom:0;right:0;width:17px;height:17px;line-height:17px;font-size:13px;background:#ffdc90;color:#13224a;border-radius:50%;font-weight:bold}
+.finishGroup i{display:block;height:36px;border-radius:6px;box-shadow:inset 0 0 0 1px #ffffff38}
+.finishGroup[data-style=deck] i{height:56px;box-shadow:none}
+#classicTable{display:block;color:#f4d897;margin:auto;min-height:44px}

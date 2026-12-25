@@ -102,13 +102,6 @@ function showSetup(tab, back) {
     if (selected('felt').id !== 'base') equip('felt','base');
     store.settings.felt = b.dataset.f;
     applyFelt();
-    document.querySelectorAll('#swb button').forEach(b => b.onclick = () => {
-      if (selected('deck').id !== 'base') equip('deck','base');
-      store.settings.back = b.dataset.b;
-      applyBack();
-      document.querySelectorAll('#swb button').forEach(x => x.classList.toggle('on', x === b));
-      save();
-    });
     document.querySelectorAll('#sw button').forEach(x => x.classList.toggle('on', x === b));
     save();
   });

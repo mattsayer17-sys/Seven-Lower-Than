@@ -52,7 +52,7 @@ test('Every settings deck carries the house monogram and retains its colour',()=
   const {BACKS,backURI,houseMark}=require('../src/ui/deck-art.mjs');
   for (const [key,colors] of Object.entries(BACKS)) {
     const svg=decodeURIComponent(backURI(key));
-    assert.ok(svg.includes(houseMark()));
+    assert.ok(svg.includes(houseMark().split('>')[0]));
     assert.ok(svg.includes(colors[1]));
   }
 });

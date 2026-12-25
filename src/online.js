@@ -131,7 +131,8 @@
       const result=replay(g,ev,keys);
       if (!result?.ok) break;
       g.version=item.version;
-      onStep(keys,result);
+      // The client can pause a public trail at a pile clear and resume from g.version.
+      if (onStep(keys,result) === false) break;
     }
   }
 

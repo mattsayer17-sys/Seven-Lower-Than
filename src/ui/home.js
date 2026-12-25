@@ -1,3 +1,4 @@
+import { showSettings } from './header.js';
 import { cup } from './cup.mjs';
 import { crewPreview } from './crews.js';
 
@@ -49,7 +50,7 @@ export function showHome() {
       ${choice('hDaily','Daily Deal',dailyDetail(p))}
       ${choice('hOnline','Play friends','Invite a friend or join a table')}
     </div>
-    <div class="homeHelp"><button class="lnk" id="hPlay">Game setup</button><button class="lnk" id="hHow">How to play</button></div>
+    <div class="homeHelp"><button class="lnk" id="hSettings">Settings</button><button class="lnk" id="hPlay">Game setup</button><button class="lnk" id="hHow">How to play</button></div>
   </div>`);
   $('.club').dataset.day = dayKey();
   $('.club').style.setProperty('--backimg', getComputedStyle($('#table')).getPropertyValue('--backimg'));
@@ -62,6 +63,7 @@ export function showHome() {
     if (info.daily) $('#hDaily small').textContent = info.daily;
   }).catch(()=>{});
   $('#hDaily').onclick = () => openDaily(showHome);
+  $('#hSettings').onclick = () => showSettings(true);
   $('#hPlay').onclick = () => showSetup('game',showHome);
   $('#hProfile').onclick = showProfile;
   $('#hHow').onclick = () => showPrimer(showHome);

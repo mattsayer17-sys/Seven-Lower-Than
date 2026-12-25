@@ -1,6 +1,4 @@
-// Headless check of the gameplay-first law: a tap on your own card while your last move is still playing out is never
-// dropped when the go is yours again. Plays a 10 (burn, go again), then taps the next card 150 ms later.
-// Usage: node tools/tap-drive.js dist/index.html
+// Early taps during a burn must never play or queue the next card.
 'use strict';
 const puppeteer = require('puppeteer-core');
 const path = require('path');
@@ -49,17 +47,19 @@ const assert = require('node:assert/strict');
   await wait(150);
   const t0 = Date.now();
   await tapCard(ids.five);
-  // the tap may wait for the burn to finish (queued, not lost), so give it up to 3 s to be played
-  const where = f => ev(f => { const g = window.__ms.game(); return { inHand: g.players[0].hand.some(c => c.id === f), onPile: g.pile.some(c => c.id === f) }; }, f);
-  let res = await where(ids.five);
-  for (let i = 0; i < 150 && res.inHand; i++) { await wait(20); res = await where(ids.five); }
-  if (res.inHand) {
-    const st = await ev(() => { const g = window.__ms.game(), u = window.__ms.ui(); return { phase: g.phase, turn: g.turn, pile: g.pile.map(c => c.rank), hand: g.players[0].hand.map(c => c.rank + ':' + c.id), busy: u.busy, intro: u.intro, queued: u.queued, tour: !!window.__ms.ui().tour }; });
-    console.log('STATE ' + JSON.stringify(st));
-  }
-  assert.equal(res.inHand, false, 'the 5 tapped 150 ms after the burn was dropped (still in hand after 3 s)');
-  assert.equal(res.onPile, true);
-  console.log('ok  burn then a second card 150 ms later: played (' + (Date.now() - t0) + ' ms after the tap)');
+  const state = () => ev(f => {
+    const g = window.__ms.game(), u=window.__ms.ui();
+    return {inHand:g.players[0].hand.some(c=>c.id===f),onPile:g.pile.some(c=>c.id===f),
+      clearing:!!u.clearing, busy:u.busy, held:!!u.hold};
+  }, ids.five);
+  assert.deepEqual(await state(),{inHand:true,onPile:false,clearing:true,busy:true,held:true});
+  await until(()=>!window.__ms.ui().hold,'departing');
+  if ((await state()).clearing) await tapCard(ids.five);
+  await until(()=>!window.__ms.ui().busy,'settled');
+  assert.equal((await state()).inHand,true);
+  await tapCard(ids.five);
+  assert.equal((await state()).onPile,true);
+  console.log('PASS early burn taps ignored, fresh tap played after '+(Date.now()-t0)+'ms');
   assert.deepEqual(errors, []);
   console.log('page errors: 0');
   await browser.close();

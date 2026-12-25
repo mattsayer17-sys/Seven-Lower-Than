@@ -1,3 +1,4 @@
+import { tableChoices, bindChoices } from './appearance.js';
 import { $, esc } from './dom.js';
 import { showHome } from './home.js';
 import { returnToLobby } from './flow.js';
@@ -8,7 +9,7 @@ import { showProfile } from './profile.js';
 import { startDemo } from './tour.js';
 import { hideModal, showLegend, showModal } from './sheets.js';
 import { showSetup } from './setup.js';
-import { showWelcome } from './welcome.js';
+import { showPrimer, showWelcome } from './welcome.js';
 import { headerDot, openDaily } from './dailyshow.js';
 import { openFeedback } from './feedback.js';
 
@@ -40,25 +41,7 @@ $('#offYes').onclick = () => {
 };
 
 // ---------- sheets ----------
-// Settings: one place for the switches a player looks for (Matt, 13 Dec: there was no settings icon)
-const sw = (on) => '<i class="sw' + (on ? ' on' : '') + '" aria-hidden="true"></i>';
-function showSettings() {
-  const st = store.settings;
-  showModal('<div class="phead"><h2>Settings</h2><button class="x phx" id="setX" aria-label="Close">×</button></div>' +
-    '<button class="setrow" role="switch" aria-checked="' + !!st.sound + '" id="setSound"><span>Sound</span>' + sw(st.sound) + '</button>' +
-    (st.sound ? '<button class="lnk" id="testSound">Test card sound</button>' : '') +
-    '<button class="setrow" role="switch" aria-checked="' + (st.ruleHints !== false) + '" id="setHints"><span>Show hints<small>Small cues when a action card first lands</small></span>' + sw(st.ruleHints !== false) + '</button>' +
-    '<button class="setrow" role="switch" aria-checked="' + !!st.landscape + '" id="setLand"><span>Sideways table<small>Turn the table to landscape</small></span>' + sw(st.landscape) + '</button>' +
-    '<div class="btns col"><button class="btn" id="setHow">How to play</button><button class="btn" id="setFb">Send feedback</button></div>');
-  $('#setX').onclick = hideModal;
-  $('#setSound').onclick = () => { setSound(!st.sound); save(); if (st.sound) SFX.play(); showSettings(); };
-  if ($('#testSound')) $('#testSound').onclick = () => { wakeSound(true); SFX.play(); };
-  $('#setHints').onclick = () => { st.ruleHints = st.ruleHints === false; save(); showSettings(); };
-  $('#setLand').onclick = () => { st.landscape = !st.landscape; document.documentElement.classList.toggle('land', st.landscape); save(); showSettings(); };
-  $('#setHow').onclick = () => { hideModal(); showWelcome({}); };
-  $('#setFb').onclick = () => openFeedback(showModal, showSettings);
-}
-$('#bSet').onclick = showSettings;
+$('#bSet').onclick = () => showSettings();
 // one tap, any screen: at a table it shows this table's rules; on the home screen it opens How to play (Matt, 12 Dec)
 $('#bRules').onclick = () => {
   if (store.game) showLegend();
@@ -97,3 +80,24 @@ window.addEventListener('resize', () => render());
 }
 
 
+// Settings: one place for the switches a player looks for (Matt, 13 Dec: there was no settings icon)
+const sw = (on) => '<i class="sw' + (on ? ' on' : '') + '" aria-hidden="true"></i>';
+export function showSettings(home = false) {
+  const st = store.settings;
+  showModal('<div class="phead"><h2>Settings</h2><button class="x phx" id="setX" aria-label="Close">×</button></div>' +
+    tableChoices() +
+    '<button class="setrow" role="switch" aria-checked="' + !!st.sound + '" id="setSound"><span>Sound</span>' + sw(st.sound) + '</button>' +
+    (st.sound ? '<button class="lnk" id="testSound">Test card sound</button>' : '') +
+    '<button class="setrow" role="switch" aria-checked="' + (st.ruleHints !== false) + '" id="setHints"><span>Show hints<small>Small cues when an action card first lands</small></span>' + sw(st.ruleHints !== false) + '</button>' +
+    '<button class="setrow" role="switch" aria-checked="' + !!st.landscape + '" id="setLand"><span>Sideways table<small>Turn the table to landscape</small></span>' + sw(st.landscape) + '</button>' +
+    '<div class="btns col"><button class="btn" id="setHow">How to play</button><button class="btn" id="setFb">Send feedback</button></div>');
+  bindChoices();
+  const refresh = () => showSettings(home);
+  $('#setX').onclick = home ? showHome : hideModal;
+  $('#setSound').onclick = () => { setSound(!st.sound); save(); if (st.sound) SFX.play(); refresh(); };
+  if ($('#testSound')) $('#testSound').onclick = () => { wakeSound(true); SFX.play(); };
+  $('#setHints').onclick = () => { st.ruleHints = st.ruleHints === false; save(); refresh(); };
+  $('#setLand').onclick = () => { st.landscape = !st.landscape; document.documentElement.classList.toggle('land', st.landscape); save(); refresh(); };
+  $('#setHow').onclick = home ? () => showPrimer(refresh) : () => { hideModal(); showWelcome({}); };
+  $('#setFb').onclick = () => openFeedback(showModal, refresh);
+}

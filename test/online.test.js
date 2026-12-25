@@ -262,6 +262,12 @@ test('poll gap replays the complete public run before the winning blind card',as
   await actor(0).act({type:'blind',id:12},3);
   const {view,version}=await actor(1).t.view(code);
   const seen=[];
+  Online.catchUp(shadow,view,version,(_,r)=>{
+    seen.push(r.event.cards[0].rank);
+    if (r.event.burned) return false;
+  });
+  assert.deepEqual(seen,['10']);
+  assert.equal(shadow.version,2);
   Online.catchUp(shadow,view,version,(_,r)=>seen.push(r.event.cards[0].rank));
   assert.deepEqual(seen,['10','8']);
   assert.equal(Online.reconcile(shadow,view,version).mode,'step');

@@ -124,7 +124,7 @@ function computeLayout(model = store, replay = false) {
     };
   });
   const holdSet = new Set((model.ui.hold || []).map(c => c.id));
-  // a card you play while a burn or pick-up is still playing out sits on top of it straight away (taps are never held back)
+  // Keep the departing pile visible until its release animation starts.
   const rawPile = model.ui.hold ? model.ui.hold.concat(g.pile.filter(c => !holdSet.has(c.id))) : g.pile;
   const pileList = visiblePile(g.rules, rawPile);
   let ghostFrom = pileList.length;

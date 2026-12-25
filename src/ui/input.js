@@ -24,6 +24,7 @@ export function revealBlind(c) {
 
 // ---------- input: tap and drag ----------
 function humanTap(id) {
+  if (store.ui.clearing) return;
   const pair = store.tour?.exchange;
   if (pair) {
     if (store.demo?.paused || store.demo?.abort) return;
@@ -150,6 +151,7 @@ $('#tipDone').onclick = () => {
 };
 
 function humanPlay(ids, method) {
+  if (store.ui.clearing) return;
   ids = ids || store.ui.sel.slice();
   if (store.ui.busy && !store.tour) hurryOwn();
   if (!ids.length || store.ui.busy) return;
@@ -199,6 +201,7 @@ function tableXY(e) {
 }
 
 function onDown(e, id) {
+  if (store.ui.clearing) return;
   if (store.tour) return;
   const el = store.els[id];
   if (!el || !el.classList.contains('tap')) return;
