@@ -49,8 +49,9 @@ if True:
         if tap(table,'^Deal$'):
             time.sleep(7)
             swap=snap('08-swap')
-            if tap(swap,'^lock in|^ready$|bReady|^lock cards'):
+            if tap(swap,'lock in|^ready$|bReady|^lock cards'):
                 time.sleep(6)
                 snap('09-table')
+
 
 

@@ -23,12 +23,12 @@ jobs:
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           test -e /dev/kvm
           sudo chown "$USER" /dev/kvm
-          sdkmanager "system-images;android-35;google_apis;x86_64" "emulator" > /tmp/sdk.log
+          sdkmanager "system-images;android-33;google_apis;x86_64" "emulator" > /tmp/sdk.log
           export ANDROID_AVD_HOME="$HOME/.android/avd"
           mkdir -p "$ANDROID_AVD_HOME"
-          echo no | avdmanager create avd -n test69 -k "system-images;android-35;google_apis;x86_64" -d pixel_5
+          echo no | avdmanager create avd -n test69 -k "system-images;android-33;google_apis;x86_64" -d pixel_5
           emulator -list-avds | grep test69
-          emulator @test69 -no-window -no-boot-anim -no-audio -no-snapshot -gpu swiftshader_indirect -cores 2 > /tmp/emulator.log 2>&1 &
+          emulator @test69 -no-window -no-boot-anim -no-audio -no-snapshot -memory 2048 -gpu swiftshader_indirect -feature -Vulkan -cores 2 > /tmp/emulator.log 2>&1 &
           timeout 240 adb wait-for-device
           timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
           adb shell input keyevent 82
@@ -36,8 +36,8 @@ jobs:
           adb shell wm density 420
           adb shell settings put system font_scale 1.0
           adb install build69/apk/debug/app-debug.apk
-          adb shell svc wifi disable
-          adb shell svc data disable
+
+
           mkdir shots
           python3 tools/capture69.py
       - if: always()
@@ -48,3 +48,4 @@ jobs:
           name: android-69-screens
           path: shots/
           retention-days: 7
+
