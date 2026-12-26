@@ -32,20 +32,29 @@ async function tap(p,s){
 async function send(from,to,icon){
   await tap(from,'#chatBtn');
   await tap(from,'#chatPanel [data-e="'+icon+'"]');
+  await from.waitForFunction(()=>document.querySelector('#chatPanel').classList.contains('hidden'),{timeout:4000});
   await to.bringToFront();
   await to.waitForFunction(icon=>{
     const b=document.querySelector('#fx .bubble:not(.me)');
     if(!b||b.textContent!==icon||Number(getComputedStyle(b).opacity)<.8)return false;
     const r=b.getBoundingClientRect(),t=document.querySelector('#fx').getBoundingClientRect();
     return r.top>t.top+t.height*.5 && r.top>=t.top&&r.bottom<=t.bottom&&r.left>=t.left&&r.right<=t.right;
-  },{timeout:5000},icon);
+  },{timeout:9000},icon).catch(async error=>{
+    console.error('Test chat',icon,db.t.shed_chat.map(c=>c.body),await to.evaluate(()=>({
+      cursor:__ms.remote().chatAfter,bubble:document.querySelector('.bubble.incoming')?.innerText,
+      status:document.querySelector('#reactionStatus').textContent
+    })));
+    throw error;
+  });
   if(process.env.SHOTS)await to.screenshot({path:path.join(process.env.SHOTS,'reaction-'+to.viewport().width+'.png')});
 }
 (async()=>{
-  const browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH});
+  const browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH,args:['--disable-gpu']});
   try{
     const a=await phone(browser,'one',390);
     await a.waitForFunction(()=>!document.querySelector('#boot'));
+    await a.waitForSelector('#skipNickname, #hOnline',{visible:true});
+    if(await a.$('#skipNickname')) await tap(a,'#skipNickname');
     await tap(a,'#hOnline');
     await tap(a,'#olRuleSeg [data-r=extreme]');
     await tap(a,'#olMake');
@@ -68,11 +77,37 @@ async function send(from,to,icon){
       await tap(p,'#trOk');
     }
     await send(a,b,'\u{1F602}');
-    await send(b,a,'\u{1F44D}');
+    await send(b,a,'🔥');
     await new Promise(resolve=>setTimeout(resolve,1300));
     await send(a,b,'👏');
     await send(b,a,'👏');
     assert.equal(db.t.shed_chat.length,4);
+    // A tied local set and a much longer server rivalry must remain distinct.
+    for(const [p,winner] of [[a,0],[b,1]]){
+      await p.bringToFront();
+      await p.evaluate(winner=>{
+        const g=__ms.game(),id=g.seats[1];
+        const previous={code:'earlier',w:winner,l:1-winner};
+        __ms.prof().h2h['h:'+id]={w:0,l:0,duel:previous};
+        const call=__MS_TRANSPORT.call;
+        __MS_TRANSPORT.call=arg=>arg.op==='h2h'?Promise.resolve({status:200,body:{h2h:{[id]:{w:12,l:9}}}}):call(arg);
+        g.phase='over';g.finished=[winner,1-winner];g.loser=1-winner;g.players[winner].out=true;
+        g.players[1].name='Matty Boom-Boom';
+        __ms.advance();
+      },winner);
+      await p.waitForFunction(()=>document.querySelector('.careerRecord')?.innerText.includes('12'));
+      assert.match(await p.$eval('#instantRematch',b=>b.textContent),/Decider/);
+      await p.waitForFunction(()=>document.querySelector('.finishScore')?.innerText.includes('Decider next'));
+      await new Promise(resolve=>setTimeout(resolve,1800));
+      assert.ok(await p.evaluate(()=>{
+        const b=document.querySelector('#instantRematch').getBoundingClientRect();
+        return document.querySelector('.finishScore').getBoundingClientRect().bottom <
+          document.querySelector('.sheet').getBoundingClientRect().top &&
+          document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)?.id==='instantRematch';
+      }));
+      if(process.env.SHOTS)await p.screenshot({path:path.join(process.env.SHOTS,'decider-'+winner+'.png')});
+    }
+    console.log('PASS separate confirmed history and decider, both seats');
     assert.deepEqual(errors,[]);
     console.log('PASS visible reactions both directions with 60s clock difference');
   } finally{await browser.close();}

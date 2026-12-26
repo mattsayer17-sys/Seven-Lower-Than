@@ -19,7 +19,7 @@ import { saveNudgeHTML, wireSaveNudge } from './saveprogress.js';
 import { headerDot, resultHTML, submitDaily, wireResult } from './dailyshow.js';
 import { showHome } from './home.js';
 import { showSetup } from './setup.js';
-import { playerSheet, showOnline, wireRematch } from './online.js';
+import { fetchRivals, playerSheet, showOnline, wireRematch } from './online.js';
 import { hideWelcome, showWelcome } from './welcome.js';
 import { hideTableRules } from './tablerules.js';
 import { beforeNextDeal, endLineHTML, gameEnded, wireEndLine } from './ads.js';
@@ -192,7 +192,10 @@ function showOver() {
   if (FAST) return results();
   const daily = g.meta?.daily;
   const mine = !g.left?.length && g.roundStats?.[0];
-  const moment = tableStory(g, scoreName()) || (!youMouse && highlight && !highlight.startsWith('Bin Collector') && highlight) ||
+  const close = g.players.length === 2 && !g.left?.length && !g.stalemate &&
+    g.players[g.loser].hand.length + g.players[g.loser].up.length + g.players[g.loser].down.length === 1;
+  const moment = tableStory(g, scoreName()) || (close && (youMouse ?
+    'You were one card from winning.' : g.players[1].name + ' had just one card left.')) || (!youMouse && highlight && !highlight.startsWith('Bin Collector') && highlight) ||
     (mine?.burns ? 'You burned the pile ' + (mine.burns === 1 ? 'once' : mine.burns + ' times') :
       mine?.biggest ? 'Your biggest pickup was ' + mine.biggest + (mine.biggest === 1 ? ' card.' : ' cards.') :
       mine?.stingerPlays ? 'You played ' + mine.stingerPlays + (mine.stingerPlays === 1 ? ' stinger.' : ' stingers.') :
@@ -201,8 +204,10 @@ function showOver() {
   const winnerName = winner === 0 ? scoreName() : g.players[winner].name;
   const headline = winner === 0 && winnerName === 'You' ? 'You win!' : winnerName + ' wins!';
   const tally = currentSet(g, prof().h2h[rivalKey]?.duel);
-  const title = youMouse ? 'You lost this hand' : result === 'win' ? 'You win!' : 'You’re safe!';
-  const badge = daily ? (g.meta.counted ? 'Daily Deal' : 'Practice') :
+  const setOver = tally && Math.max(...tally) === 2;
+  const decider = tally && tally[0] === 1 && tally[1] === 1;
+  const title = setOver ? (winner === 0 ? 'You won the set!' : 'You lost the set') : youMouse ? 'You lost this hand' : result === 'win' ? 'You win!' : 'You’re safe!';
+  const badge = tally ? 'Best of 3 · On this device' : daily ? (g.meta.counted ? 'Daily Deal' : 'Practice') :
     youMouse ? 'Result' : meIdx === 0 ? 'First out' : ordinal(meIdx + 1) + ' out';
   const play = g.online ? (store.remote?.code ? '<button class="btn primary" id="instantRematch">Rematch</button>' : '') :
     '<button class="btn primary" id="soloAgain">' + (daily ? 'New game' : 'Play again') + '</button>';
@@ -219,16 +224,34 @@ function showOver() {
   crown.setAttribute('aria-hidden', 'true');
   crown.innerHTML = '<strong>' + esc(headline) + '</strong>';
   if (tally) {
-    crown.innerHTML += '<div class="finishScore"><small>Best of 3 · Game ' + (tally[0]+tally[1]) + ' · This set only</small><div><span>' +
+    crown.innerHTML += '<div class="finishScore"><small>Best of 3 · Game ' + (tally[0]+tally[1]) + ' · ' +
+      (setOver ? 'Set complete' : decider ? 'Decider next' : 'First to 2') + '</small><div><span>' +
       esc(scoreName()) + '</span><b>' + tally[0] + '</b>–<b>' + tally[1] + '</b><span>' +
       esc(g.players[1].name) + '</span></div></div>';
   }
-  if (window.innerHeight <= 480) $('.endStory').prepend(crown);
+  if (tally && g.seats?.[1]) {
+    const record = document.createElement('div');
+    record.className = 'careerRecord';
+    record.setAttribute('aria-live','polite');
+    record.textContent = 'Set score on this device';
+    $('.endStory p').after(record);
+    const opponent = g.seats[1];
+    // Only label server-confirmed results as head-to-head history.
+    fetchRivals([opponent]).then(scores => {
+      if (!record.isConnected || g !== store.game) return;
+      const h = scores?.[opponent];
+      if (Number.isInteger(h?.w) && Number.isInteger(h?.l) && h.w+h.l>0)
+        record.textContent = 'Head-to-head · You won ' + h.w + ' · Lost ' + h.l;
+    });
+  }
+  if (window.innerHeight <= 620) $('.endStory').prepend(crown);
   else $('#modal').append(crown);
   $('#sheetTitle').setAttribute('aria-label', headline + ' ' + title + (tally ?
     ' Local set. ' + scoreName() + ' ' + tally[0] + ', ' + g.players[1].name + ' ' + tally[1] : ''));
   if (motion !== 'off' && crown.animate) {
     const ms = motion === 'fast' ? 240 : 520;
+    $('.endStory p').animate([{opacity:0,transform:'translateY(6px)'},{}],
+      {duration:ms*.6,delay:ms*.65,fill:'backwards',easing:'ease-out'});
     crown.firstChild.animate([{transform:'scale(.48)',opacity:0},{transform:'scale(1.09)',offset:.66},{}],
       {duration:ms,easing:'ease-out'});
     if (tally) {

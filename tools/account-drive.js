@@ -99,7 +99,9 @@ const url = require('node:url').pathToFileURL(require('node:path').resolve('dist
       await tap('#gamesOpen');await wait('.gameRow');
       for(let i=0;i<5;i++)await tap('#gamesMore');
       assert.equal(await page.$$eval('.gameRow',all=>all.length),102);
-      await tap('#gamesBack');await tap('#signOutHere');await tap('#outConfirm');await page.waitForFunction(()=>document.querySelector('#hProfile')?.textContent.includes('Sign in'));
+      await tap('#gamesBack');await tap('#signOutHere');await tap('#outConfirm');await page.waitForFunction(()=>localStorage.getItem('ms.signedOutHere')==='1' &&
+        !localStorage.getItem('ms.online.session') && !localStorage.getItem('ms.dailyResume.test') &&
+        document.querySelector('#hProfile, #skipNickname'));
       assert.deepEqual(errors,[]);
       console.log('PASS',mode,'account, paginated history, sign out');
       await page.close();

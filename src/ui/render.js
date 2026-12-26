@@ -538,6 +538,9 @@ function render() {
   $('#bSkip').classList.toggle('hidden', !(g.phase === 'play' && me.out) || !!g.online);
   const row = $('#actions');
   const buttons = row.querySelectorAll('button:not(.hidden)');
+  table.classList.toggle('actionReady', buttons.length > 0);
+  const quick = $('#table > #chips');
+  if (quick && cb && !buttons.length) quick.style.top = parseFloat(cb.style.top) + 4 + 'px';
   row.style.pointerEvents = 'none';
   for (const button of buttons) button.style.pointerEvents = 'auto';
   lm.style.visibility = '';
@@ -587,7 +590,7 @@ function statusText() {
   if (g.phase === 'swap') {
     if (store.ui.busy) return '';
     if (store.ui.swapSel == null && g.rules.ranks.Joker) return 'Extreme \u00b7 Include red or play a Joker';
-    if (store.ui.swapSel == null) return swapHint(g) || 'Tap either row to swap or lock in';
+    if (store.ui.swapSel == null) return (store.settings.ruleHints !== false && swapHint(g)) || 'Tap either row to swap or lock in';
     return g.players[0].up.some(c => c.id === store.ui.swapSel) ? 'Choose a hand card to swap' : 'Choose a face-up card to swap';
   }
   if (g.phase === 'over') return '';

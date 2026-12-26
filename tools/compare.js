@@ -90,11 +90,26 @@ for (const seed of seeds) {
   const update = !baseline && historical && require('../test/fixtures/repeated-leads.json')[seed];
   const expected = a.transcript.slice();
   if (!baseline && fixture === 'ios-1.0-b34') {
-    // Keep the exact controls, copy and record. Only the name editor moved.
+    // Preserve every Build 34 game step and the original recordings. The
+    // profile now shows XP, local players, duel stats and analytics consent.
+    // Check the exact additions for each deal, including the new numbers.
+    const progress = {
+      42: [30,'Lost 2 in a row','4 / 6','11 / 18'],
+      7: [30,'Lost 2 in a row','6 / 5','14 / 12'],
+      2026: [40,'Won the last hand','11 / 1','9 / 13']
+    }[seed];
     const step = expected.findIndex(line => line.startsWith('profile My account'));
     if (step >= 0) expected[step] = expected[step].replace(
       'Guest player Back up your games or restore a previous record. Sign up Sign in Display name Save name',
       'Display name Save name Guest player Back up your games or restore a previous record. Sign up Sign in');
+    if (step >= 0 && progress) {
+      const [xp,form,burns,piles] = progress;
+      expected[step] = expected[step]
+        .replace('Sign in Player 1', 'Sign in Lookout '+xp+' XP '+(60-xp)+' XP to Navigator Profile frames · 2/7 Collection More ways to play Player 1')
+        .replace('Players Player 1 Avatar','Players on this device Player 1 Add another local player Avatar')
+        .replace('CPU Medium 2 games','CPU Medium 2 games Duels: '+form+' Burns '+burns+' · Biggest pickup '+piles)
+        .replace('Add a player Add player Privacy','Share play statistics Game activity linked by a random device ID. No player names. Privacy');
+    }
   }
   if (update) {
     const { start, lines } = update;

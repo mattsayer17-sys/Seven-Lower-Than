@@ -33,6 +33,7 @@ export function duel(h,g,i,won) {
   });
 }
 export function formLine(d) {
+  if (Math.abs(d?.run) === 1) return d.run > 0 ? 'Won the last hand' : 'Lost the last hand';
   return d ? (d.run > 0 ? 'Won ' : 'Lost ') + Math.abs(d.run) + ' in a row' : '';
 }
 

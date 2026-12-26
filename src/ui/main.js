@@ -104,7 +104,7 @@ function openPlayLink(mode) {
 }
 if (!params.has('join') && ['learn','home'].includes(params.get('play'))) openPlayLink(params.get('play'));
 const authReturn = url => finishSocialReturn(url, showHome);
-initNative({ onPlay: openPlayLink, onResume: () => wakeSound(true), onJoin: (join,url) => {
+initNative({ onPlay: openPlayLink, onResume: () => { wakeSound(true); store.remote?.pollNow?.(); }, onJoin: (join,url) => {
   acceptReferral(url);
   document.getElementById('boot')?.remove();
   showOnline({ join });
@@ -127,8 +127,9 @@ function refreshDate() {
   }
 }
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) { refreshDate(); resumeBackup(); retryDaily(); }
+  if (!document.hidden) { store.remote?.pollNow?.(); refreshDate(); resumeBackup(); retryDaily(); }
 });
+window.addEventListener('online', () => store.remote?.pollNow?.());
 setInterval(refreshDate, 30000);
 initAds();
 trackOpen();

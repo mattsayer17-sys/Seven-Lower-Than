@@ -161,7 +161,7 @@ function buzz(name) {
   try {
     const H = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Haptics;
     if (H) {
-      for (const [t, k] of pat.steps) t ? setTimeout(() => { try { hapticStep(H, k); } catch (e) {} }, t) : hapticStep(H, k);
+      for (const [t, k] of pat.steps) t ? setTimeout(() => { if (document.hidden || store.settings.haptic === false) return; try { hapticStep(H, k); } catch (e) {} }, t) : hapticStep(H, k);
       return;
     }
     if (navigator.vibrate) navigator.vibrate(pat.web);

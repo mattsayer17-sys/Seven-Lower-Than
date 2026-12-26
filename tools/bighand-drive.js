@@ -31,6 +31,12 @@ const assert = require('node:assert/strict');
       tap().click();
       if (tap().getAttribute('aria-checked')===before) throw Error('One-tap did not change');
       tap().click();
+      const haptic=document.querySelector('#setHaptics');
+      const initial=window.__ms.settings().haptic;
+      haptic.click();
+      if(window.__ms.settings().haptic===initial || haptic.getAttribute('aria-checked')!==String(!initial))
+        throw Error('Haptics toggle out of sync');
+      haptic.click();
       document.querySelector('#setX').click();
     });
     await ev(k => {

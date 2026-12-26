@@ -80,6 +80,8 @@ function chips(list) {
   if (!chatOn() || chatOpen) return;
   let el = $('#chips');
   if (!el) { el = document.createElement('div'); el.id = 'chips'; $('#table').appendChild(el); }
+  el.setAttribute('role','group');
+  el.setAttribute('aria-label','Quick reactions');
   const b = $('#chatBtn');
   el.style.top = (parseFloat(b.style.top) || 0) + 4 + 'px';
   el.innerHTML = list.map(t => '<button class="' + (/^\p{Extended_Pictographic}/u.test(t) ? 'e' : 'q') + '" data-e="' + esc(t) + '">' + esc(t) + '</button>').join('');
@@ -94,11 +96,19 @@ function moment(ev) {
     const target = ev.forced?.pi ?? ev.pi;
     return chips(target === 0 ? ['Bugsy','Absolute robbery'] : ['Enjoy those!','Bugsy']);
   }
+  if (ev.type === 'follow' && ev.matched)
+    return chips(ev.pi === 0 ? ['Plot twist!', '🔥'] : ['Absolute robbery', '👏']);
+  if (ev.burned && ev.type === 'blind' && ev.success)
+    return chips(ev.pi === 0 ? ['Goodbye!', '🔥'] : ['Plot twist!', '👏']);
+  if (ev.skipped != null && ev.pi === 0)
+    return chips(['Too slow', '😂']);
   if (ev.type === 'blind' && ev.success) return chips(['Absolute robbery','Nice one']);
   if (setback) {
     const affected = ev.skippedAll || [ev.skipped ?? ev.forced?.pi ?? ev.pi];
     return chips(affected.includes(0) ? ['Bugsy', '😬', 'Ouch'] : ['Bugsy', '😂', 'Unlucky!']);
   }
+  if (ev.burned && store.game.roundStats?.[ev.pi]?.biggest >= 10)
+    return chips(ev.pi === 0 ? ['Remember me?', '🔥'] : ['Plot twist!', '👏']);
   if (ev.burned && ev.pi !== 0) return chips(['Nice one', '😬']);
   if (!ev.burned && store.game.players.some(p=>!p.out && p.hand.length+p.up.length+p.down.length===1))
     return chips(['No pressure','Bugsy']);
@@ -185,13 +195,20 @@ function chatFrom(i, name, text) {
 }
 
 function chatOpenIt() {
-  if ($('#chips')) $('#chips').remove();
+  const quick = $('#chips');
+  if (quick) {
+    // Keep the current suggestions available even when Play owns the row.
+    quick.className = 'crow';
+    $('#chatPanel .ch').after(quick);
+    clearTimeout(chipT);
+  }
   chatOpen = true;
   $('#chatPeek').classList.add('hidden');
   chatSync();
 }
 
 function chatMin() {
+  $('#chatPanel #chips')?.remove();
   chatOpen = false;
   chatSync();
 }

@@ -88,6 +88,7 @@ export function showSettings(home = false) {
     '<button class="setrow" role="switch" aria-checked="' + !!st.oneTap + '" id="setTap"><span>One-tap play<small>Tap once to play a single card. Confirm matching cards with Play.</small></span>' + sw(st.oneTap) + '</button>' +
     tableChoices() +
     '<button class="setrow" role="switch" aria-checked="' + !!st.sound + '" id="setSound"><span>Sound</span>' + sw(st.sound) + '</button>' +
+    '<button class="setrow" role="switch" aria-checked="' + (st.haptic !== false) + '" id="setHaptics"><span>Haptics<small>Feel taps, burns and the end of a hand</small></span>' + sw(st.haptic !== false) + '</button>' +
     (st.sound ? '<button class="lnk" id="testSound">Test card sound</button>' : '') +
     '<button class="setrow" role="switch" aria-checked="' + (st.ruleHints !== false) + '" id="setHints"><span>Show hints<small>Small cues when an action card first lands</small></span>' + sw(st.ruleHints !== false) + '</button>' +
     '<button class="setrow" role="switch" aria-checked="' + !!st.landscape + '" id="setLand"><span>Sideways table<small>Turn the table to landscape</small></span>' + sw(st.landscape) + '</button>' +
@@ -98,6 +99,13 @@ export function showSettings(home = false) {
   $('#setSound').onclick = () => { setSound(!st.sound); save(); if (st.sound) SFX.play(); refresh(); };
   if ($('#testSound')) $('#testSound').onclick = () => { wakeSound(true); SFX.play(); };
   $('#setTap').onclick = () => { st.oneTap = !st.oneTap; save(); refresh(); };
+  $('#setHaptics').onclick = () => {
+    st.haptic = st.haptic === false;
+    save();
+    const toggle = $('#setHaptics');
+    toggle.setAttribute('aria-checked', String(st.haptic));
+    toggle.querySelector('.sw').classList.toggle('on',st.haptic);
+  };
   $('#setHints').onclick = () => { st.ruleHints = st.ruleHints === false; save(); refresh(); };
   $('#setLand').onclick = () => { st.landscape = !st.landscape; document.documentElement.classList.toggle('land', st.landscape); save(); refresh(); };
   $('#setHow').onclick = home ? () => showPrimer(refresh) : () => { hideModal(); showWelcome({}); };

@@ -37,7 +37,7 @@ const url = require('node:url').pathToFileURL(require('node:path').resolve(proce
     await page.waitForFunction(()=>document.querySelector('#hQuick') && !document.querySelector('#boot'));
     assert.equal(await page.evaluate(()=>localStorage.getItem('ms.backupLaunch')),'offered');
     assert.equal(await page.$('#svBack'),null);
-    assert.equal(await page.$eval('#hQuick',b=>b.textContent.includes('Quick game')),true);
+    assert.equal(await page.$eval('#hQuick',b=>b.textContent.includes('Play now')),true);
     await page.tap('#hPlay');
     await page.waitForSelector('#rSnd');
     const events = await page.evaluate(()=>{

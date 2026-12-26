@@ -1325,3 +1325,13 @@ html:not([data-fx=off]) .card.table-back.down:not(.big,.turning,.ghosting) .back
 #modal .feltWait #olStart,#modal .feltWait #olPark{display:none!important}
 .finishCrown strong{background:linear-gradient(165deg,#215b4b,#0b292f 70%);color:#ffdf90;box-shadow:inset 0 0 0 3px #102c30,inset 0 0 0 4px #d6ae6966,0 4px #935d27,0 9px 24px #001b}
 .finishScore small{letter-spacing:.025em}
+
+/* The action row owns its entire touch area, regardless of event order. */
+#table.actionReady > #chips,#table.actionReady #chatPeek,#table.flipping > #chips{display:none}
+#table.actionReady:has(> #chips) #chatBtn{border:2px solid #ffdb86;box-shadow:0 0 0 3px #ffdc7933}
+#chatPanel #chips{position:static;display:flex;justify-content:center;border-bottom:1px solid #efd29045;padding-bottom:6px}
+#chatPanel #chips button{color:#ffe197;min-height:40px}
+#chatPanel{max-height:80%;overflow:auto}
+#chatMin{min-width:44px;min-height:40px}
+.careerRecord{color:#f9d892;font-size:14px;font-weight:700;margin:5px 0 9px}
+@media(max-height:620px){#modal .sheet:has(.endStory){max-height:94%}.endStory .finishScore{margin-top:6px}}

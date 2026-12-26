@@ -1,3 +1,4 @@
+import { soloChoice } from './solo-choice.mjs';
 import { cpuNames } from './solo67.mjs';
 import { dealTiming, stopFlight } from './card-motion.js';
 import { backupSoon } from './saveprogress.js';
@@ -535,7 +536,7 @@ function cpuStep() {
     const m = store.tour.cpu.shift();
     return afterAction(m.pickup ? Shed.pickUp(g, pi) : Shed.play(g, pi, [m.id]));
   }
-  const d = Shed.cpuChoose(g, pi);
+  const d = soloChoice(g, pi, Shed.cpuChoose(g, pi), Shed);
   if (d.kind === 'blind') {
     if (isFinalFlip(g, pi, d.id)) return finalFlip(d.id, (!g.follow || g.follow.pi!==pi || g.follow.rank===g.players[pi].down[0].rank) && Shed.canPlayCard(g.rules, g.players[pi].down[0], g.pile), render, () => afterAction(Shed.playBlind(g, pi, d.id)));
     return afterAction(Shed.playBlind(g,pi,d.id));

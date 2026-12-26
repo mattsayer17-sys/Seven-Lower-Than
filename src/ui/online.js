@@ -421,7 +421,8 @@ function makeRemote(client, code) {
     if (r.busy || r.inflight || store.ui.intro || store.ui.deal || store.ui.drag) return;
     let res;
     try { res = await client.t.view(code); } catch (e) { return; }
-    if (store.remote !== r || r.busy || r.inflight || !res) return;
+    if (store.remote !== r || r.stopped || r.busy || r.inflight || !res) return;
+    if (res.version < (g()?.version || 0) || res.version < (r.raw?.version || 0)) return;
     if (!r.raw || res.version !== r.raw.version) r.changedAt = Date.now();
     r.raw = res;
     const game = g();
@@ -1216,6 +1217,10 @@ function wireRematch(instant = false) {
   }
   const g = store.game;
   const duel = prof().h2h['h:' + g.seats?.[1]]?.duel;
+  if (instant && duel?.code && duel.code === g.matchCode && !g.stalemate) {
+    again.textContent = duel.w === 2 || duel.l === 2 ? 'Rematch · New set' :
+      duel.w === duel.l ? 'Rematch · Decider' : 'Rematch · Game 2';
+  }
   if (!instant && !g.stalemate && duel?.code && duel.code === g.matchCode) {
     const {w,l,setsWon,setsLost} = duel;
     const done = w === 2 || l === 2;
