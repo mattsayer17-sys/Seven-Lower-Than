@@ -1,6 +1,12 @@
 import re, subprocess, time, pathlib, xml.etree.ElementTree as ET
 def adb(*args):
-    return subprocess.check_output(['adb',*map(str,args)],timeout=30)
+    for retry in range(5):
+        try:
+            return subprocess.check_output(['adb',*map(str,args)],timeout=30)
+        except subprocess.SubprocessError:
+            if retry==4: raise
+            time.sleep(3)
+            subprocess.run(['adb','reconnect','offline'],timeout=10)
 def snap(name):
     time.sleep(5)
     img=adb('exec-out','screencap','-p')
@@ -46,4 +52,5 @@ if True:
             if tap(swap,'^lock in|^ready$|bReady|^lock cards'):
                 time.sleep(6)
                 snap('09-table')
+
 
