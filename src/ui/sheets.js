@@ -211,9 +211,11 @@ function showOver() {
     youMouse ? 'Result' : meIdx === 0 ? 'First out' : ordinal(meIdx + 1) + ' out';
   const play = g.online ? (store.remote?.code ? '<button class="btn primary" id="instantRematch">Rematch</button>' : '') :
     '<button class="btn primary" id="soloAgain">' + (daily ? 'New game' : 'Play again') + '</button>';
+  const extras = note(g.cupLine) + finalAwardsHTML(g) + voyageResultHTML(g);
+  const honours = extras ? '<details id="endHonours"><summary>Awards and progress</summary>' + extras + '</details>' : '';
   showModal('<div class="endStory"><div class="endBadge">' + badge + '</div><h2>' + title + '</h2>' +
-    '<p>' + esc(moment) + '</p><div id="endHonours">' + note(g.cupLine) + finalAwardsHTML(g) + voyageResultHTML(g) +
-    '</div></div><div class="finishButtons">' + play +
+    '<p>' + esc(moment) + '</p>' + honours +
+    '</div><div class="finishButtons">' + play +
     '<button class="btn" id="toResults">View results</button><button class="btn" id="endExit">' +
     (g.online ? 'Online' : 'Home') + '</button></div>');
   const motion = fxOn() ? store.settings.motion : 'off';
@@ -241,13 +243,16 @@ function showOver() {
       if (!record.isConnected || g !== store.game) return;
       const h = scores?.[opponent];
       if (Number.isInteger(h?.w) && Number.isInteger(h?.l) && h.w+h.l>0)
-        record.textContent = 'Head-to-head · You won ' + h.w + ' · Lost ' + h.l;
+        record.textContent = 'Head-to-head · ' + (h.w === h.l ? 'All square' :
+          h.w > h.l ? 'You lead' : g.players[1].name + ' leads') +
+          ' ' + Math.max(h.w,h.l) + '–' + Math.min(h.w,h.l) + ' · Set on this device';
     });
   }
+  if (winner === 0 && !setOver) $('.endStory h2').classList.add('hidden');
   if (window.innerHeight <= 620) $('.endStory').prepend(crown);
   else $('#modal').append(crown);
   $('#sheetTitle').setAttribute('aria-label', headline + ' ' + title + (tally ?
-    ' Local set. ' + scoreName() + ' ' + tally[0] + ', ' + g.players[1].name + ' ' + tally[1] : ''));
+    ' Local set. ' + scoreName() + ' ' + tally[0] + ', ' + g.players[1].name + ' ' + tally[1] + (decider ? '. Decider next' : setOver ? '. Set complete' : '. First to two') : ''));
   if (motion !== 'off' && crown.animate) {
     const ms = motion === 'fast' ? 240 : 520;
     $('.endStory p').animate([{opacity:0,transform:'translateY(6px)'},{}],

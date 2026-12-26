@@ -60,9 +60,9 @@ export function moveCard(el, id, to, cascade) {
   const dx = to.cx - from.cx, dy = to.cy - from.cy;
   const distance = Math.hypot(dx, dy);
   if (distance < 8) return;
-  const duration = cascade ? cascade.flight : dealing ? deal.duration : speed(store.tour ? 610 : play ? 310 : 360);
+  const duration = cascade ? cascade.flight : dealing ? deal.duration : speed(store.tour ? 610 : play ? 260 : refill ? 220 : 360);
   const rankFromTop = Math.max(0, (store.game.lastEvent?.count || 0) - (from.z - 100) - 1);
-  const delay = cascade ? cascade.delay : dealing ? index * deal.interval : speed(refill ? 105 : gather ? Math.min(140, rankFromTop*6) : 0);
+  const delay = cascade ? cascade.delay : dealing ? index * deal.interval : speed(refill ? 15 : gather ? Math.min(140, rankFromTop*6) : 0);
   const side = swap ? (from.zone === 'hand' ? -1 : 1) : dy < 0 ? 1 : -1;
   const lift = Math.min(store.cw * .48, distance * .15);
   const frames = [];
@@ -93,15 +93,16 @@ export function moveCard(el, id, to, cascade) {
   if (!!from.down !== !!to.down) {
     el.classList.add('turning');
     const face = value => 'rotateY(' + (value ? 180 : 0) + 'deg)';
+    const start = refill ? 0 : .11, end = refill ? .46 : .84;
     const flip = el.firstElementChild.animate([
-      {transform:face(from.down),offset:0}, {transform:face(from.down),offset:.11},
-      {transform:face(to.down),offset:.84}, {transform:face(to.down),offset:1}
+      {transform:face(from.down),offset:0}, {transform:face(from.down),offset:start},
+      {transform:face(to.down),offset:end}, {transform:face(to.down),offset:1}
     ], options);
     flip.id = 'turn';
     active.push(flip);
     // Both planes used to be visible throughout the flight. Switch the
     // painted side at 90 degrees, including during the stock delay.
-    const midpoint = (.11 + .84) / 2;
+    const midpoint = (start + end) / 2;
     for (const side of ['front','back']) {
       const before = Number(side === (from.down ? 'back' : 'front'));
       active.push(el.querySelector('.' + side).animate([

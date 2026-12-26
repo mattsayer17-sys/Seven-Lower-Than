@@ -102,7 +102,7 @@ const botPause = ev => {
   if (!ev) return 1100;
   const n = ev.type === 'pickup' ? ev.count : ev.picked || 0;
   if (n >= 10) return 3000;
-  if (ev.burned) return 2500;
+  if (ev.burned) return 1350;
   if (n > 1 || ev.stung) return 1700;
   return 1100;
 };
@@ -247,6 +247,7 @@ function makeRemote(client, code) {
     r.inflight = Math.max(0, r.inflight - 1);
     if (store.remote !== r) return;
     r.busy = false;
+    r.intent = null;
     r.turning = null;
     store.ui.sel = [];
     store.ui.drag = store.ui.pd = null;
@@ -254,36 +255,56 @@ function makeRemote(client, code) {
     if (g()?.pending && !g().unconfirmed && !r.inflight && /table changed|Out of date|Final card turning/i.test(e.message)) {
       // The table has not been changed locally. Play the winning tap through
       // normal polling so a competing final flip still gets its public turn.
+      store.ui.busy=false;
       g().pending=false;
       const version=g().version;
       await poll();
-      if (r.flipping || g().version!==version) return;
+      if (store.remote!==r || r.flipping || g()?.version!==version) return;
     }
     await resync();
   };
 
-  // While another seat can still add a blind match, dispatch immediately but
-  // wait for the authoritative revision before showing a play or pickup.
+  // Show intent immediately. Never animate a play that loses the server race.
+  // Allow one explicit matching tap tied to the exact first acknowledgement.
   r.contest = (action,apply) => {
     const game=g();
     if (game.pending) return;
+    const me=game.players[0], ids=action.ids || [];
+    const pool=Shed.playPool(game,me);
+    const first=pool.find(c=>c.id===ids[0]);
+    const allowed=new Set();
+    if (first && Shed.effect(game.rules,first)!=='burn') {
+      for (const c of pool) if (!ids.includes(c.id) && c.rank===first.rank) allowed.add(c.id);
+      if (game.rules.blindFollow && !game.draw.length && [...me.hand,...me.up].every(c=>ids.includes(c.id)))
+        for (const c of me.down) allowed.add(c.id);
+    }
+    const intent=r.intent={ids,allowed};
     game.pending=true;
-    r.busy=true;
+    store.ui.busy=r.busy=true;
     r.inflight++;
+    render();
     client.act(action,game.version).then(async ack=>{
       const res=ack.view ? ack : await client.t.view(code);
       if (store.remote!==r || g()!==game) { r.inflight--; return; }
+      r.intent=null;
       const result=apply();
       const out=Online.reconcile(game,res.view,res.version);
       r.inflight--;
       if (!result.ok || out.mode!=='mine') return resync(Online.fromView(res.view),res.version);
       out.rekeys.forEach(k=>rekeyCard(k.from,k.to));
       afterAction(result);
+      const id=intent.extra;
+      if (id == null || store.remote!==r || g()!==game || game.phase!=='play' ||
+          game.pending || store.ui.clearing || result.event.burned || result.event.forced) return;
+      if (me.down.some(c=>c.id===id) && Shed.canAct(game,0)) return r.blind(id);
+      const card=Shed.playPool(game,me).find(c=>c.id===id);
+      if (card && (Shed.canAdd(game,0,card) || (Shed.canAct(game,0) &&
+          Shed.legalGroups(game,0).some(group=>group.includes(card)))))
+        return r.contest({type:'play',ids:[id]},()=>Shed.play(game,0,[id]));
     }).catch(fail);
   };
 
   r.send = action => {
-    const game = g();
     if (action.type === 'swap' || action.type === 'ready') {
       r.inflight++;
       const ui = store.ui;
@@ -295,41 +316,6 @@ function makeRemote(client, code) {
       }, fail);
       return;
     }
-    // Dispatch immediately, even when adding a held match before the first reply.
-    // Each request targets exactly one revision. Never replay it after a conflict.
-    const version = game.version + (game.unconfirmed || 0);
-    if (game.unconfirmed) action.previous = game.sentCards;
-    // A player can tap a blind card before the visible play is acknowledged.
-    // Bind the intent to this exact move, never a later snapshot.
-    const opening = action.type === 'play' && (game.follow?.pi === 0 ||
-      (game.lastEvent?.skippedAll && game.turn === 0 && Shed.zone(game,game.players[0]) === 'down'))
-      ? (r.turning = { game, id: null }) : null;
-    game.sentCards = action.ids;
-    game.unconfirmed = (game.unconfirmed || 0) + 1;
-    game.pending = true;
-    if (opening) render();
-    r.inflight++;
-    client.act(action, version).then(async ack => {
-      const res = ack.view ? ack : await client.t.view(code);
-      r.inflight--;
-      if (store.remote !== r) return;
-      if (game !== g()) return pollSoon();
-      if (version + 1 < game.version + game.unconfirmed) return;
-      game.unconfirmed = 0;
-      game.sentCards = null;
-      const out = Online.reconcile(game, res.view, res.version);
-      if (out.mode === 'resync') return resync(out.game, res.version);
-      if (out.mode === 'mine') {
-        out.rekeys.forEach(k => rekeyCard(k.from, k.to));
-        if (opening && r.turning === opening) {
-          r.turning = null;
-          if (!store.ui.clearing && opening.next != null && Shed.canAct(game,0) && !game.pending &&
-              game.players[0].down.some(c => c.id === opening.next)) return r.blind(opening.next);
-        }
-        if (game.phase === 'over') advance(); else render();
-      }
-      pollSoon();
-    }).catch(fail);
   };
 
   r.ready = () => {
@@ -399,13 +385,7 @@ function makeRemote(client, code) {
     }).catch(fail);
   };
 
-  // finishing a face-down follow-up go: nothing hidden, so it applies straight away
-  r.done = () => {
-    const game = g();
-    game.pending = true;
-    afterAction(Shed.followDone(game, 0));
-    r.send({ type: 'done' });
-  };
+  r.done = () => r.contest({type:'done'},()=>Shed.followDone(g(),0));
 
   r.afterDeal = () => {
     const game = g();
@@ -490,7 +470,7 @@ function makeRemote(client, code) {
     const was = g() && g().phase;
     if (store.remote !== r || version < (g()?.version || 0)) return;
     if (was === 'play' && !fresh.hiddenMiss) r.playResyncs++;
-    r.turning = null;
+    r.turning = r.intent = null;
     fresh.version = version;
     fresh.matchCode = code;
     fresh.replayName = fresh.players[0].name;

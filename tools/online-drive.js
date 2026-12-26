@@ -36,7 +36,7 @@ function decide(g, seen) {
   const rematchTest = process.argv.includes('--rematch');
   let failLeave = false, starts = 0, missingHand = false;
   db.revealMs=0; // test clock
-  let rejectBurn=false, holdPlay, holdBlind, blindCalls=0;
+  let beforePlay, rejectBurn=false, holdPlay, holdBlind, blindCalls=0;
   const view = (uid, code) => { const r = db.t.shed_views.find(x => x.code === code && x.user_id === uid); return r ? { version: r.version, view: JSON.parse(JSON.stringify(r.view)) } : null; };
   await page.exposeFunction('__bridge', async (op, arg) => {
     if (op === 'call') {
@@ -44,6 +44,7 @@ function decide(g, seen) {
       if (arg.op === 'start') starts++;
       if (arg.op === 'act' && arg.action.type === 'blind') blindCalls++;
       if (holdBlind && arg.op === 'act' && arg.action.type === 'blind') await holdBlind;
+      if (beforePlay && arg.op === 'act' && arg.action.type === 'play') await beforePlay;
       if (rejectBurn && arg.op === 'act' && arg.action.type === 'play') {
         rejectBurn=false;
         throw new Error('table changed');
@@ -241,15 +242,35 @@ function decide(g, seen) {
       const slow=await fixture([['5H','6D','7S'],['JS']],[[],[]],['9H']);
       holdPlay=new Promise(resolve=>release=resolve);
       await tap(slow.players[0].hand[0].id);
+      await until(()=>!!document.querySelector('#cards .sendingCard'),'sending highlight');
       await wait(200);
       assert.ok(await ev(()=>{
-        const c=window.__ms.game().players[0].hand.find(x=>x.hidden);
-        const el=c && document.querySelector('#cards [data-id="'+c.id+'"]');
-        return el?.matches('.down:not(.tap)') && el.getBoundingClientRect().top>innerHeight*.6;
+        const g=window.__ms.game(), el=document.querySelector('#cards .sendingCard');
+        return !g.pile.length && g.players[0].hand.length===3 && !g.players[0].hand.some(x=>x.hidden) &&
+          el?.matches(':not(.down,.tap)') && el.getBoundingClientRect().top>innerHeight*.6;
       }));
       release(); holdPlay=null;
       await settled();
-      ok('Slow refill is already in hand, face down and untappable');
+      assert.ok(await ev(()=>window.__ms.game().players[0].hand.some(c=>c.rank==='9') &&
+        !document.querySelector('#cards .sendingCard') && document.querySelector('#cards [data-id="0"]:not(.down) .idx b')?.textContent==='9'));
+      ok('Slow play stays in hand until confirmed, then refills face up');
+      const race=await fixture([['9H','9D','4C'],['JS','QS']],[[],[]]);
+      await tap(race.players[0].hand[0].id);
+      await tap(1); // Keep the second nine back.
+      await click('#bPlay');
+      await settled();
+      beforePlay=new Promise(resolve=>release=resolve);
+      await tap(1);
+      await until(()=>window.__ms.game().pending,'held add pending');
+      assert.equal(await ev(()=>window.__ms.game().pile.length),1);
+      const earlier=await handle(db,bots[0].uid,{op:'act',code,version:row.version,action:{type:'play',ids:[3]}});
+      assert.equal(earlier.status,200);
+      release(); beforePlay=null;
+      await settled();
+      await until(()=>window.__ms.game().pile.at(-1)?.rank==='J','winning visible play');
+      assert.ok(await ev(()=>window.__ms.game().players[0].hand.some(c=>c.id===1) &&
+        !window.__ms.remote().intent && !document.querySelector('.sendingCard')));
+      ok('Opponent jack beats held nine, losing card stays in hand');
       const conflict=await fixture([['10H','5D','6S'],['KS']],[[],[]],['9H']);
       rejectBurn=true;
       await tap(conflict.players[0].hand[0].id);
@@ -274,7 +295,7 @@ function decide(g, seen) {
         const first=g.players[0].hand[0].id;
         if(held) holdPlay=new Promise(resolve=>release=resolve);
         await tap(first);
-        if(held){await click('#bPlay');}else await settled();
+        if(held){await tap(first+1);await click('#bPlay');}else await settled();
         if(held) await until(()=>window.__ms.game().pending,'first play sent');
         await tap(held?first+1:0);
         if(held){release();holdPlay=null;}

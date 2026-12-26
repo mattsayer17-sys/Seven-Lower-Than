@@ -1,0 +1,59 @@
+import re, subprocess, time, pathlib, xml.etree.ElementTree as ET
+def adb(*args):
+    for retry in range(5):
+        try:
+            return subprocess.check_output(['adb',*map(str,args)],timeout=30)
+        except subprocess.SubprocessError:
+            if retry==4: raise
+            time.sleep(3)
+            subprocess.run(['adb','reconnect','offline'],timeout=10)
+def snap(name):
+    time.sleep(5)
+    img=adb('exec-out','screencap','-p')
+    pathlib.Path('shots/'+name+'.png').write_bytes(img)
+    for _ in range(3):
+        try:
+            adb('shell','uiautomator','dump','/sdcard/shot.xml')
+            data=adb('exec-out','cat','/sdcard/shot.xml')
+            root=ET.fromstring(data)
+            pathlib.Path('shots/'+name+'.xml').write_bytes(data)
+            return list(root.iter('node'))
+        except Exception:
+            time.sleep(1)
+    return []
+def tap(nodes,pattern):
+    for n in nodes:
+        if n.get('package')!='com.playshiphead.app': continue
+        if any(re.search(pattern,n.get(k,''),re.I) for k in ['text','content-desc','resource-id']):
+            x,y,r,b=map(int,re.findall(r'\d+',n.get('bounds')))
+            if r>x and b>y:
+                adb('shell','input','tap',(x+r)//2,(y+b)//2)
+                return True
+    return False
+def launch():
+    adb('shell','am','force-stop','com.playshiphead.app')
+    adb('shell','am','start','-W','-n','com.playshiphead.app/.MainActivity')
+    time.sleep(8)
+launch()
+time.sleep(18)
+def touch(x,y):
+    adb('shell','input','tap',x,y)
+snap('01-start')
+touch(540,1256)
+snap('02-home')
+touch(540,1255)
+snap('03-deal')
+touch(601,982)
+time.sleep(2)
+touch(765,1500)
+time.sleep(14)
+snap('08-rules')
+touch(120,857)
+snap('09-swap')
+touch(540,1300)
+time.sleep(22)
+snap('10-game')
+touch(309,1614)
+snap('11-play')
+time.sleep(8)
+snap('12-turn')

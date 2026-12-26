@@ -112,6 +112,10 @@ function moment(ev) {
   if (ev.burned && ev.pi !== 0) return chips(['Nice one', '😬']);
   if (!ev.burned && store.game.players.some(p=>!p.out && p.hand.length+p.up.length+p.down.length===1))
     return chips(['No pressure','Bugsy']);
+  if (!ev.burned && ev.type === 'play' && ev.count >= 3)
+    return chips(ev.pi === 0 ? ['Goodbye!', 'Your go!'] : ['Nice one', '👏']);
+  if (!ev.burned && ev.cards?.[0]?.rank === '7')
+    return chips(ev.pi === 0 ? ['No pressure', '😬'] : ['Ouch', 'Plot twist!']);
   if (ev.burned) return chips(['🔥', 'Goodbye!']);
 }
 

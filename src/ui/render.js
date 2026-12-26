@@ -1,3 +1,4 @@
+import { skipCue } from './skip-cue.mjs';
 import { swapHint } from './solo67.mjs';
 import { moveCard, pickupOrder } from './card-motion.js';
 import Shed from '../engine.js';
@@ -147,14 +148,19 @@ function computeLayout(model = store, replay = false) {
   // Show all four rank corners during the existing burn hold, without adding a wait.
   const four = model.ui.hold && g.lastEvent?.burned && pileList.length >= 4 &&
     pileList.slice(-4).every(card => card.rank === pileList[pileList.length - 1].rank);
+  // Fan just this move, excluding any eights from the previous turn.
+  const skipCount = !g.online && !g.meta?.online && g.players.length >= 3 &&
+    g.lastEvent?.skippedAll?.length > 1 && !model.ui.hold ?
+    Math.min(4,g.lastEvent.count || g.lastEvent.cards?.length || 1) : 1;
   pileList.forEach((c, i) => {
     const spread = four && i >= pileList.length - 4;
-    const slot = i - pileList.length + 2.5;
+    const fanned = skipCount > 1 && i >= pileList.length - skipCount;
+    const slot = i - pileList.length + (fanned ? (skipCount+1)/2 : 2.5);
     pos[c.id] = {
       zone: 'pile', quad: spread,
-      cx: spread ? pileX + slot * model.cw * .48 : pileX + (c.id * 53 % 9 - 4) * 1.6,
-      cy: spread ? L.centerCy : L.centerCy + (c.id * 29 % 9 - 4) * 1.6,
-      rot: spread ? slot * 3 : (c.id * 37 % 13 - 6) * 1.6,
+      cx: fanned ? pileX + slot * model.cw * .32 : spread ? pileX + slot * model.cw * .48 : pileX + (c.id * 53 % 9 - 4) * 1.6,
+      cy: spread || fanned ? L.centerCy : L.centerCy + (c.id * 29 % 9 - 4) * 1.6,
+      rot: spread || fanned ? slot * 3 : (c.id * 37 % 13 - 6) * 1.6,
       s: spread ? .91 : 1,
       z: 100 + i,
       down: false,
@@ -312,7 +318,7 @@ function render() {
   const fromUp = me.up.some(c => c.id === store.ui.swapSel);
   const canTapSwap = g.phase === 'swap' && !me.ready && !store.ui.locked && !store.ui.busy && !store.ui.intro;
   const myTurn = Shed.canAct(g, 0) && !g.pending && !store.ui.busy && !store.ui.intro;
-  if (g.phase !== 'play' || store.tour || store.settings.oneTap) store.ui.playTip = false;
+  if (g.phase !== 'play' || store.tour || store.settings.oneTap || skipCue(g)) store.ui.playTip = false;
   $('#playTip').classList.toggle('hidden', !store.ui.playTip);
   table.classList.toggle('blank', store.ui.intro === 'blank');
   dailyBar(g);
@@ -403,6 +409,9 @@ function render() {
     if (c && !store.ui.big && !store.tour && !store.ui.intro && Shed.canAdd(g, 0, c)) tap = true;
     if (g.pending && store.remote?.turning?.game === g && !store.ui.big && c &&
         g.rules.blindFollow && me.down.includes(c) && c.id !== store.remote.turning.id) tap = true;
+    const intent = store.remote?.intent;
+    if (intent) tap = intent.extra == null && intent.allowed.has(+id);
+    el.classList.toggle('sendingCard', !!intent && (intent.ids.includes(+id) || intent.extra === +id));
     if (c?.hidden && me.hand.includes(c)) tap = dim = false;
     if (tap) tapIds.add(+id);
     if (myTurn && c && me.up.includes(c) && !tap) dim = true;
@@ -439,7 +448,10 @@ function render() {
     cb.style.top = L.meHandCy - store.ch * .5 - 30 - (store.ui.handRaise || 0) + 'px';
     cb.style.bottom = 'auto';
   }
-  lm.classList.toggle('active', g.phase === 'play' && g.turn === 0);
+  const skipInfo = skipCue(g);
+  const activeSeat = skipInfo?.turn ?? g.turn;
+  lm.classList.toggle('active', g.phase === 'play' && activeSeat === 0);
+  lm.classList.toggle('skippedSeat', !!skipInfo?.skipped.includes(0));
   lm.classList.toggle('out', me.out);
   g.players.slice(1).forEach((p, k) => {
     const l = $('#lblP' + p.id);
@@ -464,7 +476,8 @@ function render() {
     // "3 cards", not a bare 3 next to the name, which read as "CPU 3" (Matt, 9 Dec)
     ct.textContent = p.out ? 'out' : p.hand.length ? p.hand.length + (p.hand.length === 1 ? ' card' : ' cards') : '';
     ct.style.display = ct.textContent === '' ? 'none' : '';
-    l.classList.toggle('active', g.phase === 'play' && g.turn === p.id);
+    l.classList.toggle('active', g.phase === 'play' && activeSeat === p.id);
+    l.classList.toggle('skippedSeat', !!skipInfo?.skipped.includes(p.id));
     l.classList.toggle('out', p.out);
   });
   const dc = $('#drawCount');
@@ -512,6 +525,7 @@ function render() {
     $('#lockT').textContent = lockText(g, topc);
   }
   if (g.turn !== store.ui.turnOf || g.phase !== 'play') { store.ui.turnOf = g.phase === 'play' ? g.turn : null; store.ui.turnSince = Date.now(); }
+  st.classList.toggle('skipTurn', !!skipInfo);
   const stT = statusText();
   if (st.textContent !== stT) st.textContent = stT;
   $('#bReady').classList.toggle('hidden', !(g.phase === 'swap' && !store.ui.busy && !store.ui.intro && (!store.tour || store.tour.lock)));
@@ -538,7 +552,7 @@ function render() {
   $('#bSkip').classList.toggle('hidden', !(g.phase === 'play' && me.out) || !!g.online);
   const row = $('#actions');
   const buttons = row.querySelectorAll('button:not(.hidden)');
-  table.classList.toggle('actionReady', buttons.length > 0);
+  table.classList.toggle('actionReady', buttons.length > 0 || !!store.remote?.intent || !!store.ui.sel.length);
   const quick = $('#table > #chips');
   if (quick && cb && !buttons.length) quick.style.top = parseFloat(cb.style.top) + 4 + 'px';
   row.style.pointerEvents = 'none';
@@ -577,6 +591,7 @@ function lockText(g, top) {
 }
 
 function statusText() {
+  if (store.remote?.intent) return store.remote.intent.extra != null ? 'Matching card selected…' : 'Confirming move…';
   const g = store.game;
   if (store.tour && store.tour.ending) return '';
   if (store.tour && g.phase === 'swap') {
@@ -586,11 +601,18 @@ function statusText() {
     return store.tour.lock ? 'Ready to lock in' : 'Setup • Swaps open';
   }
   if (store.ui.intro || store.ui.hideui) return '';
+  const skipInfo = skipCue(g);
+  if (skipInfo) return skipInfo.text;
   if (!store.settings.tips && g.phase !== 'over' && !(g.phase === 'play' && g.players[0].out)) return g.phase === 'play' ? (g.turn !== 0 ? g.players[g.turn].name + '…' : 'Your turn') : '';
   if (g.phase === 'swap') {
     if (store.ui.busy) return '';
     if (store.ui.swapSel == null && g.rules.ranks.Joker) return 'Extreme \u00b7 Include red or play a Joker';
     if (store.ui.swapSel == null) return (store.settings.ruleHints !== false && swapHint(g)) || 'Tap either row to swap or lock in';
+    if (store.settings.ruleHints !== false && swapHint(g)) {
+      const picked = g.players[0].hand.find(c => c.id === store.ui.swapSel);
+      if (picked?.rank === '10') return 'Tap face-up to save the burn for later';
+      if (picked?.rank === '2') return 'Tap face-up to save the reset for later';
+    }
     return g.players[0].up.some(c => c.id === store.ui.swapSel) ? 'Choose a hand card to swap' : 'Choose a face-up card to swap';
   }
   if (g.phase === 'over') return '';

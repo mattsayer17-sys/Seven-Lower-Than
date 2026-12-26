@@ -1,8 +1,8 @@
-name: Android test build
+name: Android 72 bundle and emulator checks
 on:
   workflow_dispatch:
   push:
-    branches: [android/build69]
+    branches: [android/build72]
 permissions:
   contents: read
 jobs:
@@ -27,3 +27,37 @@ jobs:
           path: |
             android/app/build/outputs/apk/debug/*.apk
             android/app/build/outputs/bundle/release/*.aab
+      - name: Boot Android emulator and capture gameplay
+        run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          test -e /dev/kvm
+          sudo chown "$USER" /dev/kvm
+          df -h /
+          free -m
+          sdkmanager "system-images;android-34;default;x86_64" "emulator" > /tmp/sdk.log
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd -n test72 -k "system-images;android-34;default;x86_64" -d pixel_5
+          emulator -list-avds | grep test72
+          emulator @test72 -no-window -no-boot-anim -no-audio -no-snapshot -memory 2048 -gpu software -feature -Vulkan -cores 2 > /tmp/emulator.log 2>&1 &
+          timeout 240 adb wait-for-device
+          timeout 240 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+          adb shell input keyevent 82
+          adb shell wm size 1080x1920
+          adb shell wm density 420
+          adb shell settings put system font_scale 1.0
+          adb shell settings put system screen_off_timeout 1800000
+          adb install android/app/build/outputs/apk/debug/app-debug.apk
+
+
+          mkdir shots
+          python3 -c "import PIL" || python3 -m pip install pillow
+          python3 tools/capture72.py || { df -h /; free -m; sudo dmesg | tail -15; tail -40 /tmp/emulator.log; exit 1; }
+      - if: always()
+        run: tail -20 /tmp/emulator.log || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-72-screens
+          path: shots/
+          retention-days: 7
