@@ -42,6 +42,7 @@ jobs:
 
 
           mkdir shots
+          python3 -c "import PIL" || python3 -m pip install pillow
           python3 tools/capture69.py || { df -h /; free -m; sudo dmesg | tail -15; tail -40 /tmp/emulator.log; exit 1; }
       - if: always()
         run: tail -20 /tmp/emulator.log || true
@@ -51,5 +52,6 @@ jobs:
           name: android-69-screens
           path: shots/
           retention-days: 7
+
 
 

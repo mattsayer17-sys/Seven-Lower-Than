@@ -35,24 +35,25 @@ def launch():
     adb('shell','am','start','-W','-n','com.playshiphead.app/.MainActivity')
     time.sleep(8)
 launch()
-nodes=snap('01-start')
-for trial in range(6):
-    if tap(nodes,'play as guest|firstGuest'):
-        break
-    nodes=snap('wait'+str(trial))
-else:
-    raise RuntimeError('No guest control')
-if True:
-    nodes=snap('02-home')
-    if tap(nodes,'play now|hQuick'):
-        table=snap('03-deal')
-        if tap(table,'^Deal$'):
-            time.sleep(7)
-            swap=snap('08-swap')
-            if tap(swap,'lock in|^ready$|bReady|^lock cards'):
-                time.sleep(6)
-                snap('09-table')
-
-
-
-
+time.sleep(18)
+def touch(x,y):
+    adb('shell','input','tap',x,y)
+snap('01-start')
+touch(540,1256)
+snap('02-home')
+touch(540,1255)
+snap('03-deal')
+touch(765,1500)
+time.sleep(7)
+snap('08-swap')
+from PIL import Image
+im=Image.open('shots/08-swap.png').convert('RGB')
+runs=[]
+for y in range(1110,1810,4):
+    xs=[x for x in range(24,1056,4) if (lambda r,g,b:r>177 and 125<g<230 and r>b+42 and g>b+20)(*im.getpixel((x,y)))]
+    if len(xs)>42: runs.append((len(xs),xs[len(xs)//2],y))
+if runs:
+    _,x,y=max(runs)
+    touch(x,min(y+8,1800))
+    time.sleep(6)
+    snap('09-table')
