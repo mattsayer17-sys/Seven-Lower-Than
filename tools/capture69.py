@@ -40,12 +40,9 @@ if True:
     nodes=snap('02-home')
     if tap(nodes,'play now|hQuick'):
         table=snap('03-deal')
-        if tap(table,'lock in|lockIn'):
-            snap('04-game')
-    launch()
-    nodes=snap('05-resume')
-    if not tap(nodes,'game setup|hPlay'):
-        if tap(nodes,'Shiphead home|bHome'):
-            nodes=snap('06-menu')
-            tap(nodes,'game setup|hPlay')
-    snap('07-setup')
+        if tap(table,'^Deal$'):
+            time.sleep(7)
+            swap=snap('08-swap')
+            if tap(swap,'^lock in|^ready$|bReady|^lock cards'):
+                time.sleep(6)
+                snap('09-table')
