@@ -1,3 +1,4 @@
+import { skipCue } from './skip-cue.mjs';
 import { swapHint } from './solo67.mjs';
 import { moveCard, pickupOrder } from './card-motion.js';
 import Shed from '../engine.js';
@@ -439,7 +440,10 @@ function render() {
     cb.style.top = L.meHandCy - store.ch * .5 - 30 - (store.ui.handRaise || 0) + 'px';
     cb.style.bottom = 'auto';
   }
-  lm.classList.toggle('active', g.phase === 'play' && g.turn === 0);
+  const skipInfo = skipCue(g);
+  const activeSeat = skipInfo?.turn ?? g.turn;
+  lm.classList.toggle('active', g.phase === 'play' && activeSeat === 0);
+  lm.classList.toggle('skippedSeat', !!skipInfo?.skipped.includes(0));
   lm.classList.toggle('out', me.out);
   g.players.slice(1).forEach((p, k) => {
     const l = $('#lblP' + p.id);
@@ -464,7 +468,8 @@ function render() {
     // "3 cards", not a bare 3 next to the name, which read as "CPU 3" (Matt, 9 Dec)
     ct.textContent = p.out ? 'out' : p.hand.length ? p.hand.length + (p.hand.length === 1 ? ' card' : ' cards') : '';
     ct.style.display = ct.textContent === '' ? 'none' : '';
-    l.classList.toggle('active', g.phase === 'play' && g.turn === p.id);
+    l.classList.toggle('active', g.phase === 'play' && activeSeat === p.id);
+    l.classList.toggle('skippedSeat', !!skipInfo?.skipped.includes(p.id));
     l.classList.toggle('out', p.out);
   });
   const dc = $('#drawCount');
@@ -512,6 +517,7 @@ function render() {
     $('#lockT').textContent = lockText(g, topc);
   }
   if (g.turn !== store.ui.turnOf || g.phase !== 'play') { store.ui.turnOf = g.phase === 'play' ? g.turn : null; store.ui.turnSince = Date.now(); }
+  st.classList.toggle('skipTurn', !!skipInfo);
   const stT = statusText();
   if (st.textContent !== stT) st.textContent = stT;
   $('#bReady').classList.toggle('hidden', !(g.phase === 'swap' && !store.ui.busy && !store.ui.intro && (!store.tour || store.tour.lock)));
@@ -586,6 +592,8 @@ function statusText() {
     return store.tour.lock ? 'Ready to lock in' : 'Setup • Swaps open';
   }
   if (store.ui.intro || store.ui.hideui) return '';
+  const skipInfo = skipCue(g);
+  if (skipInfo) return skipInfo.text;
   if (!store.settings.tips && g.phase !== 'over' && !(g.phase === 'play' && g.players[0].out)) return g.phase === 'play' ? (g.turn !== 0 ? g.players[g.turn].name + '…' : 'Your turn') : '';
   if (g.phase === 'swap') {
     if (store.ui.busy) return '';

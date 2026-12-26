@@ -1,3 +1,4 @@
+import { skipCue } from './skip-cue.mjs';
 import { soloChoice } from './solo-choice.mjs';
 import { cpuNames } from './solo67.mjs';
 import { dealTiming, stopFlight } from './card-motion.js';
@@ -194,7 +195,7 @@ function newGame(o) {
         render();
         return;
       }
-      showTableRules();
+      if (!skipCue(store.game)) showTableRules();
       if (store.remote) return store.remote.afterDeal();
       hint('Swaps end when you lock in');
       render();
@@ -230,7 +231,7 @@ function describe(ev) {
   }
   if (ev.burned) t += ' and burned the pile' + (fourOfAKindBurn(ev) ? ' (4 of a kind)' : '');
   if (ev.forced) t += '. ' + who(ev.forced.pi) + ' must pick up ' + ev.forced.count + stingerNote(ev.forced.stingers);
-  if (ev.skipped != null) t += '. ' + (ev.skippedAll || [ev.skipped]).map(who).join(' and ') + (ev.skippedAll && ev.skippedAll.length > 1 ? ' are skipped' : ' is skipped');
+  if (ev.skipped != null) t += '. ' + (ev.skippedAll || [ev.skipped]).map(who).join(' and ') + (ev.skipped === 0 || ev.skippedAll?.length > 1 ? ' are skipped' : ' is skipped');
   if (ev.reversed) t += '. Direction reversed';
   if (ev.again && !ev.reversed) t += '. Plays again';
   if (ev.reversed && ev.again) t += ' and plays again';
@@ -334,9 +335,13 @@ function afterAction(r) {
     table.classList.add('slowmo');
     later(() => table.classList.remove('slowmo'), 1800);
   }
-  if (mine) { hideWelcome(); hideTableRules(); } // your first move puts the getting-started and house-rules cards away
+  const skip = skipCue(g);
+  if (mine || skip) { hideWelcome(!!skip); hideTableRules(!!skip); }
   const _t = describe(ev) + outNote(r);
-  setMsg(_t);
+  const matchOnly = skip && g.follow?.pi === 0;
+  const add = skip && ev.pi === 0 && g.turn !== 0 && Shed.playPool(g, g.players[0]).find(c => Shed.canAdd(g, 0, c));
+  setMsg(matchOnly ? 'Only another ' + g.follow.rank + ' can join from face down' :
+    add ? 'You can still add another ' + add.rank : _t);
   (store.ui.log = store.ui.log || []).push(_t);
   if (store.ui.log.length > 12) store.ui.log.shift();
   const pickedByMe = ev.forced && ev.forced.pi === 0 || ev.type === 'pickup' && mine || ev.type === 'blind' && !ev.success && mine;
@@ -355,7 +360,8 @@ function afterAction(r) {
   checkpointDaily(g);
   reactTo(ev);
   let delay = 600;
-  const fl = flashLabel(ev);
+  // The persistent turn line and seat markers leave the played rank visible.
+  const fl = skip ? '' : flashLabel(ev);
   if (fl) {
     const f = $('#flash');
     f.textContent = fl;
@@ -488,7 +494,7 @@ function advance() {
     store.ui.busy = g.phase === 'swap' ? !!g.players[0].ready : !Shed.canAct(g, 0);
     render();
     if (store.ui.busy && store.remote.pollNow) store.remote.pollNow(); // their go: look for their move straight away
-    if (g.phase === 'play' && g.turn === 0 && !g.players[0].out) { SFX.turn(); flagTurn(); }
+    if (g.phase === 'play' && (skipCue(g)?.turn ?? g.turn) === 0 && !g.players[0].out) { SFX.turn(); flagTurn(); }
     return;
   }
   if (store.tour && store.tour.manual && g.phase === 'play') {

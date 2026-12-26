@@ -1335,3 +1335,6 @@ html:not([data-fx=off]) .card.table-back.down:not(.big,.turning,.ghosting) .back
 #chatMin{min-width:44px;min-height:40px}
 .careerRecord{color:#f9d892;font-size:14px;font-weight:700;margin:5px 0 9px}
 @media(max-height:620px){#modal .sheet:has(.endStory){max-height:94%}.endStory .finishScore{margin-top:6px}}
+
+#status.skipTurn{color:#ffe2a2;font-size:clamp(12px,3.45vw,14px);font-weight:700}
+.lbl.skippedSeat{outline:2px dashed #ffbd99;outline-offset:2px}

@@ -302,3 +302,36 @@ for (const format of ['extreme', 'classic', 'house']) {
     }
   });
 }
+
+test('three online seats: single 8 passes to C, including a stale or competing different-rank play by A', async () => {
+  const { skipCue } = await import('../src/ui/skip-cue.mjs');
+  for (const format of ['classic', 'extreme']) for (const dir of [-1,1]) for (const a of [0,1,2]) {
+    const { db, cs, code } = await setup(3,{format});
+    const g = db.t.shed_games[0].state;
+    const b = (a+dir+3)%3, c = (b+dir+3)%3;
+    const at = i => cs[Number(g.seats[i].slice(1))];
+    const play = (i,id,v) => at(i).act({type:'play',ids:[id]},v);
+    Object.assign(g,{phase:'play',turn:a,dir,openingRank:null,pile:[]});
+    g.players.forEach((p,i) => {
+      p.hand=[{rank:'K',suit:['C','D','S'][i],id:100+i},{rank:'5',suit:'H',id:110+i}];
+    });
+    g.players[a].hand.push({rank:'8',id:120,suit:'H'});
+    await play(a,120,1);
+    await assert.rejects(play(a,100+a,1),/changed/);
+    await assert.rejects(play(a,100+a,2),/turn/);
+    await assert.rejects(play(b,100+b,2),/turn/);
+    for (const i of [a,b,c]) {
+      const view = Online.fromView((await at(i).t.view(code)).view);
+      const cue = skipCue(view);
+      assert.equal(view.seats[cue.turn],g.seats[c]);
+      assert.deepEqual(cue.skipped.map(j=>view.seats[j]),[g.seats[b]]);
+      assert.equal(Shed.canAct(view,0),i===c);
+    }
+    const race=await Promise.allSettled([play(a,100+a,2),play(c,100+c,2)]);
+    assert.deepEqual(race.map(r=>r.status),['rejected','fulfilled']);
+    const row=db.t.shed_games[0];
+    assert.equal(row.version,3);
+    assert.deepEqual(row.state.pile.map(card=>card.id),[120,100+c]);
+    assert.equal(row.state.turn,a);
+  }
+});
