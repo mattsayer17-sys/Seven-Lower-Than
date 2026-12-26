@@ -48,6 +48,8 @@ export function initNative({ onJoin, onAuth, onPlay, onResume }) {
 // Returns a promise of true when a token was registered.
 let registering;
 export function askForPush(send) {
+  // The backend accepts APNs tokens only.
+  if (cap()?.getPlatform?.() === 'android') return Promise.resolve(false);
   const P = plug('PushNotifications');
   if (!isNative() || !P) return Promise.resolve(false);
   if (registering) return registering;
