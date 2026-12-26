@@ -35,6 +35,14 @@ function humanTap(id) {
     return render();
   }
   const game = store.game;
+  if (game?.pending && store.remote?.intent) {
+    const intent = store.remote.intent;
+    if (intent.extra == null && intent.allowed.has(id)) {
+      intent.extra = id;
+      render();
+    }
+    return;
+  }
   if (game?.pending && store.remote?.turning && !store.ui.big) return store.remote.tryNext(id);
   if (!store.tour && (store.ui.big || store.ui.reveal != null)) return;
   if (game?.phase === 'play' && !store.tour && !store.ui.intro) {
@@ -156,7 +164,7 @@ function humanPlay(ids, method) {
   ids = ids || store.ui.sel.slice();
   if (store.ui.busy && !store.tour) hurryOwn();
   if (!ids.length || store.ui.busy) return;
-  if (store.game.pending && !Shed.canAdd(store.game, 0, findCard(ids[0]))) return;
+  if (store.game.pending) return;
   const me = store.game.players[0];
   // Recheck at dispatch too. A selection or drag can span a remote turn change.
   if (Shed.zone(store.game,me) === 'up' && Shed.canAnyPlay(store.game,0) &&
@@ -172,9 +180,8 @@ function humanPlay(ids, method) {
   }
   store.ui.sel = [];
   store.ui.busy = true;
-  // Only char the table after the server accepts a burn.
-  if (store.remote && !store.game.pending && ((store.game.follow && store.game.follow.pi!==0) ||
-      ids.some(id => Shed.effect(store.game.rules,findCard(id)) === 'burn'))) {
+  // Keep the cards in hand until this exact revision wins the race.
+  if (store.remote) {
     return store.remote.contest({type:'play',ids},()=>{
       const result=Shed.play(store.game,0,ids);
       if(result.ok) recordPlay(method);
@@ -183,7 +190,6 @@ function humanPlay(ids, method) {
   }
   const r = Shed.play(store.game, 0, ids);
   if (r.ok) recordPlay(method);
-  if (r.ok && store.remote) store.remote.send({ type: 'play', ids });
   afterAction(r);
 }
 
@@ -326,10 +332,9 @@ $('#bPick').onclick = () => {
   if (Shed.zone(g,me) === 'up' && me.up.length > 1)
     return hint('Tap the face-up card to take with the pile');
   store.ui.busy = true;
-  if (store.remote && store.game.follow && store.game.follow.pi!==0)
+  if (store.remote)
     return store.remote.contest({type:'pickup'},()=>Shed.pickUp(store.game,0));
   const r = Shed.pickUp(store.game, 0);
-  if (r.ok && store.remote) store.remote.send({ type: 'pickup' });
   afterAction(r);
 };
 // face-down follow-up: stop trying and end the go

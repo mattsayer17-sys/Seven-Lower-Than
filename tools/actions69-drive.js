@@ -69,9 +69,26 @@ const assert = require('node:assert/strict');
       await wait(300);
       assert.ok(await ev(()=>document.querySelector('#chips')?.offsetWidth===0));
       if(mode==='pair'){
+        assert.ok(await ev(()=>{
+          const bubble=document.createElement('div');
+          bubble.className='bubble incoming';
+          bubble.dataset.sender='Long player name';
+          bubble.textContent='Absolute robbery';
+          document.querySelector('#fx').appendChild(bubble);
+          bubble.style.animation='none';
+          const b=bubble.getBoundingClientRect(), q=document.querySelector('#bPlay').getBoundingClientRect();
+          const t=document.querySelector('#fx').getBoundingClientRect();
+          return b.left>=t.left && b.top>=t.top && b.bottom<q.top && b.right<t.left+t.width*.35;
+        }),'incoming phrase clears central pile and Play');
+
         await page.click('#chatBtn');
         const text=await ev(()=>document.querySelector('#chatPanel #chips')?.innerText);
         assert.match(text,/Too slow/);
+        assert.ok(await ev(()=>{
+          const panel=document.querySelector('#chatPanel'),fx=document.querySelector('#fx');
+          fx.querySelector('.bubble.incoming')?.remove();
+          return +getComputedStyle(panel).zIndex>+getComputedStyle(fx).zIndex;
+        }),'open panel above bubbles');
         await page.click('#chatMin');
         await ev(()=>{window.__ms.react({type:'follow',pi:1,matched:true});window.__ms.render()});
         assert.ok(await ev(()=>document.querySelector('#chips')?.offsetWidth===0));

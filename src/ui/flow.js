@@ -377,7 +377,7 @@ function afterAction(r) {
     store.ui.hold = bl;
     render();
     // the fireball lands, the pile chars, then it crumbles to ash on its way to the burn pile before play moves on
-    delay = 2200;
+    delay = 1250;
     later(() => {
       if (store.game !== g || store.ui.hold !== bl) return;
       store.ui.hold = null;
@@ -392,7 +392,7 @@ function afterAction(r) {
       render();
       if (clearing) settlePile(g);
       later(() => bl.forEach(c => store.els[c.id] && store.els[c.id].classList.remove('ashing')), 700);
-    }, clearHold(1200));
+    }, clearHold(620));
   } else if (ev.forced) {
     const held = ev.forced.cards.slice();
     store.ui.hold = held;

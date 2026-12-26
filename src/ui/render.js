@@ -313,7 +313,7 @@ function render() {
   const fromUp = me.up.some(c => c.id === store.ui.swapSel);
   const canTapSwap = g.phase === 'swap' && !me.ready && !store.ui.locked && !store.ui.busy && !store.ui.intro;
   const myTurn = Shed.canAct(g, 0) && !g.pending && !store.ui.busy && !store.ui.intro;
-  if (g.phase !== 'play' || store.tour || store.settings.oneTap) store.ui.playTip = false;
+  if (g.phase !== 'play' || store.tour || store.settings.oneTap || skipCue(g)) store.ui.playTip = false;
   $('#playTip').classList.toggle('hidden', !store.ui.playTip);
   table.classList.toggle('blank', store.ui.intro === 'blank');
   dailyBar(g);
@@ -404,6 +404,9 @@ function render() {
     if (c && !store.ui.big && !store.tour && !store.ui.intro && Shed.canAdd(g, 0, c)) tap = true;
     if (g.pending && store.remote?.turning?.game === g && !store.ui.big && c &&
         g.rules.blindFollow && me.down.includes(c) && c.id !== store.remote.turning.id) tap = true;
+    const intent = store.remote?.intent;
+    if (intent) tap = intent.extra == null && intent.allowed.has(+id);
+    el.classList.toggle('sendingCard', !!intent && (intent.ids.includes(+id) || intent.extra === +id));
     if (c?.hidden && me.hand.includes(c)) tap = dim = false;
     if (tap) tapIds.add(+id);
     if (myTurn && c && me.up.includes(c) && !tap) dim = true;
@@ -544,7 +547,7 @@ function render() {
   $('#bSkip').classList.toggle('hidden', !(g.phase === 'play' && me.out) || !!g.online);
   const row = $('#actions');
   const buttons = row.querySelectorAll('button:not(.hidden)');
-  table.classList.toggle('actionReady', buttons.length > 0);
+  table.classList.toggle('actionReady', buttons.length > 0 || !!store.remote?.intent || !!store.ui.sel.length);
   const quick = $('#table > #chips');
   if (quick && cb && !buttons.length) quick.style.top = parseFloat(cb.style.top) + 4 + 'px';
   row.style.pointerEvents = 'none';
@@ -583,6 +586,7 @@ function lockText(g, top) {
 }
 
 function statusText() {
+  if (store.remote?.intent) return store.remote.intent.extra != null ? 'Matching card selected…' : 'Confirming move…';
   const g = store.game;
   if (store.tour && store.tour.ending) return '';
   if (store.tour && g.phase === 'swap') {
@@ -599,6 +603,11 @@ function statusText() {
     if (store.ui.busy) return '';
     if (store.ui.swapSel == null && g.rules.ranks.Joker) return 'Extreme \u00b7 Include red or play a Joker';
     if (store.ui.swapSel == null) return (store.settings.ruleHints !== false && swapHint(g)) || 'Tap either row to swap or lock in';
+    if (store.settings.ruleHints !== false && swapHint(g)) {
+      const picked = g.players[0].hand.find(c => c.id === store.ui.swapSel);
+      if (picked?.rank === '10') return 'Tap face-up to save the burn for later';
+      if (picked?.rank === '2') return 'Tap face-up to save the reset for later';
+    }
     return g.players[0].up.some(c => c.id === store.ui.swapSel) ? 'Choose a hand card to swap' : 'Choose a face-up card to swap';
   }
   if (g.phase === 'over') return '';

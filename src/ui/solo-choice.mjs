@@ -15,17 +15,20 @@ export function soloChoice(g, pi, base, engine) {
   switch (player.name) {
     case 'Kit': // Unload matched ranks while there is room.
       // Drawing straight back to three can waste a pair. Prefer a group
-      // only when it leaves at most one hand card after the stock runs out.
-      if (!g.draw.length && player.hand.length <= 5)
-        choice = plain.filter(a=>a.length>1 && a.length >= player.hand.length-1)
+      // only when it leaves at most two hand cards after the stock runs out.
+      // Keep the engine's defence if a rival has reached the table cards.
+      if (!g.draw.length && player.hand.length <= 5 && !g.players.some((p,i)=>i!==pi && !p.out && !p.hand.length))
+        choice = plain.filter(a=>a.length>1 && a.length >= player.hand.length-2)
           .sort((a,b)=>b.length-a.length)[0];
       break;
     case 'Bea': // Save a spare ten for a later escape.
       if (g.draw.length && effect('burn')?.length>1 && base.ids.includes(effect('burn')[0].id))
         choice = effect('burn').slice(0,1);
+      else if (g.draw.length && plain.length>1 && g.pile.length<4)
+        choice = plain.slice().sort((a,b)=>engine.power(g.rules,a[0])-engine.power(g.rules,b[0]))[0];
       break;
     case 'Finn': // Push the next player high on a growing pile.
-      if (g.pile.length>=3) choice = plain.slice().sort((a,b)=>engine.power(g.rules,b[0])-engine.power(g.rules,a[0]))[0];
+      if (g.pile.length>=4 && !g.draw.length) choice = plain.slice().sort((a,b)=>engine.power(g.rules,b[0])-engine.power(g.rules,a[0]))[0];
       break;
     case 'Tess': // Use skips to race through the last few cards.
       if (!g.draw.length) choice = effect('skip');
