@@ -148,14 +148,19 @@ function computeLayout(model = store, replay = false) {
   // Show all four rank corners during the existing burn hold, without adding a wait.
   const four = model.ui.hold && g.lastEvent?.burned && pileList.length >= 4 &&
     pileList.slice(-4).every(card => card.rank === pileList[pileList.length - 1].rank);
+  // Fan just this move, excluding any eights from the previous turn.
+  const skipCount = !g.online && !g.meta?.online && g.players.length >= 3 &&
+    g.lastEvent?.skippedAll?.length > 1 && !model.ui.hold ?
+    Math.min(4,g.lastEvent.count || g.lastEvent.cards?.length || 1) : 1;
   pileList.forEach((c, i) => {
     const spread = four && i >= pileList.length - 4;
-    const slot = i - pileList.length + 2.5;
+    const fanned = skipCount > 1 && i >= pileList.length - skipCount;
+    const slot = i - pileList.length + (fanned ? (skipCount+1)/2 : 2.5);
     pos[c.id] = {
       zone: 'pile', quad: spread,
-      cx: spread ? pileX + slot * model.cw * .48 : pileX + (c.id * 53 % 9 - 4) * 1.6,
-      cy: spread ? L.centerCy : L.centerCy + (c.id * 29 % 9 - 4) * 1.6,
-      rot: spread ? slot * 3 : (c.id * 37 % 13 - 6) * 1.6,
+      cx: fanned ? pileX + slot * model.cw * .32 : spread ? pileX + slot * model.cw * .48 : pileX + (c.id * 53 % 9 - 4) * 1.6,
+      cy: spread || fanned ? L.centerCy : L.centerCy + (c.id * 29 % 9 - 4) * 1.6,
+      rot: spread || fanned ? slot * 3 : (c.id * 37 % 13 - 6) * 1.6,
       s: spread ? .91 : 1,
       z: 100 + i,
       down: false,

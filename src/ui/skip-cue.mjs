@@ -21,5 +21,9 @@ export function skipCue(g) {
   const subject = skipped.length === 1 ? (skipped[0] === 0 ? "You are" : name(skipped[0])) :
     skipped.includes(0) ? 'You +' + (skipped.length - 1) : skipped.length + ' players';
   const next = turn === 0 ? 'Your turn' : name(turn) + ' to play';
+  const count = ev.count || ev.cards?.length || 1;
+  const rank = g.pile.at(-1)?.rank;
+  if (count > 1 && rank && !g.online && !g.meta?.online && turn === ev.pi)
+    return {turn, skipped, text: count + '×' + rank + ' · ' + name(turn) + (turn === 0 ? ' play again' : ' plays again')};
   return {turn, skipped, text: subject + ' skipped \u00b7 ' + next};
 }

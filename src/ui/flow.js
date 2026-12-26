@@ -314,6 +314,18 @@ function afterAction(r) {
   }
   const ev = r.event,
     mine = ev.pi === 0;
+  // Decline a solo CPU's optional blind guess before handing off a skip.
+  // Keep the card event for motion and history, with the engine's resolved seats.
+  if (!store.remote && !store.tour && !g.players[ev.pi].human && g.follow?.pi === ev.pi &&
+      g.players.filter(p=>!p.out).length >= 3 && Shed.effect(g.rules,g.follow.last)==='skip') {
+    const closed = Shed.followDone(g,ev.pi);
+    if (closed.ok) {
+      delete ev.open;
+      ev.skipped = closed.event.skipped;
+      ev.skippedAll = closed.event.skippedAll;
+      g.lastEvent = ev;
+    }
+  }
   rememberPlay(g, ev);
   // the last card of the last two players: this play runs in slow motion, then a breath before anything else
   const slow = g.phase==='over' && store.ui.beat === ev.pi && fxOn();
