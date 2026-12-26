@@ -9,8 +9,31 @@
     "limitsNavigationsToAppBoundDomains": false
   },
   "plugins": {
-    "SplashScreen": { "launchShowDuration": 600, "backgroundColor": "#0b1530", "showSpinner": false, "launchFadeOutDuration": 250 },
-    "PushNotifications": { "presentationOptions": ["badge", "sound", "alert"] },
-    "StatusBar": { "style": "DARK", "overlaysWebView": true }
+    "SplashScreen": {
+      "launchShowDuration": 600,
+      "backgroundColor": "#0b1530",
+      "showSpinner": false,
+      "launchFadeOutDuration": 250
+    },
+    "PushNotifications": {
+      "presentationOptions": [
+        "badge",
+        "sound",
+        "alert"
+      ]
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "overlaysWebView": true
+    }
+  },
+  "android": {
+    "includePlugins": [
+      "@capacitor/app",
+      "@capacitor/browser",
+      "@capacitor/haptics",
+      "@capacitor/splash-screen",
+      "@capacitor/status-bar"
+    ]
   }
 }
