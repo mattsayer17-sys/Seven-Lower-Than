@@ -27,10 +27,10 @@ def tap(nodes,pattern):
 def launch():
     adb('shell','am','force-stop','com.playshiphead.app')
     adb('shell','am','start','-W','-n','com.playshiphead.app/.MainActivity')
-    time.sleep(14)
+    time.sleep(24)
 launch()
 nodes=snap('01-start')
-for trial in range(4):
+for trial in range(6):
     if tap(nodes,'play as guest|firstGuest'):
         break
     nodes=snap('wait'+str(trial))
@@ -46,3 +46,4 @@ if True:
             if tap(swap,'^lock in|^ready$|bReady|^lock cards'):
                 time.sleep(6)
                 snap('09-table')
+
